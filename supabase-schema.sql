@@ -569,3 +569,194 @@ begin
     end;
   end loop;
 end $$;
+
+-- ============================================================================
+-- v4 ADDITIONS: MOBILE PUSH SUBSCRIPTIONS & IN-APP NOTIFICATIONS CENTER
+-- ============================================================================
+
+-- 11. USER NOTIFICATIONS LOG (Synced live across desktop & smartphone)
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null default 'sighting',
+  title text not null,
+  body text not null,
+  target_ref text,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- 12. PUSH SUBSCRIPTIONS (Web Push / Android TWA / Capacitor FCM tokens)
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  platform text not null default 'web',
+  endpoint_or_token text not null,
+  p256dh text,
+  auth_key text,
+  prefs jsonb not null default '{"sightings":true,"dms":true,"parties":true,"admin":true}'::jsonb,
+  updated_at timestamptz not null default now(),
+  unique (user_id, endpoint_or_token)
+);
+
+alter table public.notifications enable row level security;
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "Users read own notifications" on public.notifications;
+create policy "Users read own notifications" on public.notifications
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "Active users create notifications" on public.notifications;
+create policy "Active users create notifications" on public.notifications
+  for insert with check (public.is_not_banned());
+
+drop policy if exists "Users mark own notifications read" on public.notifications;
+create policy "Users mark own notifications read" on public.notifications
+  for update using (auth.uid() = user_id);
+
+drop policy if exists "Users delete own notifications" on public.notifications;
+create policy "Users delete own notifications" on public.notifications
+  for delete using (auth.uid() = user_id);
+
+drop policy if exists "Users manage own push subscriptions" on public.push_subscriptions;
+create policy "Users manage own push subscriptions" on public.push_subscriptions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.notifications;
+  exception when duplicate_object then
+    null;
+  end;
+end $$;
+
+-- ============================================================================
+-- v5 ADDITIONS: HELP, BUG REPORTS, SUGGESTIONS VOTING & LIVE COMMUNITY LEXICON
+-- ============================================================================
+
+-- 13. FEEDBACK ITEMS (BUG REPORTS & FEATURE / LORE SUGGESTIONS)
+create table if not exists public.feedback_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('bug', 'suggestion')),
+  category text not null default 'General',
+  severity text not null default 'Normal',
+  title text not null,
+  description text not null,
+  device_info text,
+  status text not null default 'open',
+  admin_response text,
+  created_at timestamptz not null default now()
+);
+
+-- 14. FEEDBACK UPVOTES (COMMUNITY VOTING ON SUGGESTIONS)
+create table if not exists public.feedback_upvotes (
+  feedback_id uuid not null references public.feedback_items(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (feedback_id, user_id)
+);
+
+-- 15. LIVE COMMUNITY LEXICON / BESTIARY (EVER-EXPANDING ENTRIES WITHOUT REDEPLOY)
+create table if not exists public.community_lexicon (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  subtitle text not null,
+  entry_group text not null default 'Cryptids & Folklore',
+  category text not null default 'uncatalogued',
+  match_query text,
+  color text not null default '#38bdf8',
+  threat text not null default 'Moderate',
+  region text not null,
+  era text not null default 'Historical & Modern',
+  etymology text,
+  morphology text,
+  summary text not null,
+  lore text not null,
+  strengths jsonb not null default '[]'::jsonb,
+  warnings jsonb not null default '[]'::jsonb,
+  weaknesses jsonb not null default '[]'::jsonb,
+  image_url text,
+  image_caption text,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.feedback_items enable row level security;
+alter table public.feedback_upvotes enable row level security;
+alter table public.community_lexicon enable row level security;
+
+-- FEEDBACK ITEMS POLICIES
+drop policy if exists "Suggestions public and bugs visible to author or admin" on public.feedback_items;
+create policy "Suggestions public and bugs visible to author or admin" on public.feedback_items
+  for select using (
+    kind = 'suggestion'
+    or auth.uid() = user_id
+    or public.is_admin()
+  );
+
+drop policy if exists "Active users submit bugs or suggestions" on public.feedback_items;
+create policy "Active users submit bugs or suggestions" on public.feedback_items
+  for insert with check (auth.uid() = user_id and public.is_not_banned());
+
+drop policy if exists "Admins update feedback status and replies" on public.feedback_items;
+create policy "Admins update feedback status and replies" on public.feedback_items
+  for update using (public.is_admin());
+
+drop policy if exists "Authors or admins delete feedback items" on public.feedback_items;
+create policy "Authors or admins delete feedback items" on public.feedback_items
+  for delete using (auth.uid() = user_id or public.is_admin());
+
+-- FEEDBACK UPVOTES POLICIES
+drop policy if exists "Feedback upvotes readable by everyone" on public.feedback_upvotes;
+create policy "Feedback upvotes readable by everyone" on public.feedback_upvotes
+  for select using (true);
+
+drop policy if exists "Active users upvote suggestions" on public.feedback_upvotes;
+create policy "Active users upvote suggestions" on public.feedback_upvotes
+  for insert with check (auth.uid() = user_id and public.is_not_banned());
+
+drop policy if exists "Users remove own suggestion upvotes" on public.feedback_upvotes;
+create policy "Users remove own suggestion upvotes" on public.feedback_upvotes
+  for delete using (auth.uid() = user_id);
+
+-- COMMUNITY LEXICON POLICIES
+drop policy if exists "Approved lexicon public and pending visible to author or admin" on public.community_lexicon;
+create policy "Approved lexicon public and pending visible to author or admin" on public.community_lexicon
+  for select using (
+    status = 'approved'
+    or auth.uid() = author_id
+    or public.is_admin()
+  );
+
+drop policy if exists "Active users propose lexicon entries" on public.community_lexicon;
+create policy "Active users propose lexicon entries" on public.community_lexicon
+  for insert with check (
+    auth.uid() = author_id
+    and public.is_not_banned()
+    and (status = 'pending' or public.is_admin())
+  );
+
+drop policy if exists "Admins approve or edit community lexicon entries" on public.community_lexicon;
+create policy "Admins approve or edit community lexicon entries" on public.community_lexicon
+  for update using (public.is_admin());
+
+drop policy if exists "Authors or admins delete community lexicon entries" on public.community_lexicon;
+create policy "Authors or admins delete community lexicon entries" on public.community_lexicon
+  for delete using (auth.uid() = author_id or public.is_admin());
+
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['feedback_items', 'feedback_upvotes', 'community_lexicon']
+  loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    exception when duplicate_object then
+      null;
+    end;
+  end loop;
+end $$;

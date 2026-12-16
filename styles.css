@@ -523,3 +523,255 @@ html, body {
   .titles-grid, .grid-2 { grid-template-columns: 1fr; }
   .leaflet-popup-content { width: 276px !important; }
 }
+
+
+/* ============================================================================
+ * v4 ADDITIONS — LEXICON / BESTIARY, TRIANGULATION OVERLAY, CASE MODALS & MOBILE APP BAR
+ * ============================================================================ */
+
+.cta-btn-row {
+  display: flex; gap: 12px; width: 100%; max-width: 780px; justify-content: center; flex-wrap: wrap;
+}
+.cta-btn-row .full-map-btn { flex: 1; min-width: 240px; max-width: 380px; }
+.full-map-btn.lexicon-cta {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.24), rgba(139, 92, 246, 0.28));
+  box-shadow: 0 12px 34px rgba(245, 158, 11, 0.16);
+}
+.full-map-btn.lexicon-cta:hover {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.36), rgba(139, 92, 246, 0.4));
+}
+
+/* Map Triangulation Pills & Crosshair Pin */
+.map-pill.triangulate-pill {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(217, 119, 6, 0.2);
+  color: #fde68a;
+}
+.map-pill.triangulate-pill:hover { background: rgba(217, 119, 6, 0.34); }
+.map-pill.clear-tri-pill {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+}
+
+.cc-pin-triangulate {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(245,158,11,0.95) 0%, rgba(239,68,68,0.85) 55%, rgba(239,68,68,0.18) 100%);
+  border: 2px solid #fef3c7;
+  color: #070b10;
+  display: grid; place-items: center;
+  font-size: 16px; font-weight: 900;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.85);
+  animation: triPulse 1.6s infinite;
+}
+@keyframes triPulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85); }
+  70% { box-shadow: 0 0 0 18px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.tri-summary-box {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(14, 165, 233, 0.12));
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  border-radius: 13px; padding: 13px; display: flex; flex-direction: column; gap: 9px;
+}
+.tri-metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tri-metric {
+  background: rgba(7, 11, 16, 0.72); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px; text-align: center;
+}
+.tri-metric-val { font-size: 14px; font-weight: 850; color: #fde68a; }
+.tri-metric-lbl { font-size: 10px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+.coord-pill.tri-pill {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+
+/* Lexicon / Bestiary View */
+.lexicon-top-bar {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.lexicon-controls {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;
+}
+.lexicon-filter-chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.lex-chip {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-2); color: var(--text-1); font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all 0.16s ease;
+}
+.lex-chip:hover { border-color: var(--accent); color: var(--text-0); }
+.lex-chip.active {
+  background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #7dd3fc;
+}
+
+.lexicon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.lex-card {
+  background: linear-gradient(180deg, rgba(19, 28, 40, 0.94), rgba(11, 17, 26, 0.98));
+  border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+  display: flex; flex-direction: column; cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.lex-card:hover {
+  transform: translateY(-3px); border-color: var(--entity-color, var(--accent));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+.lex-card-media {
+  position: relative; height: 155px; width: 100%; background: #070b10;
+  border-bottom: 1px solid var(--border); overflow: hidden;
+}
+.lex-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lex-card-media-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(7,11,16,0.12) 0%, rgba(7,11,16,0.88) 100%);
+  display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px;
+}
+.lex-card-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.lex-card-title { font-size: 15.5px; font-weight: 800; color: var(--text-0); line-height: 1.25; }
+.lex-card-sub { font-size: 11px; font-weight: 700; color: var(--entity-color, #7dd3fc); text-transform: uppercase; letter-spacing: 0.04em; }
+.lex-card-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.48; flex: 1; }
+.lex-card-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding-top: 9px; border-top: 1px solid rgba(148,163,184,0.12); font-size: 11.5px; color: var(--text-1);
+}
+
+/* Case File & Monograph Photo Header */
+.case-hero {
+  position: relative; width: 100%; height: 220px; border-radius: 13px; overflow: hidden;
+  border: 1px solid var(--border); background: #070b10; flex-shrink: 0;
+}
+.case-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.case-caption {
+  font-size: 11px; color: var(--text-2); font-style: italic; margin-top: -6px;
+}
+
+/* Notifications Drawer */
+.notif-item {
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+  transition: border-color 0.16s ease;
+}
+.notif-item.unread { border-color: rgba(56, 189, 248, 0.55); background: rgba(14, 165, 233, 0.1); }
+.notif-item:hover { border-color: var(--accent); }
+
+/* Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 920;
+  background: rgba(9, 14, 22, 0.96); backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr); gap: 4px;
+}
+.mob-nav-btn {
+  border: none; background: transparent; color: var(--text-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 5px 2px; border-radius: 10px; cursor: pointer; font-size: 16px;
+}
+.mob-nav-btn small { font-size: 10px; font-weight: 700; }
+.mob-nav-btn.active { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); }
+
+@media (max-width: 960px) {
+  .lexicon-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .mobile-bottom-nav { display: grid; }
+  .home-wrap { padding-bottom: 92px; }
+  #mapView { height: calc(100vh - 55px - 60px); }
+  .toast-stack { bottom: 72px; right: 10px; left: 10px; max-width: none; }
+}
+@media (max-width: 640px) {
+  .lexicon-grid { grid-template-columns: 1fr; }
+  .tri-metrics-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ============================================================================
+ * v5 ADDITIONS — HELP HUB, BUG TRACKER, SUGGESTIONS BOARD & COMMUNITY LORE
+ * ============================================================================ */
+
+.evolution-strip {
+  margin-top: 28px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(139, 92, 246, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.evolution-strip-text { flex: 1; min-width: 240px; }
+
+.help-guide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.help-card {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.help-card-title { font-size: 13px; font-weight: 800; color: var(--text-0); }
+.help-card-body { font-size: 12px; line-height: 1.48; color: var(--text-2); }
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-1);
+}
+.status-chip.open, .status-chip.submitted, .status-chip.pending { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+.status-chip.reviewing, .status-chip.investigating, .status-chip.planned { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+.status-chip.in_progress { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.16); color: #d8b4fe; }
+.status-chip.fixed, .status-chip.shipped, .status-chip.approved { border-color: rgba(34, 197, 94, 0.5); background: rgba(34, 197, 94, 0.16); color: #86efac; }
+.status-chip.closed, .status-chip.declined, .status-chip.rejected { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+
+.sev-chip { font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; }
+.sev-chip.Critical { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+.sev-chip.Moderate { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
+.sev-chip.Minor { background: rgba(148,163,184,0.16); color: #cbd5e1; border: 1px solid var(--border); }
+
+.admin-reply-box {
+  margin-top: 4px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(56, 189, 248, 0.1);
+  border-left: 3px solid var(--accent);
+  font-size: 11.5px;
+  color: #e0f2fe;
+}
+
+.roadmap-item {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tabs.wrap-tabs { flex-wrap: wrap; }
+.tabs.wrap-tabs .tab-btn { flex: 1 1 auto; min-width: 82px; padding: 6px 8px; font-size: 11.5px; }
+
+@media (max-width: 640px) {
+  .help-guide-grid { grid-template-columns: 1fr; }
+}

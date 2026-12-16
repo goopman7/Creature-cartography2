@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v3 — DUAL-MODE APPLICATION ENGINE
+ * CREATURE CARTOGRAPHY v5 — DUAL-MODE APPLICATION ENGINE
  * ============================================================================
  * - Live Cloud Mode: Automatically activates when SUPABASE_URL &
  *   SUPABASE_PUBLISHABLE_KEY are set in config.js.
@@ -13,6 +13,7 @@
 const {
   PARTY_ROLES,
   CATEGORIES,
+  LEXICON_ENTRIES = [],
   RANKS,
   TITLES,
   SEED_AGENTS,
@@ -46,6 +47,9 @@ let state = {
   logs: [],
   dms: {},
   flags: [],
+  feedbackItems: [],
+  feedbackUpvotedIds: [],
+  communityLexicon: [],
   upvotedIds: [],
   archivalUpvotedIds: loadArchivalUpvotes(),
   accessGrants: {},        // outgoing requests: { targetAgentId: 'pending' | 'approved' }
@@ -58,6 +62,16 @@ let state = {
 let map = null;
 let markersLayer = null;
 let partyMarkersLayer = null;
+let triangulationLayer = null;
+let activeTriangulation = null;
+let lastComputedTriangulation = null;
+let lexiconFilter = 'all';
+let deferredInstallPrompt = null;
+let swRegistration = null;
+const NOTIF_PREFS_KEY = 'creature_cartography_v4_notif_prefs';
+const NOTIF_LOG_KEY = 'creature_cartography_v4_notifs';
+let notifPrefs = loadNotifPrefs();
+let localNotifications = loadLocalNotifs();
 let currentCategory = 'all';
 let activeSubCardId = null; // null | 'ghosts' | 'demons' | 'angels' (for spirits dossier)
 let filterMode = 'highlight';
@@ -72,6 +86,8 @@ let partyRosterExpanded = true;
 let editingPartyMsgId = null;
 let activeDmAgentId = null;
 let activeAdminTab = 'flags';
+let activeHelpTab = 'guide';
+let pendingLexiconImageDataUrl = '';
 let realtimeChannel = null;
 let pendingReportImageDataUrl = '';
 const plateCache = {};
@@ -114,7 +130,16 @@ function loadDemoState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      state = { ...state, ...JSON.parse(raw), currentUserId: 'nightscout', archivalUpvotedIds: loadArchivalUpvotes() };
+      const parsedDemo = JSON.parse(raw);
+      state = {
+        ...state,
+        ...parsedDemo,
+        currentUserId: 'nightscout',
+        archivalUpvotedIds: loadArchivalUpvotes(),
+        feedbackItems: parsedDemo.feedbackItems || [],
+        feedbackUpvotedIds: parsedDemo.feedbackUpvotedIds || [],
+        communityLexicon: parsedDemo.communityLexicon || []
+      };
       return;
     }
   } catch (e) {}
@@ -126,6 +151,13 @@ function loadDemoState() {
     logs: JSON.parse(JSON.stringify(SEED_LOGS)),
     dms: JSON.parse(JSON.stringify(SEED_DMS)),
     flags: JSON.parse(JSON.stringify(SEED_FLAGS)),
+    feedbackItems: [
+      { id: 'fb_seed_1', userId: 'pointpleasant_v', kind: 'suggestion', category: 'New Haunted Location', severity: 'Normal', title: 'Add Moon River Brewing Co. & Bonaventure Cemetery (Savannah, GA)', description: 'Both Savannah landmarks have extensive historical documentation and would pair well with Sorrel-Weed House and Old Candler Hospital.', status: 'planned', adminResponse: 'Queued for the next Southeast Georgia Haunted expansion!', upvotes: 14, date: '2026-12-15' },
+      { id: 'fb_seed_2', userId: 'cascadia_pine', kind: 'suggestion', category: 'Map / Triangulation', severity: 'Normal', title: 'Offline Topo Map Caching for No-Signal Mountain Sweeps', description: 'Allow downloading a 25-mile map tile pack before heading into Cohutta Wilderness or Bluff Creek where cell reception drops.', status: 'reviewing', adminResponse: '', upvotes: 19, date: '2026-12-15' },
+      { id: 'fb_seed_3', userId: 'waverly_echo', kind: 'suggestion', category: 'New Cryptid / Folklore', severity: 'Normal', title: 'Add Bell Witch Cave & Cherokee Raven Mocker Bestiary Monographs', description: 'Expand the Appalachian Bestiary section with full historical protocols for the Raven Mocker and Spear-Finger (U’tlun’ta).', status: 'in_progress', adminResponse: 'Writing primary folklore dossiers now.', upvotes: 11, date: '2026-12-15' }
+    ],
+    feedbackUpvotedIds: [],
+    communityLexicon: [],
     upvotedIds: [],
     archivalUpvotedIds: loadArchivalUpvotes(),
     accessGrants: {},
@@ -332,6 +364,74 @@ async function refreshFromSupabase() {
       state.incomingAccessReqs = [];
     }
 
+
+    // v5 Live Feedback, Suggestion Voting & Community Lexicon (gracefully skips if v5 SQL not yet run)
+    try {
+      const [
+        { data: fbRows, error: fbErr },
+        { data: fbVotes },
+        { data: commLex, error: lexErr }
+      ] = await Promise.all([
+        sb.from('feedback_items').select('*').order('created_at', { ascending: false }),
+        sb.from('feedback_upvotes').select('*'),
+        sb.from('community_lexicon').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (!fbErr && fbRows) {
+        const fbCounts = {};
+        const myFbVotes = [];
+        (fbVotes || []).forEach(v => {
+          fbCounts[v.feedback_id] = (fbCounts[v.feedback_id] || 0) + 1;
+          if (state.currentUserId && v.user_id === state.currentUserId) myFbVotes.push(v.feedback_id);
+        });
+        state.feedbackUpvotedIds = myFbVotes;
+        state.feedbackItems = fbRows.map(r => ({
+          id: r.id,
+          userId: r.user_id,
+          kind: r.kind,
+          category: r.category || 'General',
+          severity: r.severity || 'Normal',
+          title: r.title,
+          description: r.description,
+          deviceInfo: r.device_info || '',
+          status: r.status || (r.kind === 'bug' ? 'open' : 'submitted'),
+          adminResponse: r.admin_response || '',
+          upvotes: fbCounts[r.id] || 0,
+          date: (r.created_at || '').slice(0, 10)
+        }));
+      }
+
+      if (!lexErr && commLex) {
+        state.communityLexicon = commLex.map(l => ({
+          id: l.id,
+          authorId: l.author_id,
+          name: l.name,
+          subtitle: l.subtitle,
+          group: l.entry_group || 'Community Lore',
+          category: l.category || 'uncatalogued',
+          matchQuery: l.match_query || l.name,
+          color: l.color || '#38bdf8',
+          threat: l.threat || 'Moderate',
+          region: l.region || 'Global',
+          era: l.era || 'Historical & Modern',
+          etymology: l.etymology || '',
+          morphology: l.morphology || '',
+          summary: l.summary,
+          lore: l.lore,
+          strengths: Array.isArray(l.strengths) ? l.strengths : [],
+          warnings: Array.isArray(l.warnings) ? l.warnings : [],
+          weaknesses: Array.isArray(l.weaknesses) ? l.weaknesses : [],
+          imageUrl: l.image_url || '',
+          imageCaption: l.image_caption || '',
+          status: l.status || 'pending',
+          isCommunity: true,
+          date: (l.created_at || '').slice(0, 10)
+        }));
+      }
+    } catch (v5Err) {
+      console.warn('v5 tables optional sync skipped:', v5Err);
+    }
+
     renderAllUI();
   } catch (err) {
     console.error('Supabase sync error:', err);
@@ -366,7 +466,9 @@ function setupRealtime() {
     .channel('cc-live-feed-v2')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sightings' }, (payload) => {
       if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
-        showToast(`📡 Live map updated: "${payload.new.title}" in ${payload.new.location}`);
+        const msg = `"${payload.new.title}" logged in ${payload.new.location}`;
+        showToast(`📡 Live map updated: ${msg}`);
+        pushAlertNotification('sightings', '📍 New Anomaly Sighting', msg, `/?view=map`);
       }
       refreshFromSupabase();
     })
@@ -374,14 +476,43 @@ function setupRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => refreshFromSupabase())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'party_messages' }, async (payload) => {
       const pid = (payload.new && payload.new.party_id) || (payload.old && payload.old.party_id);
+      if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
+        const p = state.parties.find(x => x.id === pid);
+        const isMine = p && (p.members.includes(state.currentUserId) || p.leaderId === state.currentUserId);
+        if (isMine) {
+          const isTri = (payload.new.coord_label || '').includes('TRIANGULATED');
+          pushAlertNotification(
+            'parties',
+            isTri ? `🎯 ${p.name}: Target Triangulated` : `🧭 ${p.name}`,
+            payload.new.body || 'New party transmission',
+            `/?party=${pid}`
+          );
+        }
+      }
       if (activePartyChatId && (!pid || pid === activePartyChatId)) {
         await loadPartyMessagesLive(activePartyChatId);
         renderPartiesDrawer();
       }
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, (payload) => {
+      if (payload.eventType === 'INSERT' && payload.new && payload.new.recipient_id === state.currentUserId) {
+        const sender = getAgent(payload.new.sender_id);
+        pushAlertNotification('dms', `💬 DM from ${sender.handle}`, payload.new.body || 'New direct message', `/?dm=${sender.id}`);
+      }
+      refreshFromSupabase();
+    })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => refreshFromSupabase())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_items' }, (payload) => {
+      const me = getMe();
+      if (me && me.isAdmin && payload.eventType === 'INSERT' && payload.new && payload.new.user_id !== state.currentUserId) {
+        const label = payload.new.kind === 'bug' ? '🐛 New Bug Report' : '💡 New Community Suggestion';
+        pushAlertNotification('system', label, payload.new.title || 'New feedback item', '/');
+      }
+      refreshFromSupabase();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => refreshFromSupabase())
     .subscribe();
 }
 
@@ -596,6 +727,8 @@ function renderAllUI() {
   }
   if (document.getElementById('partiesDrawer').classList.contains('open')) renderPartiesDrawer();
   if (document.getElementById('dmDrawer').classList.contains('open')) renderDmDrawer();
+  if (document.getElementById('notifDrawer') && document.getElementById('notifDrawer').classList.contains('open')) renderNotifDrawer();
+  if (document.getElementById('lexiconView') && document.getElementById('lexiconView').classList.contains('active')) renderLexicon();
 }
 
 function renderHeaderUI() {
@@ -620,8 +753,11 @@ function renderHeaderUI() {
       </div>
     `;
     adminBtn.style.display = me.isAdmin ? 'inline-flex' : 'none';
-    flagBadge.textContent = state.flags.length;
-    flagBadge.style.display = state.flags.length > 0 ? 'inline-flex' : 'none';
+    const openBugsCount = (state.feedbackItems || []).filter(f => f.kind === 'bug' && !['fixed', 'closed'].includes(f.status)).length;
+    const pendingLoreCount = (state.communityLexicon || []).filter(l => l.status === 'pending').length;
+    const adminAttentionTotal = state.flags.length + openBugsCount + pendingLoreCount;
+    flagBadge.textContent = adminAttentionTotal;
+    flagBadge.style.display = adminAttentionTotal > 0 ? 'inline-flex' : 'none';
     bannedBanner.classList.toggle('show', Boolean(me.isBanned));
   } else {
     document.getElementById('headerHoursBadge').textContent = '0h';
@@ -634,6 +770,7 @@ function renderHeaderUI() {
   const dmBadge = document.getElementById('dmUnreadBadge');
   dmBadge.textContent = unread;
   dmBadge.style.display = unread > 0 ? 'inline-flex' : 'none';
+  updateNotifBadgeUI();
 }
 
 function showToast(message, isGold = false) {
@@ -771,7 +908,10 @@ function renderHome() {
 
 function goHome() {
   document.getElementById('mapView').classList.remove('active');
+  const lexView = document.getElementById('lexiconView');
+  if (lexView) lexView.classList.remove('active');
   document.getElementById('homeView').classList.add('active');
+  setActiveMobileNav('home');
   renderHome();
 }
 
@@ -782,13 +922,16 @@ function goHome() {
 function initMapIfNeeded() {
   if (map) { setTimeout(() => map.invalidateSize(), 60); return; }
   map = L.map('map', { zoomControl: false, worldCopyJump: true }).setView([38.5, -94.0], 4);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5qzq_1_46cf20b6ba4c61152c0dc217', {
+  const cartoKey = (CONFIG.CARTO_API_KEY || '').trim();
+  const tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' + (cartoKey ? `?key=${encodeURIComponent(cartoKey)}` : '');
+  L.tileLayer(tileUrl, {
     attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
   }).addTo(map);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
   markersLayer = L.layerGroup().addTo(map);
   partyMarkersLayer = L.layerGroup().addTo(map);
+  triangulationLayer = L.layerGroup().addTo(map);
 
   map.on('click', (e) => {
     if (pickingCoordsCallback) {
@@ -812,7 +955,10 @@ function populateMapCategorySelect() {
 
 function openMapView(categoryId = 'all', focusCoords = null, subCardId = null) {
   document.getElementById('homeView').classList.remove('active');
+  const lexView = document.getElementById('lexiconView');
+  if (lexView) lexView.classList.remove('active');
   document.getElementById('mapView').classList.add('active');
+  setActiveMobileNav('map');
   initMapIfNeeded();
   currentCategory = categoryId;
   activeSubCardId = subCardId;
@@ -923,6 +1069,7 @@ function buildSightingPopupHTML(s) {
         </div>
         <div class="popup-actions">
           <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}')">▲ ${s.upvotes}</button>
+          <button class="btn btn-xs btn-primary" onclick="openSightingCaseModal('${s.id}')">📖 Full Case</button>
           ${!s.isArchival ? `<button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">Profile</button>` : ''}
           ${(!s.isArchival && (!me || agent.id !== me.id)) ? `<button class="btn btn-xs btn-primary" onclick="openDmWith('${agent.id}')">💬 DM</button>` : ''}
           ${!s.isArchival ? `<button class="btn btn-xs" title="Flag misused report" onclick="flagSighting('${s.id}')">🚩</button>` : ''}
@@ -1188,6 +1335,16 @@ function renderDossier() {
     </div>
     <div class="dossier-body">
       ${subCardsBlock}
+      ${displayEntity.imageUrl ? `
+        <div class="case-hero" style="height:145px">
+          <img src="${escapeAttr(displayEntity.imageUrl)}" alt="${escapeAttr(displayEntity.name)}" onerror="this.parentElement.style.display='none'" />
+        </div>
+        ${displayEntity.imageCaption ? `<div class="case-caption">${escapeHtml(displayEntity.imageCaption)}</div>` : ''}
+      ` : ''}
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-gold" style="flex:1" onclick="openTriangulateModal(null, '${activeSub ? `${cat.id}:${activeSub.id}` : cat.id}')">🎯 Triangulate Activity</button>
+        <button class="btn btn-sm" onclick="openLexiconView('${cat.id}')">📖 Lexicon</button>
+      </div>
       <div class="stat-bars">
         <div class="mini-stat"><div class="mini-stat-lbl">Threat Level</div><div class="mini-stat-val" style="color:${displayEntity.color}">${displayEntity.threat}</div></div>
         <div class="mini-stat"><div class="mini-stat-lbl">Peak Activity</div><div class="mini-stat-val">${displayEntity.activity}</div></div>
@@ -1244,6 +1401,8 @@ function closeAllDrawers() {
   document.getElementById('drawerBackdrop').classList.remove('open');
   document.getElementById('partiesDrawer').classList.remove('open');
   document.getElementById('dmDrawer').classList.remove('open');
+  const nd = document.getElementById('notifDrawer');
+  if (nd) nd.classList.remove('open');
 }
 
 async function openPartiesDrawer(focusPartyId = null) {
@@ -1400,8 +1559,9 @@ function renderPartiesDrawer() {
           ${isLeader ? `<span class="creator-badge">★ Creator Mode</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-xs btn-gold" title="Triangulate approximate creature location from reported sightings" onclick="openTriangulateModal('${party.id}')">🎯 Triangulate</button>
           <button class="btn btn-xs ${partyRosterExpanded ? 'btn-primary' : ''}" onclick="togglePartyRosterPanel()">👥 Group (${party.members.length})</button>
-          ${canManage ? `<button class="btn btn-xs btn-gold" onclick="openEditPartyModal('${party.id}')">⚙️ Edit Thread</button>` : ''}
+          ${canManage ? `<button class="btn btn-xs" onclick="openEditPartyModal('${party.id}')">⚙️ Edit</button>` : ''}
           <button class="btn btn-xs" onclick="locateParty('${party.id}')">📍 Locate</button>
         </div>
       </div>
@@ -1448,7 +1608,7 @@ function renderPartiesDrawer() {
                 ` : `
                   <div class="chat-msg-body">${escapeHtml(m.text)}</div>
                 `}
-                ${m.coords ? `<div class="coord-pill" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">📍 ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
+                ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
                 ${!isEditing ? `
                   <div class="chat-msg-actions">
                     ${!mine ? `<button class="btn btn-xs" onclick="openDmWith('${a.id}')">💬 DM</button>` : ''}
@@ -1465,8 +1625,11 @@ function renderPartiesDrawer() {
 
       <div class="chat-composer">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-xs" onclick="shareMapCoordsToParty('${party.id}')">📍 Share Map Coords</button>
-          ${canManage ? `<span style="font-size:10.5px;color:#fcd34d;font-weight:700">Creator controls enabled on this thread</span>` : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-xs btn-gold" onclick="openTriangulateModal('${party.id}')">🎯 Triangulate Target</button>
+            <button class="btn btn-xs" onclick="shareMapCoordsToParty('${party.id}')">📍 Share Waypoint</button>
+          </div>
+          ${canManage ? `<span style="font-size:10.5px;color:#fcd34d;font-weight:700">★ Creator</span>` : ''}
         </div>
         <div class="chat-input-row">
           <input class="input" id="partyChatInput" placeholder="Transmit to party..." onkeydown="if(event.key==='Enter') sendPartyMessage('${party.id}')" />
@@ -2002,6 +2165,23 @@ function locateParty(partyId) {
 
 function flyToCoords(lat, lng, label) {
   closeAllDrawers();
+  const radiusMatch = String(label || '').match(/~([0-9.]+)\s*mi/i);
+  if (radiusMatch) {
+    const radMiles = parseFloat(radiusMatch[1]) || 25;
+    openMapView('all');
+    setTimeout(() => {
+      plotTriangulationOnMap({
+        targetLabel: String(label).replace(/^🎯\s*TRIANGULATED:\s*/i, ''),
+        lat,
+        lng,
+        outerRadiusMiles: radMiles,
+        coreRadiusMiles: Math.max(4, Math.round(radMiles * 0.42 * 10) / 10),
+        confidence: 'Shared Squad Zone',
+        points: []
+      });
+    }, 180);
+    return;
+  }
   openMapView('all', { lat, lng, zoom: 11 });
   setTimeout(() => {
     L.popup().setLatLng([lat, lng]).setContent(`<div class="cc-popup-card"><div class="cc-popup-body"><div class="cc-popup-title">📍 ${escapeHtml(label)}</div><div class="cc-popup-meta">${lat}, ${lng}</div></div></div>`).openOn(map);
@@ -2097,7 +2277,7 @@ function renderDmDrawer(searchQuery = '') {
               <div class="chat-msg ${mine ? 'mine' : ''}">
                 <div class="chat-msg-head"><span class="agent-link" onclick="openAgentProfile('${sender.id}')">${escapeHtml(sender.handle)}</span><span style="color:var(--text-2)">• ${m.time}</span></div>
                 <div class="chat-msg-body">${escapeHtml(m.text)}</div>
-                ${m.coords ? `<div class="coord-pill" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">📍 ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
+                ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -2461,6 +2641,12 @@ function openAdminModal() {
   const me = getMe();
   if (!me || !me.isAdmin) { showToast('⛔ Admin privileges required.'); return; }
 
+  const bugs = (state.feedbackItems || []).filter(f => f.kind === 'bug');
+  const openBugs = bugs.filter(b => !['fixed', 'closed'].includes(b.status));
+  const suggestions = [...(state.feedbackItems || []).filter(f => f.kind === 'suggestion')].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0));
+  const commLore = state.communityLexicon || [];
+  const pendingLore = commLore.filter(l => l.status === 'pending');
+
   const flagsHtml = state.flags.length === 0
     ? '<div style="text-align:center;color:var(--text-2);padding:20px">No flagged reports in queue.</div>'
     : state.flags.map(f => {
@@ -2484,6 +2670,92 @@ function openAdminModal() {
           </div>
         `;
       }).join('');
+
+  const bugsHtml = bugs.length === 0
+    ? '<div style="text-align:center;color:var(--text-2);padding:20px">No bug reports submitted yet.</div>'
+    : bugs.map(b => {
+        const rep = getAgent(b.userId);
+        return `
+          <div class="party-card" style="border-color:rgba(239,68,68,0.38)">
+            <div class="party-head">
+              <div>
+                <div class="party-title">🐛 ${escapeHtml(b.title)}</div>
+                <div class="party-meta">${escapeHtml(rep.handle)} &bull; ${escapeHtml(b.category)} &bull; ${escapeHtml(b.date)}</div>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center">
+                <span class="sev-chip ${escapeAttr(b.severity)}">${escapeHtml(b.severity)}</span>
+                <span class="status-chip ${escapeAttr(b.status)}">${escapeHtml(b.status.replace('_', ' '))}</span>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-1)">${escapeHtml(b.description)}</div>
+            ${b.deviceInfo ? `<div style="font-size:10.5px;color:var(--text-2);font-family:monospace">📱 ${escapeHtml(b.deviceInfo)}</div>` : ''}
+            ${b.adminResponse ? `<div class="admin-reply-box"><strong>Admin Reply:</strong> ${escapeHtml(b.adminResponse)}</div>` : ''}
+            <div class="party-actions">
+              <select class="role-select" onchange="updateFeedbackStatus('${b.id}', this.value)">
+                ${['open', 'investigating', 'in_progress', 'fixed', 'closed'].map(st => `<option value="${st}" ${b.status === st ? 'selected' : ''}>Status: ${st.replace('_', ' ')}</option>`).join('')}
+              </select>
+              <button class="btn btn-xs btn-primary" onclick="replyToFeedback('${b.id}')">💬 Reply</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteFeedbackItem('${b.id}')">🗑️ Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+  const suggestionsHtml = suggestions.length === 0
+    ? '<div style="text-align:center;color:var(--text-2);padding:20px">No community suggestions yet.</div>'
+    : suggestions.map(sg => {
+        const rep = getAgent(sg.userId);
+        return `
+          <div class="party-card" style="border-color:rgba(245,158,11,0.35)">
+            <div class="party-head">
+              <div>
+                <div class="party-title">💡 ${escapeHtml(sg.title)}</div>
+                <div class="party-meta">${escapeHtml(rep.handle)} &bull; ${escapeHtml(sg.category)} &bull; ${escapeHtml(sg.date)}</div>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center">
+                <span class="badge-pill" style="color:#fde68a">▲ ${sg.upvotes || 0}</span>
+                <span class="status-chip ${escapeAttr(sg.status)}">${escapeHtml(sg.status.replace('_', ' '))}</span>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-1)">${escapeHtml(sg.description)}</div>
+            ${sg.adminResponse ? `<div class="admin-reply-box"><strong>Admin Reply:</strong> ${escapeHtml(sg.adminResponse)}</div>` : ''}
+            <div class="party-actions">
+              <select class="role-select" onchange="updateFeedbackStatus('${sg.id}', this.value)">
+                ${['submitted', 'reviewing', 'planned', 'in_progress', 'shipped', 'declined'].map(st => `<option value="${st}" ${sg.status === st ? 'selected' : ''}>Status: ${st.replace('_', ' ')}</option>`).join('')}
+              </select>
+              <button class="btn btn-xs btn-primary" onclick="replyToFeedback('${sg.id}')">💬 Reply</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteFeedbackItem('${sg.id}')">🗑️ Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+  const loreQueueHtml = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="font-size:12px;color:var(--text-2)">Approve community-submitted bestiary entries or publish new lore straight to the live cloud.</div>
+      <button class="btn btn-xs btn-gold" onclick="openProposeLexiconModal()">+ Publish New Lore Live</button>
+    </div>
+    ${commLore.length === 0 ? '<div style="text-align:center;color:var(--text-2);padding:20px">No live community lexicon entries yet.</div>' : commLore.map(l => {
+      const author = getAgent(l.authorId);
+      return `
+        <div class="party-card" style="border-color:${l.status === 'pending' ? 'rgba(245,158,11,0.5)' : 'var(--border)'}">
+          <div class="party-head">
+            <div>
+              <div class="party-title">📖 ${escapeHtml(l.name)}</div>
+              <div class="party-meta">By ${escapeHtml(author.handle)} &bull; ${escapeHtml(l.group)} &bull; 📍 ${escapeHtml(l.region)}</div>
+            </div>
+            <span class="status-chip ${escapeAttr(l.status)}">${escapeHtml(l.status)}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-1)">${escapeHtml(l.summary)}</div>
+          <div class="party-actions">
+            ${l.status !== 'approved' ? `<button class="btn btn-xs btn-primary" onclick="moderateCommunityLexicon('${l.id}', 'approved')">✓ Approve &amp; Publish Live</button>` : ''}
+            ${l.status === 'pending' ? `<button class="btn btn-xs" onclick="moderateCommunityLexicon('${l.id}', 'rejected')">✕ Reject</button>` : ''}
+            <button class="btn btn-xs btn-danger" onclick="deleteCommunityLexicon('${l.id}')">🗑️ Delete</button>
+          </div>
+        </div>
+      `;
+    }).join('')}
+  `;
 
   const allReportsHtml = state.sightings.length === 0
     ? '<div style="text-align:center;color:var(--text-2);padding:20px">No live user reports submitted yet.</div>'
@@ -2511,21 +2783,32 @@ function openAdminModal() {
     </div>
   `).join('');
 
+  const activeContent =
+    activeAdminTab === 'flags' ? flagsHtml :
+    activeAdminTab === 'bugs' ? bugsHtml :
+    activeAdminTab === 'suggestions' ? suggestionsHtml :
+    activeAdminTab === 'lore' ? loreQueueHtml :
+    activeAdminTab === 'reports' ? allReportsHtml :
+    agentsHtml;
+
   openModal(`
     <div class="modal-head" style="background:rgba(239,68,68,0.14)">
       <div>
-        <div style="font-weight:800;font-size:16px">🛡️ Admin Moderation Console</div>
-        <div style="font-size:12px;color:var(--text-2)">Review flagged sightings, remove misuse, and ban/unban accounts</div>
+        <div style="font-weight:800;font-size:16px">🛡️ Admin Moderation &amp; Evolution Console</div>
+        <div style="font-size:12px;color:var(--text-2)">Review flags, bug reports, community suggestions, live lore &amp; accounts</div>
       </div>
       <button class="btn btn-sm" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">
-        <button class="tab-btn ${activeAdminTab === 'flags' ? 'active' : ''}" onclick="activeAdminTab='flags';openAdminModal()">🚩 Flagged (${state.flags.length})</button>
-        <button class="tab-btn ${activeAdminTab === 'reports' ? 'active' : ''}" onclick="activeAdminTab='reports';openAdminModal()">📍 Live Reports (${state.sightings.length})</button>
-        <button class="tab-btn ${activeAdminTab === 'agents' ? 'active' : ''}" onclick="activeAdminTab='agents';openAdminModal()">👤 Accounts (${Math.max(0, state.agents.filter(a => a.id !== me.id && a.id !== 'cc_archives').length)})</button>
+      <div class="tabs wrap-tabs">
+        <button class="tab-btn ${activeAdminTab === 'flags' ? 'active' : ''}" onclick="activeAdminTab='flags';openAdminModal()">🚩 Flags (${state.flags.length})</button>
+        <button class="tab-btn ${activeAdminTab === 'bugs' ? 'active' : ''}" onclick="activeAdminTab='bugs';openAdminModal()">🐛 Bugs (${openBugs.length})</button>
+        <button class="tab-btn ${activeAdminTab === 'suggestions' ? 'active' : ''}" onclick="activeAdminTab='suggestions';openAdminModal()">💡 Ideas (${suggestions.length})</button>
+        <button class="tab-btn ${activeAdminTab === 'lore' ? 'active' : ''}" onclick="activeAdminTab='lore';openAdminModal()">📖 Lore (${pendingLore.length})</button>
+        <button class="tab-btn ${activeAdminTab === 'reports' ? 'active' : ''}" onclick="activeAdminTab='reports';openAdminModal()">📍 Reports (${state.sightings.length})</button>
+        <button class="tab-btn ${activeAdminTab === 'agents' ? 'active' : ''}" onclick="activeAdminTab='agents';openAdminModal()">👤 Users</button>
       </div>
-      ${activeAdminTab === 'flags' ? flagsHtml : activeAdminTab === 'reports' ? allReportsHtml : agentsHtml}
+      ${activeContent}
     </div>
   `);
 }
@@ -2871,4 +3154,1515 @@ function formatTs(ts) { if (!ts) return nowTime(); try { return new Date(ts).toT
 function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 function escapeAttr(str) { return escapeHtml(str).replace(/'/g, '&#39;'); }
 
+
+// ============================================================================
+// 11. CREATURE TRIANGULATION ENGINE (PARTY THREADS, MAP & LEXICON)
+// ============================================================================
+
+function haversineMiles(lat1, lng1, lat2, lng2) {
+  const R = 3958.8;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getTriangulationTargetOptions() {
+  const opts = [];
+  CATEGORIES.forEach(c => {
+    opts.push({ key: c.id, label: `● ${c.name}` });
+    if (c.subCards && c.subCards.length) {
+      c.subCards.forEach(sc => opts.push({ key: `${c.id}:${sc.id}`, label: `  ↳ ${sc.name}` }));
+    }
+  });
+  const uncatNames = Array.from(new Set(
+    getAllSightings(true)
+      .filter(s => s.category === 'uncatalogued' && s.uncatName)
+      .map(s => s.uncatName.trim())
+  )).sort();
+  opts.push({ key: 'uncatalogued', label: '? All Uncatalogued Cryptids' });
+  uncatNames.forEach(name => opts.push({ key: `uncat:${name}`, label: `  ? ${name}` }));
+  return opts;
+}
+
+function getSightingsMatchingTarget(targetKey, includeArchival = true) {
+  const all = getAllSightings(includeArchival);
+  if (!targetKey || targetKey === 'all') return all;
+  if (targetKey.startsWith('uncat:')) {
+    const q = targetKey.slice(6).toLowerCase();
+    return all.filter(s => (s.uncatName || '').toLowerCase() === q || (s.title || '').toLowerCase().includes(q));
+  }
+  if (targetKey.startsWith('text:')) {
+    const q = targetKey.slice(5).toLowerCase();
+    return all.filter(s => (s.title + ' ' + (s.uncatName || '') + ' ' + s.desc).toLowerCase().includes(q));
+  }
+  if (targetKey.includes(':')) {
+    const [catId, subId] = targetKey.split(':');
+    return all.filter(s => s.category === catId && s.subType === subId);
+  }
+  return all.filter(s => s.category === targetKey);
+}
+
+function getTriangulationTargetLabel(targetKey) {
+  if (!targetKey || targetKey === 'all') return 'All Anomalies';
+  if (targetKey.startsWith('uncat:')) return targetKey.slice(6);
+  if (targetKey.startsWith('text:')) return targetKey.slice(5);
+  if (targetKey.includes(':')) {
+    const [catId, subId] = targetKey.split(':');
+    const cat = getCategory(catId);
+    const sub = getSubCard(cat, subId);
+    return sub ? sub.name : targetKey;
+  }
+  if (targetKey === 'uncatalogued') return 'Uncatalogued Cryptids';
+  const cat = getCategory(targetKey);
+  return cat ? cat.name : targetKey;
+}
+
+function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival = true) {
+  const matching = getSightingsMatchingTarget(targetKey, includeArchival);
+  if (!matching.length) return null;
+
+  let working = matching;
+  let usedScope = scopeMiles;
+  let expandedNotice = '';
+
+  if (scopeMiles > 0 && anchorLat != null && anchorLng != null) {
+    const local = matching.filter(s => haversineMiles(anchorLat, anchorLng, s.lat, s.lng) <= scopeMiles);
+    if (local.length >= 2) {
+      working = local;
+    } else if (local.length === 1) {
+      // Include up to 3 nearest matching sightings within continental range to enable triangulation
+      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
+      working = sorted.slice(0, Math.min(4, sorted.length));
+      expandedNotice = `Only 1 report within ${scopeMiles} mi — auto-expanded to ${working.length} nearest sightings for triangulation.`;
+    } else {
+      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
+      working = sorted.slice(0, Math.min(5, sorted.length));
+      expandedNotice = `No reports within ${scopeMiles} mi of party staging — triangulating ${working.length} closest sightings.`;
+    }
+  }
+
+  // 3D spherical vector weighted mean (recency + corroboration upvotes)
+  const nowYear = new Date().getFullYear();
+  let sumX = 0, sumY = 0, sumZ = 0, totalW = 0;
+
+  const weightedPoints = working.map(s => {
+    const yr = parseInt(String(s.date || '2000').slice(0, 4), 10) || 2000;
+    const age = Math.max(0, nowYear - yr);
+    const recencyWeight = s.isArchival ? Math.max(0.45, 1.35 - age * 0.008) : 2.2;
+    const upvoteWeight = 1 + Math.log2(1 + Math.max(0, s.upvotes || 0)) * 0.35;
+    const weight = recencyWeight * upvoteWeight;
+
+    const latR = (s.lat * Math.PI) / 180;
+    const lngR = (s.lng * Math.PI) / 180;
+    sumX += Math.cos(latR) * Math.cos(lngR) * weight;
+    sumY += Math.cos(latR) * Math.sin(lngR) * weight;
+    sumZ += Math.sin(latR) * weight;
+    totalW += weight;
+    return { ...s, weight };
+  });
+
+  const avgX = sumX / totalW;
+  const avgY = sumY / totalW;
+  const avgZ = sumZ / totalW;
+  const hyp = Math.sqrt(avgX * avgX + avgY * avgY);
+  const estLat = Number(((Math.atan2(avgZ, hyp) * 180) / Math.PI).toFixed(4));
+  const estLng = Number(((Math.atan2(avgY, avgX) * 180) / Math.PI).toFixed(4));
+
+  // Weighted dispersion radius (RMS Haversine distance)
+  let weightedSqDist = 0;
+  weightedPoints.forEach(p => {
+    const d = haversineMiles(estLat, estLng, p.lat, p.lng);
+    p.distFromCenter = Math.round(d * 10) / 10;
+    weightedSqDist += p.weight * d * d;
+  });
+
+  const rmsMiles = weightedPoints.length > 1 ? Math.sqrt(weightedSqDist / totalW) : 12;
+  const outerRadiusMiles = Math.max(8, Math.min(450, Math.round(rmsMiles * 1.15 * 10) / 10));
+  const coreRadiusMiles = Math.max(3.5, Math.round(outerRadiusMiles * 0.42 * 10) / 10);
+
+  let confidence = 'Low (Single Sighting)';
+  if (weightedPoints.length >= 4 && outerRadiusMiles <= 120) confidence = 'High (Tight Cluster)';
+  else if (weightedPoints.length >= 3 && outerRadiusMiles <= 250) confidence = 'Moderate–High';
+  else if (weightedPoints.length >= 2) confidence = 'Moderate (Wide Corridor)';
+
+  weightedPoints.sort((a, b) => a.distFromCenter - b.distFromCenter);
+
+  return {
+    targetKey,
+    targetLabel: getTriangulationTargetLabel(targetKey),
+    lat: estLat,
+    lng: estLng,
+    outerRadiusMiles,
+    coreRadiusMiles,
+    outerRadiusKm: Math.round(outerRadiusMiles * 1.60934 * 10) / 10,
+    confidence,
+    usedScope,
+    expandedNotice,
+    points: weightedPoints
+  };
+}
+
+function openTriangulateModal(partyId = null, prefillTarget = null) {
+  const party = partyId ? state.parties.find(p => p.id === partyId) : null;
+  const defaultTarget = prefillTarget || (party ? party.category : (currentCategory !== 'all' ? currentCategory : 'dogman'));
+  const anchorLat = party ? party.lat : 34.5653;
+  const anchorLng = party ? party.lng : -83.5450;
+  const options = getTriangulationTargetOptions();
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.22), rgba(19,28,40,0.95))">
+      <div>
+        <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Location</div>
+        <div style="font-size:12px;color:var(--text-2)">${party ? `Hunting Party: ${escapeHtml(party.name)} (${escapeHtml(party.region)})` : 'Weighted spherical centroid from corroborated sightings'}</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-2">
+        <div class="field">
+          <label>Target Entity / Class</label>
+          <select class="select" id="triTargetSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+            ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Search Radius ${party ? '(from Party)' : '(Regional Filter)'}</label>
+          <select class="select" id="triScopeSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+            <option value="200">Local Sector (200 mi)</option>
+            <option value="500" selected>Regional Corridor (500 mi)</option>
+            <option value="1200">Continental (1,200 mi)</option>
+            <option value="0">All Global Sightings</option>
+          </select>
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);cursor:pointer">
+        <input type="checkbox" id="triIncludeArchival" checked onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})" style="accent-color:var(--gold)" />
+        Include Preloaded Historical &amp; Modern Archival Sightings (recommended)
+      </label>
+
+      <div id="triResultsArea"></div>
+    </div>
+  `);
+
+  recalculateTriangulateModal(partyId || '', anchorLat, anchorLng);
+}
+
+function recalculateTriangulateModal(partyId, anchorLat, anchorLng) {
+  const targetKey = document.getElementById('triTargetSelect').value;
+  const scopeMiles = parseInt(document.getElementById('triScopeSelect').value, 10) || 0;
+  const includeArchival = document.getElementById('triIncludeArchival').checked;
+  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival);
+  lastComputedTriangulation = res;
+
+  const area = document.getElementById('triResultsArea');
+  if (!res) {
+    area.innerHTML = `<div class="lore-box" style="text-align:center;color:#fca5a5">No sightings found for this target yet. Log a sighting first or enable Archival Sightings.</div>`;
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="tri-summary-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="font-weight:850;font-size:14px;color:#fde68a">🎯 Estimated Zone: ${escapeHtml(res.targetLabel)}</div>
+        <span class="badge-pill" style="color:#86efac;border-color:rgba(34,197,94,0.45)">${escapeHtml(res.confidence)}</span>
+      </div>
+      ${res.expandedNotice ? `<div style="font-size:11.5px;color:#fcd34d">ℹ️ ${escapeHtml(res.expandedNotice)}</div>` : ''}
+      <div class="tri-metrics-grid">
+        <div class="tri-metric">
+          <div class="tri-metric-val">${res.lat}, ${res.lng}</div>
+          <div class="tri-metric-lbl">Est. Centroid</div>
+        </div>
+        <div class="tri-metric">
+          <div class="tri-metric-val">±${res.outerRadiusMiles} mi</div>
+          <div class="tri-metric-lbl">Probable Range (${res.outerRadiusKm} km)</div>
+        </div>
+        <div class="tri-metric">
+          <div class="tri-metric-val">${res.points.length} Reports</div>
+          <div class="tri-metric-lbl">Core Zone: ${res.coreRadiusMiles} mi</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+        <button class="btn btn-primary" style="flex:1" onclick="applyTriangulationToMap()">🗺️ Plot Zone on Live Map</button>
+        ${partyId ? `<button class="btn btn-gold" style="flex:1" onclick="broadcastTriangulationToParty('${partyId}')">📡 Post Zone to Party Thread</button>` : ''}
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <div class="mini-stat-lbl" style="margin-bottom:6px">Contributing Sightings (${res.points.length}) — Weighted by Recency &amp; Corroboration</div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto">
+        ${res.points.map(p => `
+          <div class="party-card" style="padding:8px 10px;gap:3px;cursor:pointer" onclick="closeModal();flyToSighting('${p.id}')">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">
+              <span>${escapeHtml(p.title)}</span>
+              <span style="color:#fde68a">${p.distFromCenter} mi from center</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-2)">📍 ${escapeHtml(p.location)} &bull; ${p.date} &bull; ▲ ${p.upvotes}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function applyTriangulationToMap() {
+  if (!lastComputedTriangulation) return;
+  closeModal();
+  closeAllDrawers();
+  openMapView('all');
+  setTimeout(() => plotTriangulationOnMap(lastComputedTriangulation), 180);
+}
+
+function plotTriangulationOnMap(tri) {
+  if (!map || !triangulationLayer) return;
+  triangulationLayer.clearLayers();
+  activeTriangulation = tri;
+
+  const outerMeters = (tri.outerRadiusMiles || 20) * 1609.34;
+  const coreMeters = (tri.coreRadiusMiles || 8) * 1609.34;
+
+  // Outer probable range perimeter
+  const outerCircle = L.circle([tri.lat, tri.lng], {
+    radius: outerMeters,
+    color: '#f59e0b',
+    weight: 2,
+    dashArray: '8 6',
+    fillColor: '#f59e0b',
+    fillOpacity: 0.11
+  }).addTo(triangulationLayer);
+
+  // Inner high-probability hot-zone
+  L.circle([tri.lat, tri.lng], {
+    radius: coreMeters,
+    color: '#ef4444',
+    weight: 2,
+    fillColor: '#ef4444',
+    fillOpacity: 0.22
+  }).addTo(triangulationLayer);
+
+  // Triangulation sightlines connecting contributing reports to estimated center
+  (tri.points || []).forEach(p => {
+    L.polyline([[p.lat, p.lng], [tri.lat, tri.lng]], {
+      color: '#38bdf8',
+      weight: 1.8,
+      opacity: 0.72,
+      dashArray: '5 6'
+    }).addTo(triangulationLayer);
+  });
+
+  // Pulsing crosshair marker
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="cc-pin-triangulate">🎯</div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17]
+  });
+
+  const targetMarker = L.marker([tri.lat, tri.lng], { icon, zIndexOffset: 900 }).addTo(triangulationLayer);
+  targetMarker.bindPopup(`
+    <div class="cc-popup-card">
+      <div class="cc-popup-body">
+        <div style="font-size:10px;font-weight:800;color:#fcd34d;text-transform:uppercase">🎯 Triangulated Approximate Zone</div>
+        <div class="cc-popup-title">${escapeHtml(tri.targetLabel)}</div>
+        <div class="cc-popup-meta">📍 ${tri.lat}, ${tri.lng} &bull; ±${tri.outerRadiusMiles} mi radius</div>
+        <p class="cc-popup-desc">High-probability core: <strong>${tri.coreRadiusMiles} mi</strong>. Confidence: <strong>${escapeHtml(tri.confidence)}</strong>${tri.points && tri.points.length ? ` across <strong>${tri.points.length}</strong> corroborated sightings.` : '.'}</p>
+        <div class="popup-actions">
+          <button class="btn btn-xs btn-danger" onclick="clearTriangulationOverlay()">✕ Clear Zone</button>
+        </div>
+      </div>
+    </div>
+  `, { maxWidth: 300 }).openPopup();
+
+  const clearBtn = document.getElementById('clearTriBtn');
+  if (clearBtn) clearBtn.style.display = 'inline-flex';
+
+  map.fitBounds(outerCircle.getBounds(), { padding: [50, 50], maxZoom: 9 });
+  showToast(`🎯 Triangulated ${tri.targetLabel} zone (±${tri.outerRadiusMiles} mi)`, true);
+}
+
+function clearTriangulationOverlay() {
+  if (triangulationLayer) triangulationLayer.clearLayers();
+  activeTriangulation = null;
+  const clearBtn = document.getElementById('clearTriBtn');
+  if (clearBtn) clearBtn.style.display = 'none';
+  showToast('Cleared triangulation overlay.');
+}
+
+async function broadcastTriangulationToParty(partyId) {
+  if (!requireSignedInActive() || !lastComputedTriangulation) return;
+  const tri = lastComputedTriangulation;
+  const label = `TRIANGULATED: ${tri.targetLabel} (~${tri.outerRadiusMiles} mi zone | ${tri.points.length} reports)`;
+  const text = `🎯 Triangulated approximate location for ${tri.targetLabel}: center ${tri.lat}, ${tri.lng} (±${tri.outerRadiusMiles} mi probable range, ${tri.coreRadiusMiles} mi hot-zone, ${tri.confidence} across ${tri.points.length} sightings). Tap the zone pill below to plot it on your map.`;
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('party_messages').insert({
+      party_id: partyId,
+      agent_id: state.currentUserId,
+      body: text,
+      coord_lat: tri.lat,
+      coord_lng: tri.lng,
+      coord_label: label
+    });
+    if (error) { showToast('❌ ' + error.message); return; }
+    await loadPartyMessagesLive(partyId);
+  } else {
+    const p = state.parties.find(x => x.id === partyId);
+    if (p) {
+      p.messages.push({
+        id: 'pm_' + Date.now(),
+        agentId: state.currentUserId,
+        time: nowTime(),
+        text,
+        coords: { lat: tri.lat, lng: tri.lng, label }
+      });
+      saveDemoState();
+    }
+  }
+  closeModal();
+  renderPartiesDrawer();
+  showToast('📡 Triangulated search zone posted to party thread!', true);
+}
+
+// ============================================================================
+// 12. FULL SIGHTING CASE FILE MODAL & ENCYCLOPEDIC LEXICON / BESTIARY ENGINE
+// ============================================================================
+
+function openSightingCaseModal(sightingId) {
+  const s = getSightingById(sightingId);
+  if (!s) return;
+  const agent = getAgent(s.agentId);
+  const upvoted = isSightingUpvoted(s);
+  const color = getSightingColor(s);
+  const label = getSightingCategoryLabel(s);
+  const visualSrc = getSightingVisualSrc(s);
+  const fallbackSrc = getFallbackPlateUri(s);
+  const triTarget = s.category === 'uncatalogued' && s.uncatName
+    ? `uncat:${s.uncatName}`
+    : (s.subType ? `${s.category}:${s.subType}` : s.category);
+
+  openModal(`
+    <div class="modal-head" style="border-top:3px solid ${color}">
+      <div style="min-width:0">
+        <div style="font-size:11px;font-weight:800;color:${color};text-transform:uppercase">${escapeHtml(label)} &bull; ${escapeHtml(s.caseCode || (s.isArchival ? 'ARCHIVAL RECORD' : 'LIVE REPORT'))}</div>
+        <div style="font-weight:850;font-size:16px">${escapeHtml(s.title)}</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="case-hero">
+        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+      </div>
+      ${s.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(s.imageCaption)}</div>` : ''}
+      <div class="stat-bars">
+        <div class="mini-stat"><div class="mini-stat-lbl">Location &amp; Coordinates</div><div class="mini-stat-val" style="font-size:12.5px">📍 ${escapeHtml(s.location)}<br><span style="color:var(--text-2);font-weight:600">${Number(s.lat).toFixed(4)}, ${Number(s.lng).toFixed(4)}</span></div></div>
+        <div class="mini-stat"><div class="mini-stat-lbl">Date &amp; Evidence Type</div><div class="mini-stat-val" style="font-size:12.5px">${escapeHtml(s.date)}<br><span style="color:var(--text-2);font-weight:600">${escapeHtml(s.evidenceType || 'Field Observation')}</span></div></div>
+      </div>
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">Full Case Description &amp; Historical Account</div>
+        <div class="lore-box">${escapeHtml(s.desc)}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}');openSightingCaseModal('${s.id}')">▲ Corroborate (${s.upvotes})</button>
+        <button class="btn btn-sm btn-primary" onclick="closeModal();flyToSighting('${s.id}')">🗺️ Pin on Map</button>
+        <button class="btn btn-sm btn-gold" onclick="openTriangulateModal(null, '${escapeAttr(triTarget)}')">🎯 Triangulate Nearby</button>
+        ${!s.isArchival ? `<button class="btn btn-sm" onclick="openAgentProfile('${agent.id}')">Reporter: ${escapeHtml(agent.handle)}</button>` : ''}
+      </div>
+    </div>
+  `);
+}
+
+function getAllLexiconItems() {
+  const items = [];
+  CATEGORIES.forEach(c => {
+    items.push({
+      id: `cat_${c.id}`,
+      name: c.name,
+      subtitle: c.classification,
+      group: c.id === 'haunted' ? 'Haunted Locations' : 'Core Dossiers',
+      category: c.id,
+      triKey: c.id,
+      color: c.color,
+      threat: c.threat,
+      region: c.habitat,
+      era: c.origin || c.activity,
+      imageUrl: c.imageUrl || '',
+      imageCaption: c.imageCaption || '',
+      etymology: c.origin || '',
+      summary: c.teaser,
+      lore: c.lore,
+      morphology: (c.traits || []).join(' • '),
+      strengths: c.strengths || [],
+      warnings: c.warnings || [],
+      weaknesses: c.weaknesses || []
+    });
+    if (c.subCards && c.subCards.length) {
+      c.subCards.forEach(sc => {
+        items.push({
+          id: `sub_${c.id}_${sc.id}`,
+          name: sc.name,
+          subtitle: sc.classification,
+          group: 'Spirits Sub-Classes',
+          category: c.id,
+          subType: sc.id,
+          triKey: `${c.id}:${sc.id}`,
+          color: sc.color,
+          threat: sc.threat,
+          region: sc.habitat,
+          era: sc.origin || sc.activity,
+          imageUrl: sc.imageUrl || '',
+          imageCaption: sc.imageCaption || '',
+          etymology: sc.origin || '',
+          summary: sc.teaser,
+          lore: sc.lore,
+          morphology: (sc.traits || []).join(' • '),
+          strengths: sc.strengths || [],
+          warnings: sc.warnings || [],
+          weaknesses: sc.weaknesses || []
+        });
+      });
+    }
+  });
+  LEXICON_ENTRIES.forEach(le => {
+    items.push({
+      ...le,
+      triKey: le.category === 'uncatalogued' ? `text:${le.matchQuery || le.name}` : le.category
+    });
+  });
+  (state.communityLexicon || []).filter(l => l.status === 'approved').forEach(cl => {
+    items.push({
+      ...cl,
+      id: `comm_${cl.id}`,
+      rawId: cl.id,
+      triKey: cl.category === 'uncatalogued' ? `text:${cl.matchQuery || cl.name}` : cl.category
+    });
+  });
+  return items;
+}
+
+function openLexiconView(prefillQuery = '') {
+  closeAllDrawers();
+  document.getElementById('homeView').classList.remove('active');
+  document.getElementById('mapView').classList.remove('active');
+  const lexView = document.getElementById('lexiconView');
+  if (lexView) lexView.classList.add('active');
+  const inp = document.getElementById('lexiconSearchInput');
+  if (inp && prefillQuery) inp.value = prefillQuery;
+  setActiveMobileNav('lexicon');
+  renderLexicon();
+}
+
+function setLexiconFilter(f) {
+  lexiconFilter = f;
+  renderLexicon();
+}
+
+function renderLexicon() {
+  const chipsEl = document.getElementById('lexiconFilterChips');
+  const gridEl = document.getElementById('lexiconGrid');
+  const inp = document.getElementById('lexiconSearchInput');
+  if (!chipsEl || !gridEl) return;
+
+  const q = (inp ? inp.value : '').trim().toLowerCase();
+  const groups = ['all', 'Core Dossiers', 'Cryptids & Folklore', 'Haunted Locations', 'Spirits Sub-Classes', 'Community Lore'];
+  chipsEl.innerHTML = groups.map(g => `
+    <button class="lex-chip ${lexiconFilter === g ? 'active' : ''}" onclick="setLexiconFilter('${g}')">${g === 'all' ? '🌐 All Bestiary Entries' : g}</button>
+  `).join('');
+
+  const allItems = getAllLexiconItems();
+  const filtered = allItems.filter(it => {
+    if (lexiconFilter === 'Community Lore') {
+      if (!it.isCommunity) return false;
+    } else if (lexiconFilter !== 'all' && it.group !== lexiconFilter) {
+      return false;
+    }
+    if (!q) return true;
+    const hay = [it.name, it.subtitle, it.region, it.summary, it.lore, it.morphology, (it.weaknesses || []).join(' ')].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!filtered.length) {
+    gridEl.innerHTML = `<div class="lore-box" style="grid-column:1/-1;text-align:center">No bestiary entries matched "${escapeHtml(q)}". Try searching for Werewolf, Ghoul, Mothman, Haunted, or Fire.</div>`;
+    return;
+  }
+
+  gridEl.innerHTML = filtered.map(it => {
+    const fallback = getFallbackPlateUri({ id: it.id, category: it.category || 'weird', subType: it.subType, title: it.name, lat: 34.5, lng: -83.5, era: 'Historical', caseCode: it.group, evidenceType: 'Lexicon' });
+    const src = it.imageUrl || fallback;
+    return `
+      <article class="lex-card" style="--entity-color:${it.color}" onclick="openLexiconDetail('${it.id}')">
+        <div class="lex-card-media">
+          <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <div class="lex-card-media-overlay">
+            <span class="cc-popup-cat-pill" style="--cat-color:${it.color};align-self:flex-start">${escapeHtml(it.group)}</span>
+            <span style="font-size:10.5px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">Threat: ${escapeHtml(it.threat)}</span>
+          </div>
+        </div>
+        <div class="lex-card-body">
+          <div class="lex-card-sub">${escapeHtml(it.subtitle)}</div>
+          <div class="lex-card-title">${escapeHtml(it.name)}</div>
+          <p class="lex-card-desc">${escapeHtml(it.summary)}</p>
+          <div class="lex-card-foot">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📍 ${escapeHtml(it.region)}</span>
+            <span style="color:${it.color};font-weight:800;flex-shrink:0">Read Entry →</span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function openLexiconDetail(itemId) {
+  const it = getAllLexiconItems().find(x => x.id === itemId);
+  if (!it) return;
+  const fallback = getFallbackPlateUri({ id: it.id, category: it.category || 'weird', subType: it.subType, title: it.name, lat: 34.5, lng: -83.5, era: 'Historical', caseCode: it.group, evidenceType: 'Lexicon' });
+  const src = it.imageUrl || fallback;
+
+  // Related sightings on the map
+  const related = getAllSightings(true).filter(s => {
+    if (it.matchQuery) return (s.title + ' ' + (s.uncatName || '') + ' ' + s.location).toLowerCase().includes(it.matchQuery.toLowerCase());
+    if (it.subType) return s.category === it.category && s.subType === it.subType;
+    return s.category === it.category;
+  });
+
+  openModal(`
+    <div class="modal-head" style="border-top:3px solid ${it.color}">
+      <div style="min-width:0">
+        <div style="font-size:11px;font-weight:800;color:${it.color};text-transform:uppercase">${escapeHtml(it.group)} &bull; ${escapeHtml(it.subtitle)}</div>
+        <div style="font-weight:850;font-size:17px">${escapeHtml(it.name)}</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="case-hero">
+        <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+      </div>
+      ${it.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(it.imageCaption)}</div>` : ''}
+
+      <div class="stat-bars">
+        <div class="mini-stat"><div class="mini-stat-lbl">Threat Rating</div><div class="mini-stat-val" style="color:${it.color}">${escapeHtml(it.threat)}</div></div>
+        <div class="mini-stat"><div class="mini-stat-lbl">Primary Region / Habitat</div><div class="mini-stat-val" style="font-size:12px">${escapeHtml(it.region)}</div></div>
+      </div>
+
+      ${it.etymology ? `<div class="mini-stat"><div class="mini-stat-lbl">Origin &amp; Etymology</div><div style="font-size:12.5px;color:var(--text-1);margin-top:3px">${escapeHtml(it.etymology)}</div></div>` : ''}
+      ${it.morphology ? `<div class="mini-stat"><div class="mini-stat-lbl">Morphology &amp; Field Signatures</div><div style="font-size:12.5px;color:var(--text-1);margin-top:3px">${escapeHtml(it.morphology)}</div></div>` : ''}
+
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">Full Historical Record &amp; Bestiary Analysis</div>
+        <div class="lore-box">${escapeHtml(it.lore)}</div>
+      </div>
+
+      ${renderIntelSections(it)}
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" style="flex:1" onclick="closeModal();openMapView('${it.category}', null, ${it.subType ? `'${it.subType}'` : 'null'})">🗺️ View on Global Map (${related.length})</button>
+        <button class="btn btn-gold" style="flex:1" onclick="openTriangulateModal(null, '${escapeAttr(it.triKey)}')">🎯 Triangulate Activity</button>
+      </div>
+
+      ${related.length ? `
+        <div>
+          <div class="mini-stat-lbl" style="margin-bottom:6px">Documented Locations &amp; Sightings (${related.length})</div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            ${related.slice(0, 8).map(r => `
+              <div class="sighting-item" onclick="closeModal();flyToSighting('${r.id}')">
+                <img class="sighting-thumb" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
+                <div class="sighting-item-body">
+                  <div class="sighting-item-title">${escapeHtml(r.title)}</div>
+                  <div class="sighting-item-meta">📍 ${escapeHtml(r.location)} &bull; ${escapeHtml(r.date)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `);
+}
+
+// ============================================================================
+// 13. SMARTPHONE PWA, PLAY STORE TWA & LIVE NOTIFICATIONS CENTER
+// ============================================================================
+
+function loadNotifPrefs() {
+  try {
+    const raw = localStorage.getItem(NOTIF_PREFS_KEY);
+    if (raw) return { sightings: true, parties: true, dms: true, ...JSON.parse(raw) };
+  } catch (e) {}
+  return { sightings: true, parties: true, dms: true };
+}
+
+function saveNotifPrefs() {
+  try { localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifPrefs)); } catch (e) {}
+}
+
+function loadLocalNotifs() {
+  try {
+    const raw = localStorage.getItem(NOTIF_LOG_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return [
+    {
+      id: 'welcome_v4',
+      kind: 'system',
+      title: '🧭 Creature Cartography v4 Active',
+      body: 'Lexicon Bestiary, Haunted Locations, Party Target Triangulation, and Smartphone Alerts are ready.',
+      time: nowTime(),
+      read: false,
+      url: '/?view=lexicon'
+    }
+  ];
+}
+
+function saveLocalNotifs() {
+  try { localStorage.setItem(NOTIF_LOG_KEY, JSON.stringify(localNotifications.slice(0, 40))); } catch (e) {}
+}
+
+function updateNotifBadgeUI() {
+  const badge = document.getElementById('notifUnreadBadge');
+  if (!badge) return;
+  const unread = localNotifications.filter(n => !n.read).length;
+  badge.textContent = unread;
+  badge.style.display = unread > 0 ? 'inline-flex' : 'none';
+}
+
+function pushAlertNotification(kind, title, body, url = '/?view=map') {
+  if (kind !== 'system' && notifPrefs[kind] === false) return;
+
+  localNotifications.unshift({
+    id: 'n_' + Date.now(),
+    kind,
+    title,
+    body,
+    time: nowTime(),
+    read: false,
+    url
+  });
+  saveLocalNotifs();
+  updateNotifBadgeUI();
+  if (document.getElementById('notifDrawer') && document.getElementById('notifDrawer').classList.contains('open')) {
+    renderNotifDrawer();
+  }
+
+  // Trigger native smartphone / desktop OS notification if permitted
+  if ('Notification' in window && Notification.permission === 'granted') {
+    if (swRegistration && swRegistration.showNotification) {
+      swRegistration.showNotification(title, {
+        body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: `cc-${kind}-${Date.now()}`,
+        vibrate: [100, 50, 100],
+        data: { url }
+      }).catch(() => {});
+    } else {
+      try { new Notification(title, { body, icon: '/icons/icon-192.png' }); } catch (e) {}
+    }
+  }
+}
+
+function openNotifDrawer() {
+  closeAllDrawers();
+  document.getElementById('drawerBackdrop').classList.add('open');
+  document.getElementById('notifDrawer').classList.add('open');
+  localNotifications.forEach(n => { n.read = true; });
+  saveLocalNotifs();
+  updateNotifBadgeUI();
+  setActiveMobileNav('alerts');
+  renderNotifDrawer();
+}
+
+function toggleNotifPref(key) {
+  notifPrefs[key] = !notifPrefs[key];
+  saveNotifPrefs();
+  syncPushPrefsToSupabase();
+  renderNotifDrawer();
+}
+
+async function enableDeviceNotifications() {
+  if (!('Notification' in window)) {
+    showToast('⚠️ This browser does not support system notifications.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    showToast('✅ Smartphone / desktop notifications enabled!', true);
+    await subscribeWebPushIfConfigured();
+    pushAlertNotification('system', '🔔 Alerts Active', 'You will now receive live Creature Cartography sighting, triangulation, and DM notifications.', '/?view=map');
+  } else if (perm === 'denied') {
+    showToast('⛔ Notifications blocked in browser/phone settings. Enable them in Site Settings.');
+  }
+  renderNotifDrawer();
+}
+
+function sendTestNotification() {
+  if ('Notification' in window && Notification.permission !== 'granted') {
+    enableDeviceNotifications();
+    return;
+  }
+  pushAlertNotification('system', '🎯 Test Field Alert', 'Creature Cartography notifications are working on this device.', '/?view=map');
+  showToast('🔔 Sent test notification!');
+}
+
+function clearAllNotifs() {
+  localNotifications = [];
+  saveLocalNotifs();
+  updateNotifBadgeUI();
+  renderNotifDrawer();
+}
+
+function renderNotifDrawer() {
+  const el = document.getElementById('notifDrawerContent');
+  if (!el) return;
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const permLabel = perm === 'granted' ? '✅ Enabled on This Device' : perm === 'denied' ? '⛔ Blocked in Device Settings' : perm === 'unsupported' ? 'Not Supported' : 'Tap to Enable Push Alerts';
+
+  el.innerHTML = `
+    <div class="drawer-body">
+      <div class="rank-card" style="border-color:rgba(56,189,248,0.45)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase">Device Push Status</div>
+            <div style="font-size:13.5px;font-weight:800;margin-top:2px">${permLabel}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            ${perm !== 'granted' ? `<button class="btn btn-sm btn-primary" onclick="enableDeviceNotifications()">🔔 Enable Alerts</button>` : `<button class="btn btn-sm btn-gold" onclick="sendTestNotification()">Test Alert</button>`}
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-2);margin-top:7px">Works on Android Chrome, Play Store TWA builds, iOS Home Screen PWA, and desktop browsers.</div>
+      </div>
+
+      <div class="switch-row">
+        <div><div style="font-size:12.5px;font-weight:700">📍 Live Sighting Alerts</div><div style="font-size:11px;color:var(--text-2)">Notify when new anomalies are pinned live</div></div>
+        <div class="switch ${notifPrefs.sightings ? 'on' : ''}" onclick="toggleNotifPref('sightings')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:12.5px;font-weight:700">🧭 Hunting Party &amp; Triangulation</div><div style="font-size:11px;color:var(--text-2)">Notify on squad messages &amp; triangulated zones</div></div>
+        <div class="switch ${notifPrefs.parties ? 'on' : ''}" onclick="toggleNotifPref('parties')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:12.5px;font-weight:700">💬 Direct Messages</div><div style="font-size:11px;color:var(--text-2)">Notify on incoming 1-on-1 agent DMs</div></div>
+        <div class="switch ${notifPrefs.dms ? 'on' : ''}" onclick="toggleNotifPref('dms')"></div>
+      </div>
+
+      ${deferredInstallPrompt ? `
+        <button class="btn btn-gold" onclick="promptInstallApp()">📲 Install Creature Cartography on This Device</button>
+      ` : ''}
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="flex:1" onclick="closeAllDrawers();openHelpHubModal('guide')">📘 Field Guide</button>
+        <button class="btn btn-sm btn-danger" style="flex:1" onclick="closeAllDrawers();openHelpHubModal('bug')">🐛 Bug Report</button>
+        <button class="btn btn-sm btn-gold" style="flex:1" onclick="closeAllDrawers();openHelpHubModal('suggest')">💡 Suggest</button>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+        <div class="mini-stat-lbl">Recent Activity Alerts (${localNotifications.length})</div>
+        ${localNotifications.length ? `<button class="btn btn-xs" onclick="clearAllNotifs()">Clear All</button>` : ''}
+      </div>
+
+      ${localNotifications.length === 0 ? `<div style="text-align:center;color:var(--text-2);padding:20px;font-size:12.5px">No alerts yet.</div>` : localNotifications.map(n => `
+        <div class="notif-item ${n.read ? '' : 'unread'}" onclick="handleNotifItemClick('${escapeAttr(n.url || '/')}')">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800">
+            <span>${escapeHtml(n.title)}</span>
+            <span style="font-size:10.5px;color:var(--text-2);font-weight:600">${escapeHtml(n.time || '')}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-1)">${escapeHtml(n.body)}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function handleNotifItemClick(urlStr) {
+  closeAllDrawers();
+  try {
+    const u = new URL(urlStr, window.location.origin);
+    const view = u.searchParams.get('view');
+    const party = u.searchParams.get('party');
+    const dm = u.searchParams.get('dm');
+    if (party) { openPartiesDrawer(party); return; }
+    if (dm) { openDmDrawer(dm); return; }
+    if (view === 'lexicon') { openLexiconView(); return; }
+    if (view === 'map') { openMapView('all'); return; }
+  } catch (e) {}
+  openMapView('all');
+}
+
+async function subscribeWebPushIfConfigured() {
+  if (!swRegistration || !swRegistration.pushManager || !CONFIG.VAPID_PUBLIC_KEY) {
+    await syncPushPrefsToSupabase();
+    return;
+  }
+  try {
+    const sub = await swRegistration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(CONFIG.VAPID_PUBLIC_KEY)
+    });
+    const j = sub.toJSON();
+    if (IS_LIVE && state.currentUserId && j.endpoint) {
+      await sb.from('push_subscriptions').upsert({
+        user_id: state.currentUserId,
+        platform: 'web-push',
+        endpoint_or_token: j.endpoint,
+        p256dh: j.keys ? j.keys.p256dh : null,
+        auth_key: j.keys ? j.keys.auth : null,
+        prefs: notifPrefs,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,endpoint_or_token' });
+    }
+  } catch (e) {
+    console.warn('Web Push subscription skipped:', e);
+  }
+}
+
+async function syncPushPrefsToSupabase() {
+  if (!IS_LIVE || !state.currentUserId) return;
+  try {
+    await sb.from('push_subscriptions').upsert({
+      user_id: state.currentUserId,
+      platform: 'device-prefs',
+      endpoint_or_token: `device:${navigator.userAgent.slice(0, 60)}`,
+      prefs: notifPrefs,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,endpoint_or_token' });
+  } catch (e) {}
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
+}
+
+function setActiveMobileNav(tab) {
+  const ids = { home: 'mobNavHome', map: 'mobNavMap', lexicon: 'mobNavLexicon', parties: 'mobNavParties', alerts: 'mobNavAlerts' };
+  Object.entries(ids).forEach(([k, id]) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle('active', k === tab);
+  });
+}
+
+function promptInstallApp() {
+  if (!deferredInstallPrompt) {
+    showToast('📱 On Android/Chrome, tap the browser menu (⋮) → Install App / Add to Home Screen.');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => {
+    deferredInstallPrompt = null;
+    const btn = document.getElementById('installAppBtn');
+    if (btn) btn.style.display = 'none';
+  });
+}
+
+function initPWAAndDeepLinks() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      swRegistration = reg;
+    }).catch(err => console.warn('SW registration skipped:', err));
+
+    navigator.serviceWorker.addEventListener('message', (ev) => {
+      if (ev.data && ev.data.type === 'CC_NOTIFICATION_CLICK' && ev.data.url) {
+        handleNotifItemClick(ev.data.url);
+      }
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById('installAppBtn');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  // Handle Android / Play Store shortcut deep links
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get('view');
+  const action = params.get('action');
+  if (view === 'map') setTimeout(() => openMapView('all'), 250);
+  else if (view === 'lexicon') setTimeout(() => openLexiconView(), 250);
+  else if (action === 'report') setTimeout(() => openReportModal(), 450);
+}
+
+
+// ============================================================================
+// 14. HELP HUB, BUG TRACKER, COMMUNITY SUGGESTIONS & LIVE LEXICON BUILDER
+// ============================================================================
+
+function getDeviceDiagnosticString() {
+  const mode = IS_LIVE ? 'Live Cloud' : 'Demo';
+  const ver = CONFIG.APP_VERSION || '5.0.0';
+  const view = document.getElementById('mapView').classList.contains('active')
+    ? 'Map'
+    : (document.getElementById('lexiconView') && document.getElementById('lexiconView').classList.contains('active'))
+      ? 'Lexicon'
+      : 'Home';
+  const ua = (navigator.userAgent || '').slice(0, 85);
+  return `v${ver} | ${mode} | View:${view} | ${window.innerWidth}x${window.innerHeight} | ${ua}`;
+}
+
+function openHelpHubModal(tab = null) {
+  if (tab) activeHelpTab = tab;
+  const me = getMe();
+  const myId = state.currentUserId;
+  const myBugs = (state.feedbackItems || []).filter(f => f.kind === 'bug' && (f.userId === myId || (me && me.isAdmin)));
+  const suggestions = [...(state.feedbackItems || []).filter(f => f.kind === 'suggestion')].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0));
+  const totalSightings = getAllSightings(true).length;
+  const totalLexicon = getAllLexiconItems().length;
+  const liveCommunityLore = (state.communityLexicon || []).filter(l => l.status === 'approved').length;
+
+  let bodyHtml = '';
+
+  if (activeHelpTab === 'guide') {
+    bodyHtml = `
+      <div class="help-guide-grid">
+        <div class="help-card">
+          <div class="help-card-title">🗺️ Live Map &amp; Full Case Files</div>
+          <div class="help-card-body">Filter by all 10 dossiers or Uncatalogued (?). Click any glowing pin for a card preview, then tap <strong>📖 Full Case</strong> to inspect archival/site photography, coordinates, and full history.</div>
+        </div>
+        <div class="help-card">
+          <div class="help-card-title">🎯 Party Target Triangulation</div>
+          <div class="help-card-body">Open any <strong>Hunting Party thread</strong> and tap <strong>🎯 Triangulate</strong> (top bar or above chat) to calculate a weighted search zone from reported sightings and broadcast it straight into chat.</div>
+        </div>
+        <div class="help-card">
+          <div class="help-card-title">📖 Ever-Expanding Lexicon</div>
+          <div class="help-card-body">Search the Bestiary by entity, haunted site, region, or weakness (like <em>Fire</em> or <em>Iron</em>). Tap <strong>+ Add / Propose Lore</strong> inside the Lexicon to contribute new creatures or haunted locations.</div>
+        </div>
+        <div class="help-card">
+          <div class="help-card-title">🧭 Party Creator Controls</div>
+          <div class="help-card-body">Form public or invite-only parties, edit pinned briefings, assign squad roles, DM any group member in one tap, and remove or permanently ban disruptive members from your thread.</div>
+        </div>
+        <div class="help-card">
+          <div class="help-card-title">🏆 Ranks, Titles &amp; Field Logbook</div>
+          <div class="help-card-body">Log your real investigation hours in <strong>📓 Logbook</strong> and earn corroboration upvotes on reports to climb from <em>Rookie Spotter</em> to <em>Apex Investigator</em> and equip rare Titles.</div>
+        </div>
+        <div class="help-card">
+          <div class="help-card-title">📱 Smartphone Install &amp; Alerts</div>
+          <div class="help-card-body">Install straight to your phone's home screen (or via Play Store TWA) and open <strong>🔔 Alerts</strong> to enable real-time device notifications for sightings, triangulated zones, and DMs.</div>
+        </div>
+      </div>
+      <div class="intel-box warnings">
+        <div class="intel-title">⚠️ Field Safety &amp; Legal Protocol</div>
+        <ul class="intel-list">
+          <li>Never trespass onto condemned asylums, fenced ruins, military zones, or closed parks after sunset.</li>
+          <li>Always investigate with a buddy, carry backup lights &amp; physical compasses, and report any spam or dangerous misuse via the 🚩 flag button.</li>
+        </ul>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-danger" style="flex:1" onclick="openHelpHubModal('bug')">🐛 Found a Bug? Report It</button>
+        <button class="btn btn-sm btn-gold" style="flex:1" onclick="openHelpHubModal('suggest')">💡 Suggest a Feature or Creature</button>
+      </div>
+    `;
+  } else if (activeHelpTab === 'bug') {
+    bodyHtml = `
+      <form onsubmit="submitBugReport(event)" style="display:flex;flex-direction:column;gap:10px;background:var(--bg-2);padding:13px;border-radius:12px;border:1px solid rgba(239,68,68,0.38)">
+        <div style="font-weight:800;font-size:13.5px;color:#fecaca">🐛 Submit a Bug Report</div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Area of App</label>
+            <select class="select" id="bugCategory">
+              <option>Map / Pins / Tiles</option>
+              <option>Triangulation</option>
+              <option>Hunting Parties / Chat</option>
+              <option>Lexicon / Photos</option>
+              <option>Accounts / DMs / Logbook</option>
+              <option>Smartphone / Notifications</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Severity</label>
+            <select class="select" id="bugSeverity">
+              <option value="Minor">Minor (visual / typo)</option>
+              <option value="Moderate" selected>Moderate (feature glitch)</option>
+              <option value="Critical">Critical (broken / crash)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Short Summary</label><input class="input" id="bugTitle" required placeholder="e.g., Party triangulation popup clipped on small phone screen" /></div>
+        <div class="field"><label>What happened &amp; how to reproduce it</label><textarea class="textarea" id="bugDesc" required placeholder="Tell us what you clicked, what you expected, and what actually happened..."></textarea></div>
+        <div style="font-size:10.5px;color:var(--text-2);font-family:monospace">Auto-attached diagnostics: ${escapeHtml(getDeviceDiagnosticString())}</div>
+        <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#b91c1c)">🐛 Submit Bug Report</button>
+      </form>
+
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">${me && me.isAdmin ? 'All Submitted Bugs' : 'Your Submitted Bug Reports'} (${myBugs.length})</div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          ${myBugs.length === 0 ? '<div style="font-size:12px;color:var(--text-2)">No bug reports submitted yet.</div>' : myBugs.map(b => `
+            <div class="party-card" style="padding:10px 12px">
+              <div class="party-head">
+                <div style="font-weight:800;font-size:13px">${escapeHtml(b.title)}</div>
+                <div style="display:flex;gap:5px">
+                  <span class="sev-chip ${escapeAttr(b.severity)}">${escapeHtml(b.severity)}</span>
+                  <span class="status-chip ${escapeAttr(b.status)}">${escapeHtml(b.status.replace('_', ' '))}</span>
+                </div>
+              </div>
+              <div style="font-size:11px;color:var(--text-2)">${escapeHtml(b.category)} &bull; ${escapeHtml(b.date)}</div>
+              <div style="font-size:12px;color:var(--text-1)">${escapeHtml(b.description)}</div>
+              ${b.adminResponse ? `<div class="admin-reply-box"><strong>Dev Response:</strong> ${escapeHtml(b.adminResponse)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  } else if (activeHelpTab === 'suggest') {
+    bodyHtml = `
+      <form onsubmit="submitSuggestion(event)" style="display:flex;flex-direction:column;gap:10px;background:var(--bg-2);padding:13px;border-radius:12px;border:1px solid rgba(245,158,11,0.42)">
+        <div style="font-weight:800;font-size:13.5px;color:#fde68a">💡 Suggest a Feature, Cryptid, or Haunted Location</div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Suggestion Type</label>
+            <select class="select" id="sugCategory">
+              <option>New Feature</option>
+              <option>New Cryptid / Folklore</option>
+              <option>New Haunted Location</option>
+              <option>Map / Triangulation</option>
+              <option>Mobile / Play Store UX</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field"><label>Title</label><input class="input" id="sugTitle" required placeholder="e.g., Add Bell Witch Cave & Heatmaps" /></div>
+        </div>
+        <div class="field"><label>Details, Location, or Lore Context</label><textarea class="textarea" id="sugDesc" required placeholder="Describe your idea, creature, or haunted site and why it would make the atlas even bigger..."></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-gold" style="flex:1">💡 Post to Community Evolution Board</button>
+          <button type="button" class="btn btn-sm" onclick="openProposeLexiconModal()">📖 Write Full Lore Entry</button>
+        </div>
+      </form>
+
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">Community Evolution Board (${suggestions.length} Ideas — Upvote What You Want Next!)</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${suggestions.length === 0 ? '<div style="font-size:12px;color:var(--text-2)">Be the first to suggest a new feature or legend!</div>' : suggestions.map(sg => {
+            const author = getAgent(sg.userId);
+            const voted = (state.feedbackUpvotedIds || []).includes(sg.id);
+            return `
+              <div class="party-card" style="padding:10px 12px">
+                <div class="party-head">
+                  <div style="min-width:0;flex:1">
+                    <div style="font-weight:800;font-size:13px">${escapeHtml(sg.title)}</div>
+                    <div style="font-size:11px;color:var(--text-2)">${escapeHtml(sg.category)} &bull; Proposed by ${escapeHtml(author.handle)} &bull; ${escapeHtml(sg.date)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                    <span class="status-chip ${escapeAttr(sg.status)}">${escapeHtml(sg.status.replace('_', ' '))}</span>
+                    <button class="upvote-btn ${voted ? 'upvoted' : ''}" onclick="toggleFeedbackUpvote('${sg.id}')">▲ ${sg.upvotes || 0}</button>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--text-1)">${escapeHtml(sg.description)}</div>
+                ${sg.adminResponse ? `<div class="admin-reply-box"><strong>Atlas Team:</strong> ${escapeHtml(sg.adminResponse)}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div class="rank-card" style="border-color:rgba(56,189,248,0.45)">
+        <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase">Living Atlas Telemetry</div>
+        <div class="tri-metrics-grid" style="margin-top:8px">
+          <div class="tri-metric"><div class="tri-metric-val">${totalSightings}</div><div class="tri-metric-lbl">Global Pins</div></div>
+          <div class="tri-metric"><div class="tri-metric-val">${totalLexicon}</div><div class="tri-metric-lbl">Bestiary Entries</div></div>
+          <div class="tri-metric"><div class="tri-metric-val">${liveCommunityLore + suggestions.length}</div><div class="tri-metric-lbl">Community Input</div></div>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v5.0 — Help Hub, Bug Tracker &amp; Ever-Evolving Community Bestiary</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Added Help &amp; Field Guide, structured Bug Reporting with auto-diagnostics, Community Suggestions Voting Board, and Live Cloud Community Lexicon publishing without redeploys.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v4.0 — Lexicon Bestiary, Haunted Locations, Party Triangulation &amp; Play Store PWA</strong><span class="status-chip shipped">Shipped</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Launched 80+ global sightings with archival photography, Georgia Werewolf &amp; Ghoul monographs, Hunting Party 3D target triangulation, and Android TWA / smartphone notifications.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v3.0 — Unified Spirits Sub-Cards &amp; Party Creator Moderation</strong><span class="status-chip shipped">Shipped</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Unified Ghosts / Demons / Angels sub-cards, lore-accurate non-pop-culture dossiers, party thread editing, member rosters, inline DMs, and RLS-enforced kick/ban controls.</div>
+      </div>
+      <div class="roadmap-item" style="border-color:rgba(245,158,11,0.45)">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Upcoming Horizon — v6.0 Community-Voted Expansion</strong><span class="status-chip planned">Evolving</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Offline topo tile packs, seasonal sighting heatmaps, audio EVP uploads, closed-app push webhooks, and new regional folklore packs voted by Field Agents in the Suggest tab.</div>
+      </div>
+    `;
+  }
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(14,165,233,0.18), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">❓ Field Help, Bug Reports &amp; Evolution Hub</div>
+        <div style="font-size:12px;color:var(--text-2)">Creature Cartography v${escapeHtml(CONFIG.APP_VERSION || '5.0.0')} &bull; Ever-Expanding Global Atlas</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs wrap-tabs">
+        <button class="tab-btn ${activeHelpTab === 'guide' ? 'active' : ''}" onclick="openHelpHubModal('guide')">📘 Field Guide</button>
+        <button class="tab-btn ${activeHelpTab === 'bug' ? 'active' : ''}" onclick="openHelpHubModal('bug')">🐛 Report Bug</button>
+        <button class="tab-btn ${activeHelpTab === 'suggest' ? 'active' : ''}" onclick="openHelpHubModal('suggest')">💡 Suggest (${suggestions.length})</button>
+        <button class="tab-btn ${activeHelpTab === 'roadmap' ? 'active' : ''}" onclick="openHelpHubModal('roadmap')">🚀 Evolution Log</button>
+      </div>
+      ${bodyHtml}
+    </div>
+  `);
+}
+
+async function submitBugReport(e) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const payload = {
+    category: document.getElementById('bugCategory').value,
+    severity: document.getElementById('bugSeverity').value,
+    title: document.getElementById('bugTitle').value.trim(),
+    description: document.getElementById('bugDesc').value.trim(),
+    deviceInfo: getDeviceDiagnosticString()
+  };
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('feedback_items').insert({
+      user_id: state.currentUserId,
+      kind: 'bug',
+      category: payload.category,
+      severity: payload.severity,
+      title: payload.title,
+      description: payload.description,
+      device_info: payload.deviceInfo,
+      status: 'open'
+    });
+    if (error) {
+      showToast('⚠️ Run the v5 supabase-schema.sql in Supabase SQL Editor to save bug reports.');
+      return;
+    }
+    await refreshFromSupabase();
+  } else {
+    state.feedbackItems.unshift({
+      id: 'fb_' + Date.now(),
+      userId: state.currentUserId,
+      kind: 'bug',
+      ...payload,
+      status: 'open',
+      adminResponse: '',
+      upvotes: 0,
+      date: todayIso()
+    });
+    saveDemoState();
+  }
+  showToast('🐛 Bug report logged! Thank you for helping tighten the atlas.', true);
+  openHelpHubModal('bug');
+}
+
+async function submitSuggestion(e) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const payload = {
+    category: document.getElementById('sugCategory').value,
+    title: document.getElementById('sugTitle').value.trim(),
+    description: document.getElementById('sugDesc').value.trim()
+  };
+
+  if (IS_LIVE) {
+    const { data, error } = await sb.from('feedback_items').insert({
+      user_id: state.currentUserId,
+      kind: 'suggestion',
+      category: payload.category,
+      severity: 'Normal',
+      title: payload.title,
+      description: payload.description,
+      status: 'submitted'
+    }).select().single();
+    if (error) {
+      showToast('⚠️ Run the v5 supabase-schema.sql in Supabase SQL Editor to post suggestions.');
+      return;
+    }
+    if (data && data.id) {
+      await sb.from('feedback_upvotes').insert({ feedback_id: data.id, user_id: state.currentUserId });
+    }
+    await refreshFromSupabase();
+  } else {
+    const newId = 'fb_' + Date.now();
+    state.feedbackItems.unshift({
+      id: newId,
+      userId: state.currentUserId,
+      kind: 'suggestion',
+      category: payload.category,
+      severity: 'Normal',
+      title: payload.title,
+      description: payload.description,
+      status: 'submitted',
+      adminResponse: '',
+      upvotes: 1,
+      date: todayIso()
+    });
+    state.feedbackUpvotedIds.push(newId);
+    saveDemoState();
+  }
+  showToast('💡 Suggestion posted to the Community Evolution Board!', true);
+  openHelpHubModal('suggest');
+}
+
+async function toggleFeedbackUpvote(feedbackId) {
+  if (!requireSignedInActive()) return;
+  const voted = (state.feedbackUpvotedIds || []).includes(feedbackId);
+
+  if (IS_LIVE) {
+    if (voted) {
+      await sb.from('feedback_upvotes').delete().eq('feedback_id', feedbackId).eq('user_id', state.currentUserId);
+    } else {
+      await sb.from('feedback_upvotes').insert({ feedback_id: feedbackId, user_id: state.currentUserId });
+    }
+    await refreshFromSupabase();
+  } else {
+    const item = (state.feedbackItems || []).find(x => x.id === feedbackId);
+    if (item) {
+      if (voted) {
+        state.feedbackUpvotedIds = state.feedbackUpvotedIds.filter(id => id !== feedbackId);
+        item.upvotes = Math.max(0, (item.upvotes || 0) - 1);
+      } else {
+        state.feedbackUpvotedIds.push(feedbackId);
+        item.upvotes = (item.upvotes || 0) + 1;
+      }
+      saveDemoState();
+    }
+  }
+  openHelpHubModal('suggest');
+}
+
+async function updateFeedbackStatus(feedbackId, nextStatus) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('feedback_items').update({ status: nextStatus }).eq('id', feedbackId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    const item = (state.feedbackItems || []).find(x => x.id === feedbackId);
+    if (item) item.status = nextStatus;
+    saveDemoState();
+  }
+  showToast(`✅ Updated status to "${nextStatus.replace('_', ' ')}".`);
+  openAdminModal();
+}
+
+async function replyToFeedback(feedbackId) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  const item = (state.feedbackItems || []).find(x => x.id === feedbackId);
+  const reply = prompt('Enter Admin / Developer response:', item ? item.adminResponse : '');
+  if (reply === null) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('feedback_items').update({ admin_response: reply.trim() }).eq('id', feedbackId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else if (item) {
+    item.adminResponse = reply.trim();
+    saveDemoState();
+  }
+  showToast('💬 Saved admin response.', true);
+  openAdminModal();
+}
+
+async function deleteFeedbackItem(feedbackId) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  if (!confirm('Delete this bug/suggestion item permanently?')) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('feedback_items').delete().eq('id', feedbackId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    state.feedbackItems = (state.feedbackItems || []).filter(x => x.id !== feedbackId);
+    saveDemoState();
+  }
+  showToast('🗑️ Deleted feedback item.');
+  openAdminModal();
+}
+
+function handleLexiconImageFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 760;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      pendingLexiconImageDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      const prev = document.getElementById('lexImgPreview');
+      const box = document.getElementById('lexImgPreviewBox');
+      if (prev && box) { prev.src = pendingLexiconImageDataUrl; box.classList.add('show'); }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function openProposeLexiconModal() {
+  if (!requireSignedInActive()) return;
+  const me = getMe();
+  const isAdm = Boolean(me && me.isAdmin);
+  pendingLexiconImageDataUrl = '';
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.22), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">📖 ${isAdm ? 'Publish Live Bestiary Entry' : 'Propose New Lexicon / Bestiary Entry'}</div>
+        <div style="font-size:12px;color:var(--text-2)">${isAdm ? 'Publishes immediately to all users in Live Cloud without redeploying code' : 'Submitted to Admin Lore Queue for verification & live publishing'}</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitCommunityLexicon(event)" style="display:flex;flex-direction:column;gap:10px">
+        <div class="grid-2">
+          <div class="field"><label>Entity / Haunted Site Name</label><input class="input" id="lexName" required placeholder="e.g., Raven Mocker or Bonaventure Cemetery" /></div>
+          <div class="field"><label>Classification / Subtitle</label><input class="input" id="lexSub" required placeholder="e.g., Cherokee Nocturnal Spirit — Appalachia" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Bestiary Group</label>
+            <select class="select" id="lexGroup">
+              <option value="Cryptids & Folklore">Cryptids &amp; Folklore</option>
+              <option value="Haunted Locations">Haunted Locations</option>
+              <option value="Community Lore">Community Lore</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Linked Map Category</label>
+            <select class="select" id="lexCat">
+              <option value="uncatalogued">? Uncatalogued Legend</option>
+              ${CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Primary Region / Location</label><input class="input" id="lexRegion" required placeholder="e.g., North Georgia / Blue Ridge" /></div>
+          <div class="field"><label>Threat Rating</label><input class="input" id="lexThreat" required value="Moderate–High" placeholder="e.g., High / Extreme" /></div>
+        </div>
+        <div class="field"><label>Short Teaser Summary</label><input class="input" id="lexSummary" required placeholder="One-sentence bestiary summary shown on the Lexicon card..." /></div>
+        <div class="field"><label>Full Historical Lore &amp; Field Account</label><textarea class="textarea" id="lexLore" required placeholder="Write the in-depth primary account, historical context, and documented activity (no pop-culture myths)..."></textarea></div>
+        <div class="grid-2">
+          <div class="field"><label>Documented Strengths (one per line)</label><textarea class="textarea" id="lexStrengths" style="min-height:64px" placeholder="Nocturnal stealth&#10;Vocal mimicry"></textarea></div>
+          <div class="field"><label>Field Warnings (one per line)</label><textarea class="textarea" id="lexWarnings" style="min-height:64px" placeholder="Do not enter abandoned structures&#10;Travel in pairs"></textarea></div>
+        </div>
+        <div class="field"><label>Documented Weaknesses / Deterrents (one per line — or 'Currently Unknown')</label><textarea class="textarea" id="lexWeaknesses" style="min-height:56px" placeholder="Fire&#10;Cold iron&#10;Currently Unknown"></textarea></div>
+        <div class="grid-2">
+          <div class="field"><label>Upload Photo (Optional)</label><input class="input" type="file" accept="image/*" onchange="handleLexiconImageFile(this)" style="padding:7px" /></div>
+          <div class="field"><label>Or Paste Archival Photo URL</label><input class="input" id="lexImgUrl" type="url" placeholder="https://..." /></div>
+        </div>
+        <div class="img-preview-box" id="lexImgPreviewBox"><img id="lexImgPreview" alt="Lore preview" /></div>
+        <div class="field"><label>Photo Caption (Optional)</label><input class="input" id="lexImgCap" placeholder="e.g., 1904 archival photograph of..." /></div>
+        <button type="submit" class="btn btn-gold">${isAdm ? '🚀 Publish Directly to Live Bestiary' : '📖 Submit Lore Proposal for Review'}</button>
+      </form>
+    </div>
+  `);
+}
+
+async function submitCommunityLexicon(e) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const me = getMe();
+  const isAdm = Boolean(me && me.isAdmin);
+  const parseLines = (id) => document.getElementById(id).value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+
+  const catId = document.getElementById('lexCat').value;
+  const catObj = getCategory(catId);
+  const entry = {
+    name: document.getElementById('lexName').value.trim(),
+    subtitle: document.getElementById('lexSub').value.trim(),
+    group: document.getElementById('lexGroup').value,
+    category: catId,
+    matchQuery: document.getElementById('lexName').value.trim(),
+    color: catObj ? catObj.color : '#f59e0b',
+    threat: document.getElementById('lexThreat').value.trim(),
+    region: document.getElementById('lexRegion').value.trim(),
+    summary: document.getElementById('lexSummary').value.trim(),
+    lore: document.getElementById('lexLore').value.trim(),
+    strengths: parseLines('lexStrengths'),
+    warnings: parseLines('lexWarnings'),
+    weaknesses: parseLines('lexWeaknesses'),
+    imageUrl: pendingLexiconImageDataUrl || document.getElementById('lexImgUrl').value.trim(),
+    imageCaption: document.getElementById('lexImgCap').value.trim(),
+    status: isAdm ? 'approved' : 'pending'
+  };
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('community_lexicon').insert({
+      author_id: state.currentUserId,
+      name: entry.name,
+      subtitle: entry.subtitle,
+      entry_group: entry.group,
+      category: entry.category,
+      match_query: entry.matchQuery,
+      color: entry.color,
+      threat: entry.threat,
+      region: entry.region,
+      summary: entry.summary,
+      lore: entry.lore,
+      strengths: entry.strengths,
+      warnings: entry.warnings,
+      weaknesses: entry.weaknesses,
+      image_url: entry.imageUrl || null,
+      image_caption: entry.imageCaption || null,
+      status: entry.status
+    });
+    if (error) {
+      showToast('⚠️ Run the v5 supabase-schema.sql in Supabase SQL Editor to publish live lexicon entries.');
+      return;
+    }
+    await refreshFromSupabase();
+  } else {
+    state.communityLexicon.unshift({
+      id: 'cl_' + Date.now(),
+      authorId: state.currentUserId,
+      ...entry,
+      isCommunity: true,
+      date: todayIso()
+    });
+    saveDemoState();
+    renderAllUI();
+  }
+  pendingLexiconImageDataUrl = '';
+  closeModal();
+  showToast(isAdm ? `🚀 Published "${entry.name}" live to the Bestiary!` : `📖 Submitted "${entry.name}" to Admin Lore Queue!`, true);
+  if (isAdm) openLexiconView(entry.name);
+}
+
+async function moderateCommunityLexicon(lexId, nextStatus) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('community_lexicon').update({ status: nextStatus }).eq('id', lexId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    const l = (state.communityLexicon || []).find(x => x.id === lexId);
+    if (l) l.status = nextStatus;
+    saveDemoState();
+    renderAllUI();
+  }
+  showToast(nextStatus === 'approved' ? '🚀 Lore approved & published live to Bestiary!' : 'Lore entry rejected.', nextStatus === 'approved');
+  openAdminModal();
+}
+
+async function deleteCommunityLexicon(lexId) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  if (!confirm('Permanently delete this community lexicon entry?')) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('community_lexicon').delete().eq('id', lexId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    state.communityLexicon = (state.communityLexicon || []).filter(x => x.id !== lexId);
+    saveDemoState();
+    renderAllUI();
+  }
+  showToast('🗑️ Deleted community lexicon entry.');
+  openAdminModal();
+}
+
+
+initPWAAndDeepLinks();
+
 bootApp();
+

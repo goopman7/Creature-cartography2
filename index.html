@@ -2,17 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Creature Cartography — Global Cryptid & Anomaly Atlas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090e16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Creature Atlas" />
+  <meta name="description" content="Global cryptid, folklore, and haunted location lexicon, field bestiary, triangulation atlas, and hunting party network." />
+  <title>Creature Cartography — Global Cryptid & Haunted Atlas</title>
+
+  <!-- Play Store TWA & Smartphone PWA Manifest -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
 
   <!-- Leaflet Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <!-- Supabase JS v2 SDK (Activates automatically when config.js has keys) -->
+  <!-- Supabase JS v2 SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- Editable App Files -->
+  <!-- App Assets -->
   <link rel="stylesheet" href="styles.css" />
   <script src="config.js"></script>
   <script src="data.js"></script>
@@ -32,16 +43,22 @@
       <div>
         <div class="brand-title">Creature Cartography</div>
         <div class="brand-sub">
-          <span>Global Field Atlas</span>
+          <span>Global Field Atlas &amp; Lexicon</span>
           <span class="mode-chip demo" id="modeChip">Demo Mode</span>
         </div>
       </div>
     </div>
 
     <div class="header-actions">
+      <button class="btn btn-gold" id="installAppBtn" style="display:none" onclick="promptInstallApp()">
+        <span>📲</span><span class="hide-xs">Install App</span>
+      </button>
       <button class="btn btn-admin" id="adminHeaderBtn" style="display:none" onclick="openAdminModal()">
         <span>🛡️</span><span class="hide-xs">Admin</span>
         <span class="badge-dot" id="adminFlagBadge" style="display:none">0</span>
+      </button>
+      <button class="btn" id="lexiconHeaderBtn" onclick="openLexiconView()">
+        <span>📖</span><span class="hide-xs">Lexicon</span>
       </button>
       <button class="btn" onclick="openLogbookModal()">
         <span>📓</span><span class="hide-xs">Logbook</span>
@@ -53,6 +70,13 @@
       <button class="btn btn-icon" onclick="openDmDrawer()">
         <span>💬</span><span class="hide-xs">DMs</span>
         <span class="badge-dot" id="dmUnreadBadge" style="display:none">0</span>
+      </button>
+      <button class="btn" title="Help, Report Bugs & Community Suggestions" onclick="openHelpHubModal('guide')">
+        <span>❓</span><span class="hide-xs">Help &amp; Bugs</span>
+      </button>
+      <button class="btn btn-icon" title="Notifications & Device Alerts" onclick="openNotifDrawer()">
+        <span>🔔</span><span class="hide-xs">Alerts</span>
+        <span class="badge-dot" id="notifUnreadBadge" style="display:none">0</span>
       </button>
       <button class="btn btn-primary" onclick="openReportModal()">+ Report</button>
       <div id="authHeaderSlot"></div>
@@ -68,28 +92,73 @@
   <main id="homeView" class="view active">
     <div class="home-wrap">
       <section class="hero">
-        <div class="hero-eyebrow">● Live Field Network &bull; 9 Catalogued Dossiers + Uncatalogued Anomalies</div>
+        <div class="hero-eyebrow">● Live Field Network &bull; 10 Catalogued Dossiers, Haunted Sites &amp; Bestiary Lexicon</div>
         <h1>Track the Unseen Across the Globe</h1>
-        <p>Inspect lore-accurate field dossiers with documented strengths, warnings, and vulnerabilities, explore preloaded historical and live global sightings, lead hunting party threads, and log field hours to unlock Ranks and Titles.</p>
+        <p>Inspect an in-depth field lexicon and bestiary with historical event photography, documented strengths, warnings, and non-pop-culture weaknesses, triangulate approximate creature zones inside Hunting Parties, and receive live smartphone alerts.</p>
       </section>
 
       <section class="stats-strip" id="homeStatsStrip"></section>
 
       <div class="section-label">
-        <span>Catalogued Cryptid Dossiers</span>
+        <span>Catalogued Dossiers &amp; Haunted Locations</span>
         <span>Click any card or sub-class pill to inspect map &amp; field dossier</span>
       </div>
       <section class="cryptid-grid" id="cryptidGrid"></section>
 
       <div class="full-map-cta-wrap">
-        <button class="full-map-btn" onclick="openMapView('all')">
-          <span>🗺️</span>
-          <span>Open Full Live Map — Historical Archives, Modern Reports &amp; Parties</span>
-        </button>
-        <div class="full-map-hint">Auto-updates in real time across all 9 catalogued classes, uncatalogued (?) anomalies, and active hunting parties.</div>
+        <div class="cta-btn-row">
+          <button class="full-map-btn" onclick="openMapView('all')">
+            <span>🗺️</span>
+            <span>Open Full Live Map</span>
+          </button>
+          <button class="full-map-btn lexicon-cta" onclick="openLexiconView()">
+            <span>📖</span>
+            <span>Open Field Lexicon &amp; Bestiary</span>
+          </button>
+        </div>
+        <div class="full-map-hint">Auto-updates in real time across 10 catalogued classes, Georgia &amp; global haunted sites, uncatalogued (?) legends, and triangulated party zones.</div>
       </div>
+
+      <section class="evolution-strip">
+        <div class="evolution-strip-text">
+          <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.06em">🧬 Ever-Evolving Atlas (v5.0)</div>
+          <div style="font-size:14px;font-weight:800;margin-top:2px">Help Grow Creature Cartography</div>
+          <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Spot a bug, vote on new features, suggest local haunted places or cryptids, or submit new lore entries straight into the live Bestiary.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="openHelpHubModal('guide')">📘 Field Guide</button>
+          <button class="btn btn-sm btn-danger" onclick="openHelpHubModal('bug')">🐛 Report Bug</button>
+          <button class="btn btn-sm btn-gold" onclick="openHelpHubModal('suggest')">💡 Suggest &amp; Vote</button>
+          <button class="btn btn-sm btn-primary" onclick="openHelpHubModal('roadmap')">🚀 Evolution Log</button>
+        </div>
+      </section>
     </div>
   </main>
+
+  <!-- LEXICON / BESTIARY VIEW -->
+  <section id="lexiconView" class="view">
+    <div class="home-wrap">
+      <div class="lexicon-top-bar">
+        <div>
+          <div class="hero-eyebrow" style="margin-bottom:6px">📖 Encyclopedic Field Reference</div>
+          <h2 style="font-size:clamp(22px,3.2vw,32px);font-weight:850">Creature Cartography Lexicon &amp; Bestiary</h2>
+          <p style="font-size:13.5px;color:var(--text-2);margin-top:4px">In-depth morphology, historical primary accounts, photography, safety protocols, and non-pop-culture vulnerabilities.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="goHome()">← Home</button>
+          <button class="btn btn-gold" onclick="openProposeLexiconModal()">+ Add / Propose Lore</button>
+          <button class="btn btn-primary" onclick="openMapView('all')">🗺️ Global Map</button>
+        </div>
+      </div>
+
+      <div class="lexicon-controls">
+        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary (e.g. Georgia Werewolf, Ghoul, Central State, Mothman, Fire, Iron)..." oninput="renderLexicon()" />
+        <div class="lexicon-filter-chips" id="lexiconFilterChips"></div>
+      </div>
+
+      <div class="lexicon-grid" id="lexiconGrid"></div>
+    </div>
+  </section>
 
   <!-- MAP VIEW -->
   <section id="mapView" class="view">
@@ -99,6 +168,8 @@
       <button class="map-pill" onclick="goHome()">← Home</button>
       <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
       <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Mode: Highlight</button>
+      <button class="map-pill triangulate-pill" onclick="openTriangulateModal()">🎯 Triangulate</button>
+      <button class="map-pill clear-tri-pill" id="clearTriBtn" style="display:none" onclick="clearTriangulationOverlay()">✕ Clear Zone</button>
       <span class="map-pill live-pill" id="liveSyncPill" style="display:none"><span class="live-dot"></span> Live Sync</span>
     </div>
 
@@ -117,6 +188,25 @@
     <aside class="dossier-panel" id="dossierPanel"></aside>
   </section>
 
+  <!-- MOBILE BOTTOM NAVIGATION BAR (SMARTPHONE / PLAY STORE TWA UX) -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav">
+    <button class="mob-nav-btn active" id="mobNavHome" onclick="goHome()">
+      <span>🏠</span><small>Home</small>
+    </button>
+    <button class="mob-nav-btn" id="mobNavMap" onclick="openMapView('all')">
+      <span>🗺️</span><small>Map</small>
+    </button>
+    <button class="mob-nav-btn" id="mobNavLexicon" onclick="openLexiconView()">
+      <span>📖</span><small>Lexicon</small>
+    </button>
+    <button class="mob-nav-btn" id="mobNavParties" onclick="openPartiesDrawer()">
+      <span>🧭</span><small>Parties</small>
+    </button>
+    <button class="mob-nav-btn" id="mobNavAlerts" onclick="openNotifDrawer()">
+      <span>🔔</span><small>Alerts</small>
+    </button>
+  </nav>
+
   <!-- DRAWER BACKDROP -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeAllDrawers()"></div>
 
@@ -125,7 +215,7 @@
     <div class="drawer-head">
       <div style="min-width:0">
         <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partiesDrawerTitle">🧭 Hunting Parties</div>
-        <div style="font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partiesDrawerSub">Join regional field teams or launch an invite-only expedition</div>
+        <div style="font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partiesDrawerSub">Join regional field teams or triangulate target sightings</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <button class="btn btn-sm btn-primary" id="formPartyBtn" onclick="openCreatePartyModal()">+ Form Party</button>
@@ -145,6 +235,18 @@
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
     </div>
     <div id="dmDrawerContent" style="display:flex;flex-direction:column;flex:1;overflow:hidden"></div>
+  </aside>
+
+  <!-- NOTIFICATIONS & DEVICE ALERTS DRAWER -->
+  <aside class="drawer" id="notifDrawer">
+    <div class="drawer-head">
+      <div style="min-width:0">
+        <div style="font-weight:800;font-size:15px">🔔 Alerts &amp; Smartphone Push</div>
+        <div style="font-size:11px;color:var(--text-2)">Real-time sighting, party, and DM notifications</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
+    </div>
+    <div id="notifDrawerContent" style="display:flex;flex-direction:column;flex:1;overflow:hidden"></div>
   </aside>
 
   <!-- GENERIC MODAL BACKDROP -->

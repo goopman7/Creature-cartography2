@@ -1,0 +1,80 @@
+{
+  "id": "com.creaturecartography.atlas",
+  "name": "Creature Cartography \u2014 Cryptid & Haunted Atlas",
+  "short_name": "Creature Atlas",
+  "description": "Global cryptid, folklore, and haunted location lexicon, field bestiary, live sighting atlas, and hunting party network.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#070b10",
+  "theme_color": "#090e16",
+  "categories": [
+    "reference",
+    "navigation",
+    "social",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open Global Map",
+      "short_name": "Live Map",
+      "description": "Jump straight to the live global cryptid and haunted sites map",
+      "url": "/?view=map",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Open Field Lexicon",
+      "short_name": "Bestiary",
+      "description": "Browse the encyclopedic cryptid, folklore, and haunted locations lexicon",
+      "url": "/?view=lexicon",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Report Sighting",
+      "short_name": "Report",
+      "description": "Log a new field sighting to the live atlas",
+      "url": "/?action=report",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

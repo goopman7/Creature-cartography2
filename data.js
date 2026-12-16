@@ -1,348 +1,782 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v2 — DOSSIERS, SUB-CARDS, ARCHIVAL & MODERN SIGHTINGS
+ * CREATURE CARTOGRAPHY v4 — ENCYCLOPEDIC BESTIARY, LEXICON & GLOBAL ATLAS
  * ============================================================================
- * All dossiers treat documented anomalies as real biological, ecological, or
- * metaphysical phenomena — grounded in eyewitness testimony & primary folklore
- * rather than pop-culture tropes.
+ * - 10 Catalogued Dossiers (including Haunted Locations + Spirits Sub-Cards)
+ * - Deep Bestiary Monographs (Georgia Werewolf, Old Green Eyes, Arabian Ghul, etc.)
+ * - 60+ Global Historical & Modern Sightings with Verified Archival Photography
  */
 
 window.CC_DATA = {
   PARTY_ROLES: ['Leader', 'Scout', 'Tracker', 'Archivist', 'Comms', 'Guard', 'Recon'],
 
   CATEGORIES: [
-    {
-      id: 'mothman',
-      name: 'Mothman',
-      classification: 'Winged Harbinger',
-      color: '#ef4444',
-      threat: 'High',
-      activity: 'Nocturnal / Pre-Disaster',
-      habitat: 'Industrial Ruins, Suspension Bridges, Appalachian Ridges',
-      traits: ['Reflective Crimson Eyes', '10-Foot Wingspan', 'Silent Vertical Ascent', 'High-Pitched Metallic Chirp'],
-      teaser: 'Towering bipedal winged entity with crimson eye-shine documented near bridges, power grids, and bunkers.',
-      lore: 'First extensively documented around the World War II TNT munitions bunkers north of Point Pleasant, West Virginia in November 1966, this seven-foot slate-grey winged being demonstrates sustained flight exceeding 100 mph without audible wingbeats. Recurrent sightings cluster around aging infrastructure, river crossings, and industrial corridors immediately prior to severe structural or electrical events.',
-      strengths: [
-        'Near-silent vertical liftoff and sustained high-speed aerial pursuit',
-        'Acute nocturnal vision with intense crimson bioluminescent or reflective eye-shine',
-        'Localized electromagnetic interference causing radio distortion and battery drain'
-      ],
-      warnings: [
-        'Prolonged direct eye contact frequently induces acute conjunctivitis, photophobia, and disorientation',
-        'Avoid standing exposed on bridges, viaducts, or unstable industrial rooftops during active sightings',
-        'Log exact structural anomalies or power surges in the vicinity immediately'
-      ],
-      weaknesses: [
-        'Currently Unknown — no verified physical deterrent or vulnerability is established in field records',
-        'Observed retreating from sudden high-output directional floodlights and crowded daylight zones (unconfirmed as a true weakness)'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M32 22C24 12 8 10 6 24c0 10 12 16 18 16l2 14h12l2-14c6 0 18-6 18-16-2-14-18-12-26-2z" fill="#ef4444" fill-opacity="0.22" stroke="#ef4444" stroke-width="2.5"/><circle cx="27" cy="27" r="3" fill="#ff4d4d"/><circle cx="37" cy="27" r="3" fill="#ff4d4d"/><path d="M28 16l-4-6M36 16l4-6" stroke="#fca5a5" stroke-width="2" stroke-linecap="round"/></svg>'
-    },
-    {
-      id: 'bigfoot',
-      name: 'Bigfoot / Sasquatch',
-      classification: 'Relict Hominid',
-      color: '#22c55e',
-      threat: 'Moderate–High',
-      activity: 'Crepuscular / Deep Forest',
-      habitat: 'Pacific Northwest, Appalachian Hollows, Boreal Timber & River Drainages',
-      traits: ['15–18 Inch Mid-Tarsal Tracks', 'Timber Knocking', 'Infrasound Vocalizations', '7–9 Ft Bipedal Frame'],
-      teaser: 'Elusive towering bipedal forest hominid known for deep vocalizations, tree-knock relays, and unmatched stealth.',
-      lore: 'Corroborated across centuries of Indigenous regional accounts and thousands of forestry and hunting reports across North America, Sasquatch displays heavy sagittal-crest cranial morphology, immense upper-body musculature, and flexible mid-tarsal foot anatomy adapted to steep, uneven mountain terrain. Individuals typically avoid confrontation unless territory or juveniles are encroached upon.',
-      strengths: [
-        'Immense physical strength capable of twisting saplings and hurling heavy boulders as warnings',
-        'Sub-audible infrasound vocalizations that induce nausea, dread, and disorientation in humans',
-        'Exceptional woodland camouflage, nocturnal mobility, and coordinated flank tracking'
-      ],
-      warnings: [
-        'Do not pursue into dense creek bottoms or caves after hearing warning wood-knocks or rock clacks',
-        'Never attempt to separate a juvenile from a family group or corner an individual near bedding sites',
-        'Maintain calm, steady retreat along open ridge lines if heavy musk or deep guttural growls occur'
-      ],
-      weaknesses: [
-        'Biological organism — vulnerable to severe blunt trauma, high-energy impact, and Fire',
-        'Strong aversion to sustained open flames, heavy smoke, and loud mechanical disruption',
-        'Relies heavily on stealth and cover; avoids wide open terrain with high human visibility'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M22 46c-2-10 1-24 10-26 9 2 12 16 10 26-2 7-5 10-10 10s-8-3-10-10z" fill="#22c55e" fill-opacity="0.2" stroke="#22c55e" stroke-width="2.5"/><circle cx="23" cy="14" r="3" fill="#22c55e"/><circle cx="30" cy="11" r="3.2" fill="#22c55e"/><circle cx="37" cy="12" r="2.8" fill="#22c55e"/><circle cx="43" cy="16" r="2.5" fill="#22c55e"/><circle cx="47" cy="22" r="2" fill="#22c55e"/></svg>'
-    },
-    {
-      id: 'dogman',
-      name: 'Dogman',
-      classification: 'Bipedal Apex Canid',
-      color: '#f59e0b',
-      threat: 'Extreme',
-      activity: 'Late Night / Wooded Corridors',
-      habitat: 'Great Lakes Timber, Appalachian Creek Valleys, Pine Barrens, Rural Roads',
-      traits: ['Digitigrade Hind Legs', 'Amber/Yellow Tapetum Eye Shine', '7–8 Ft Upright Stance', 'Apex Pursuit Speed'],
-      teaser: 'Upright wolf-headed apex predator documented pacing vehicles and intimidating witnesses along rural timber roads.',
-      lore: 'Documented from 19th-century Michigan lumber camp records through Bray Road, Land Between the Lakes, and Appalachian creek drainages, Dogman presents a lupine muzzle, pointed ears, broad humanoid shoulders, dexterous clawed forelimbs, and digitigrade hind legs allowing effortless transitions between quadrupedal sprints and upright bipedal strides.',
-      strengths: [
-        'Explosive acceleration capable of pacing rural vehicles at 40+ mph across rough shoulders',
-        'Superior nocturnal olfaction, acute directional hearing, and heavy bone-crushing bite force',
-        'High tactical intelligence — repeatedly observed testing perimeter doors, blinds, and vehicle glass'
-      ],
-      warnings: [
-        'Do not exit vehicles or tree stands if an individual is observed stalking the woodline',
-        'Avoid direct prolonged staring or aggressive vocal challenges — displays often escalate rapidly',
-        'Never investigate lone nocturnal cries mimicking distressed animals or humans without backup'
-      ],
-      weaknesses: [
-        'Biological apex predator — vulnerable to Fire, severe physical trauma, and heavy kinetic deterrence (no pop-culture "silver" requirement)',
-        'Sustained bright heat/light sources (flares, vehicle high beams, open fire) frequently force tactical withdrawal',
-        'Exact anatomical limits and pack behavior remain partially undocumented'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M16 12l8 12h16l8-12 2 22-10 16H24L14 34l2-22z" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/><circle cx="25" cy="31" r="2.8" fill="#fbbf24"/><circle cx="39" cy="31" r="2.8" fill="#fbbf24"/><path d="M27 42h10" stroke="#fcd34d" stroke-width="2.2" stroke-linecap="round"/></svg>'
-    },
-    {
-      id: 'spirits',
-      name: 'Ghosts / Demons / Angels',
-      classification: 'Metaphysical Entities',
-      color: '#a855f7',
-      threat: 'Variable–Extreme',
-      activity: 'Continuous / Threshold Hours',
-      habitat: 'Historic Asylums, Battlefields, Ancestral Grounds, Sacred & Liminal Sites',
-      traits: ['Localized Cold Spots (-15°F)', 'Rapid EMF & Battery Drain', 'EVP / Acoustic Phenomena', '3 Distinct Sub-Classes'],
-      teaser: 'Unified metaphysical dossier covering Ghosts, Demons, and Angels — inspect each sub-card for distinct behaviors and protocols.',
-      lore: 'Non-corporeal intelligence falls into three fundamentally distinct classifications that must never be conflated in the field: Ghosts (disembodied human imprints or spirits), Demons (non-human malevolent parasitic entities), and Angels (rare high-order radiant entities). Select a sub-card inside this dossier to review class-specific strengths, warnings, and documented vulnerabilities.',
-      strengths: [
-        'Non-corporeal transit through physical structures and localized manipulation of ambient thermal/EM fields',
-        'Acoustic, visual, and cognitive projection outside standard sensory baselines',
-        'Capabilities vary drastically by sub-classification — consult the Ghosts, Demons, and Angels sub-cards below'
-      ],
-      warnings: [
-        'Never provoke, bargain with, or invite unknown metaphysical entities before positive classification',
-        'Document baseline EMF, barometric pressure, and ambient temperature before concluding activity',
-        'Terminate field sessions immediately if physical scratching, oppressive dread, or attachment symptoms appear'
-      ],
-      weaknesses: [
-        'No physical kinetic weakness — conventional weapons have zero effect',
-        'Containment and deterrence depend strictly on sub-type (see Ghosts, Demons, and Angels sub-cards)'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M32 10c-11 0-18 8-18 20v22l6-5 6 5 6-5 6 5 6-5 6 5V30c0-12-7-20-18-20z" fill="#a855f7" fill-opacity="0.2" stroke="#a855f7" stroke-width="2.5"/><circle cx="26" cy="28" r="2.6" fill="#e9d5ff"/><circle cx="38" cy="28" r="2.6" fill="#e9d5ff"/><path d="M22 10c4-4 16-4 20 0" stroke="#d8b4fe" stroke-width="2" stroke-linecap="round"/></svg>',
-      subCards: [
-        {
-          id: 'ghosts',
-          name: 'Ghosts & Apparitions',
-          shortName: 'Ghosts',
-          classification: 'Disembodied Human Echo / Spirit',
-          color: '#c084fc',
-          threat: 'Low–Moderate',
-          activity: 'Dusk–Dawn / Historical Anniversaries',
-          habitat: 'Historic Hospitals, Battlefields, Cemeteries, Old Homesteads',
-          traits: ['Localized Cold Plumes', 'Residual Loops', 'Intelligent EVP Responses', 'Full-Body or Mist Forms'],
-          teaser: 'Residual imprints and intelligent human spirits tied to sites of intense trauma, memory, or unfinished attachment.',
-          lore: 'Divided into residual hauntings (non-interactive environmental recordings replaying past events) and intelligent hauntings (conscious spirits capable of responding to voice, light, and presence). Most are non-hostile, though deeply distressed poltergeist-level disturbances can displace objects and drain human vitality.',
-          strengths: [
-            'Independent of physical barriers; manifests across decades at fixed anchor sites',
-            'Draws ambient thermal and electrical energy, collapsing camera and radio batteries instantly',
-            'Capable of direct acoustic imprinting on digital recorders and localized tactile contact'
-          ],
-          warnings: [
-            'Do not remove artifacts, soil, or personal objects from active burial or hospital grounds',
-            'Maintain respectful, calm communication — aggressive baiting escalates poltergeist kinetics',
-            'Watch team members for sudden exhaustion, vertigo, or uncharacteristic mood swings'
-          ],
-          weaknesses: [
-            'Pure salt boundary lines (traditional folkloric perimeter containment)',
-            'Fire and purifying smoke (hearth fire, cedar, frankincense, or white sage cleansing traditions)',
-            'Resolving or severing the anchor attachment; physical harm is ineffective'
-          ],
-          svg: '<svg width="26" height="26" viewBox="0 0 64 64" fill="none"><path d="M32 12c-10 0-16 7-16 18v20l5-4 5 4 6-4 6 4 5-4 5 4V30c0-11-6-18-16-18z" fill="#c084fc" fill-opacity="0.22" stroke="#c084fc" stroke-width="2.5"/><circle cx="26" cy="29" r="2.5" fill="#f3e8ff"/><circle cx="38" cy="29" r="2.5" fill="#f3e8ff"/></svg>'
-        },
-        {
-          id: 'demons',
-          name: 'Demons & Malevolent Entities',
-          shortName: 'Demons',
-          classification: 'Non-Human Parasitic / Infernal Entity',
-          color: '#ef4444',
-          threat: 'Extreme',
-          activity: '3:00–4:00 AM / Escalating Infestation',
-          habitat: 'Isolated Sites of Prolonged Cruelty, Abandoned Structures, Attached Objects',
-          traits: ['Sulfur or Decay Odors', 'Deceptive Mimicry', 'Physical Scratching (Triads)', 'Oppressive Dread'],
-          teaser: 'Predatory non-human entities characterized by deception, mimicry of loved ones, and staged psychological escalation.',
-          lore: 'Distinct from human ghosts, demonic entities have never lived as human beings. Historical ecclesiastical records and modern case files describe a calculated progression: initial mimicry (often impersonating children or deceased relatives to invite contact), followed by infestation (foul odors, knocks in threes, sleep disruption), oppression, and attachment.',
-          strengths: [
-            'Mastery of vocal and visual deception — routinely mimics trusted voices or benign spirits to gain consent',
-            'Capable of inflicting real physical marks, violent kinetic force, and prolonged psychological exhaustion',
-            'Can detach from a site and follow vulnerable individuals home if explicitly invited or provoked'
-          ],
-          warnings: [
-            'NEVER use spirit boards, provocation challenges, or open invitations in suspected demonic locations',
-            'Exit immediately if sudden foul sulfur/rot odors, triad knocks, or unexplained welts/scratches appear',
-            'Do not attempt untrained amateur "exorcisms" — refer severe cases to qualified liturgical authorities'
-          ],
-          weaknesses: [
-            'Formal deliverance and exorcism rites conducted within established sacred/liturgical traditions',
-            'Consecrated salt, iron thresholds, and steadfast refusal of emotional or verbal engagement',
-            'Permanent Destruction: Currently Unknown (can be expelled or bound, not physically killed)'
-          ],
-          svg: '<svg width="26" height="26" viewBox="0 0 64 64" fill="none"><path d="M16 14c4 10 8 12 16 12s12-2 16-12c2 14 4 24-4 34-4 5-8 8-12 8s-8-3-12-8c-8-10-6-20-4-34z" fill="#ef4444" fill-opacity="0.22" stroke="#ef4444" stroke-width="2.5"/><path d="M23 33l5 3M41 33l-5 3" stroke="#fca5a5" stroke-width="2.5" stroke-linecap="round"/><path d="M26 44c3-2 9-2 12 0" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/></svg>'
-        },
-        {
-          id: 'angels',
-          name: 'Angels & Radiant Entities',
-          shortName: 'Angels',
-          classification: 'Celestial / High-Order Radiant Entity',
-          color: '#fbbf24',
-          threat: 'Awe-Inducing / Non-Predatory',
-          activity: 'Crisis Interventions / Liminal Sightings',
-          habitat: 'High Mountain Passes, Disaster Corridors, Battlefields, Sacred Spaces',
-          traits: ['Blinding Warm Luminance', 'Overwhelming Peace / Awe', 'Instantaneous Arrival & Vanishing', 'Non-Standard Geometry'],
-          teaser: 'Rare luminous celestial beings documented intervening during life-threatening crises or manifesting in overwhelming radiant form.',
-          lore: 'Spanning ancient Near Eastern scripture, wartime eyewitness records (such as the 1914 Mons retreat), and modern highway or mountaineering crisis interventions, angelic manifestations range from indistinguishable calm strangers who vanish impossibly to towering radiant forms described with concentric light, multiple wings, or intense golden brilliance.',
-          strengths: [
-            'Complete mastery over physical space, illumination, and immediate protective intervention',
-            'Induces profound stillness, clarity, or awe that instantly halts panic or hostile anomalies',
-            'Unaffected by environmental hazards, physical barriers, or human instrumentation'
-          ],
-          warnings: [
-            'Do not attempt to chase, trap, or aggressively photograph radiant manifestations',
-            'Distinguish carefully between genuine calm radiant encounters and deceptive light phenomena (UAP plasmas or mimicry)',
-            'Record exact time, physical rescue details, and third-party corroboration immediately afterward'
-          ],
-          weaknesses: [
-            'Currently Unknown — no vulnerability or hostile countermeasure exists in historical or modern records'
-          ],
-          svg: '<svg width="26" height="26" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="14" rx="12" ry="4" stroke="#fbbf24" stroke-width="2.4"/><path d="M32 24C20 18 10 22 8 34c8 2 16 0 24-4 8 4 16 6 24 4-2-12-12-16-24-10z" fill="#fbbf24" fill-opacity="0.22" stroke="#fbbf24" stroke-width="2.3"/><path d="M32 24v28" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/></svg>'
-        }
-      ]
-    },
-    {
-      id: 'aliens',
-      name: 'Aliens / Otherworldly',
-      classification: 'Non-Human Intelligence (NHI)',
-      color: '#06b6d4',
-      threat: 'Unknown',
-      activity: 'Nocturnal / Remote Basins',
-      habitat: 'Desert Ranges, Rural Pastures, Mountain Highways, Military Perimeters',
-      traits: ['Missing Time (15m–3h)', 'Vehicle Electrical Kill', 'Non-Verbal Cognitive Impressions', 'Bioluminescent Craft'],
-      teaser: 'Close encounters of the third kind, translucent or pale bipedal beings, and localized electromagnetic stalls.',
-      lore: 'Encompassing well-documented close encounters from Kelly-Hopkinsville (1955) and the White Mountains (1961) to Varginha (1996) and modern remote pasture landings. Witnesses report grey-skinned, tall pale, or insectoid morphologies operating alongside silent craft that disable ignition systems and distort time perception.',
-      strengths: [
-        'Advanced electromagnetic suppression capable of stalling vehicles and corrupting digital media',
-        'Apparent neuro-cognitive disruption causing temporary paralysis, calm compliance, or missing time',
-        'Rapid extraction and non-ballistic movement through low-visibility terrain'
-      ],
-      warnings: [
-        'Never approach landed craft or luminous beams — documented cases include radiation burns and conjunctivitis',
-        'Check analog watches against GPS time immediately after any unexplained silence or sudden bright flash',
-        'Seek medical evaluation for unexplained skin erythema, nosebleeds, or metallic taste following exposure'
-      ],
-      weaknesses: [
-        'Currently Unknown — biological and technological vulnerabilities are unverified in public field records',
-        'Physical entities appear sensitive to bright daylight and avoid sustained multi-witness urban exposure'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M32 10C19 10 14 21 17 34c2 10 10 20 15 20s13-10 15-20c3-13-2-24-15-24z" fill="#06b6d4" fill-opacity="0.2" stroke="#06b6d4" stroke-width="2.5"/><ellipse cx="24" cy="31" rx="5.5" ry="3.2" transform="rotate(24 24 31)" fill="#67e8f9"/><ellipse cx="40" cy="31" rx="5.5" ry="3.2" transform="rotate(-24 40 31)" fill="#67e8f9"/></svg>'
-    },
-    {
-      id: 'sky',
-      name: 'Sky Anomalies',
-      classification: 'Aerial Phenomenon (UAP)',
-      color: '#38bdf8',
-      threat: 'Low–High',
-      activity: 'Clear Nights / Coastal Horizons',
-      habitat: 'Mountain Valleys, Coastal Airspace, Nuclear & Reservoir Corridors',
-      traits: ['Instantaneous Acceleration', 'Silent Black Triangles', 'Sustained Plasma Orbs', 'Trans-Medium Entry'],
-      teaser: 'Unidentified aerial formations, silent V-shaped craft, trans-medium objects, and luminous atmospheric orbs.',
-      lore: 'Tracked by military radar operators, commercial flight crews, and scientific observatories like Project Hessdalen. Sky Anomalies exhibit flight profiles devoid of sonic booms or visible propulsion—executing instantaneous right-angle vectors, hovering motionless in gale-force winds, and diving cleanly into ocean surfaces.',
-      strengths: [
-        'Hypersonic acceleration and zero-inertia maneuvering far exceeding conventional aerospace limits',
-        'Intermittent radar invisibility combined with strong infrared or optical plasma signatures',
-        'Trans-medium capability transitioning directly between atmosphere and deep water'
-      ],
-      warnings: [
-        'NEVER aim handheld lasers at unidentified aerial objects — illegal under aviation law and risks retaliatory optical/RF exposure',
-        'Cross-check ADS-B flight trackers, Starlink passes, and weather balloons before logging',
-        'Record compass bearing, elevation angle, angular size, and duration using fixed horizon landmarks'
-      ],
-      weaknesses: [
-        'Currently Unknown — no confirmed countermeasure or vulnerability exists'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="34" rx="22" ry="8" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-width="2.5"/><path d="M21 31c2-8 20-8 22 0" stroke="#7dd3fc" stroke-width="2.5"/><circle cx="20" cy="35" r="2" fill="#e0f2fe"/><circle cx="32" cy="37" r="2" fill="#e0f2fe"/><circle cx="44" cy="35" r="2" fill="#e0f2fe"/></svg>'
-    },
-    {
-      id: 'faefolk',
-      name: 'Faefolk',
-      classification: 'Sylvan / Liminal Folk',
-      color: '#ec4899',
-      threat: 'Trickster–High',
-      activity: 'Twilight / Solstices & Equinoxes',
-      habitat: 'Ancient Groves, Mountain Springs, Basalt Glens, Old-Growth Hollows',
-      traits: ['Spore / Mushroom Rings', 'Unplaceable Bells & Music', 'Spatial Trail Distortion', 'Will-o-Wisp Lights'],
-      teaser: 'Ancient liminal woodland beings linked to sudden trail loops, phantom music, and vanishing twilight lights.',
-      lore: 'Rooted in continuous Celtic, Nordic, and Appalachian mountain traditions (including the Cherokee Nunnehi and Scottish Sith), Faefolk are neither whimsical cartoons nor harmless folklore. Encounters feature abrupt forest silence, deceptive flickering lights pulling hikers off trail, misplaced personal gear, and severe temporal or spatial distortion.',
-      strengths: [
-        'Localized perceptual glamour causing well-marked trails and compass bearings to loop or shift',
-        'Auditory lures (distant chimes, flutes, familiar voices) leading witnesses into bogs or cliffs',
-        'Acute territorial awareness around ancient springs, hawthorn groves, and standing stones'
-      ],
-      warnings: [
-        'Do NOT step inside intact fungal rings, eat wild offerings left in clearings, or follow drifting woodland lights after dusk',
-        'Never give your full name or accept verbal deals during high-strangeness woodland encounters',
-        'If disoriented on a familiar trail, stop, turn an outer garment inside-out (traditional grounding protocol), and navigate by physical water flow'
-      ],
-      weaknesses: [
-        'Cold-forged raw iron (deeply documented across centuries of primary Celtic, British, and European folkloric records)',
-        'Running freshwater crossings and ringing church/iron bells (traditional boundary disruption)',
-        'Fire and direct sunlight disperse nocturnal glamour phenomena'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M32 32C18 14 8 18 12 30c3 8 12 6 20 2zm0 0c14-18 24-14 20-2-3 8-12 6-20 2z" fill="#ec4899" fill-opacity="0.22" stroke="#ec4899" stroke-width="2.3"/><path d="M32 32c-10 4-14 14-8 18 5 3 8-6 8-18zm0 0c10 4 14 14 8 18-5 3-8-6-8-18z" fill="#f472b6" fill-opacity="0.2" stroke="#f472b6" stroke-width="2"/><circle cx="32" cy="21" r="4" fill="#fbcfe8"/></svg>'
-    },
-    {
-      id: 'sea',
-      name: 'Sea Anomalies',
-      classification: 'Abyssal / Aquatic Cryptid',
-      color: '#3b82f6',
-      threat: 'Moderate–High',
-      activity: 'Dawn / Thermocline Shifts',
-      habitat: 'Deep Rift Lakes, Tannin Tidal Rivers, Submarine Canyons & Trenches',
-      traits: ['Up-Current Multi-Hump Wakes', 'Deep Sonar Contacts', 'Submerged Low-Freq Calls', 'Long-Necked Breaches'],
-      teaser: 'Large unrecognized lake leviathans, estuarine sturgeon-serpents, and deep-ocean sonar anomalies.',
-      lore: 'Spanning deep glacial rift lakes (Loch Ness, Lake Champlain, Okanagan) to dark tidal rivers and pelagic trenches, aquatic anomalies are consistently logged via side-scan sonar returns, sudden displacement wakes moving counter to wind and tide, and brief dark-skinned breaches during flat calm weather.',
-      strengths: [
-        'Extreme deep-water endurance and rapid vertical diving below sonar thermoclines',
-        'Massive hydrodynamic displacement capable of swamping kayaks and small skiffs',
-        'Low-visibility hunting in tannin-stained rivers, peat lakes, and abyssal waters'
-      ],
-      warnings: [
-        'Maintain safe distance in small watercraft when unexplained counter-current wakes appear',
-        'Never free-dive or swim over deep drop-offs immediately after unexplained heavy sonar contacts',
-        'Keep hydrophones and camera housings tethered — sudden wake surges can capsize unstable vessels'
-      ],
-      weaknesses: [
-        'Biological aquatic organisms — constrained to deep-water corridors, thermoclines, and tidal depths',
-        'Known physical vulnerabilities beyond shoreline stranding and acoustic sonar deterrence: Currently Unknown'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M10 42c6-12 12-12 16 0 6-14 12-14 16 0 4-10 6-24 12-24 3 0 4 4 1 6" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 48c8 4 16-4 24 0s16-4 24 0" stroke="#93c5fd" stroke-width="2.4" stroke-linecap="round"/></svg>'
-    },
-    {
-      id: 'weird',
-      name: 'Weird Happenings',
-      classification: 'High Strangeness',
-      color: '#eab308',
-      threat: 'Unpredictable',
-      activity: 'Sporadic / Portal & Basin Zones',
-      habitat: 'Ranch Basins, Mountain Triangles, Isolated Desert & Forest Highways',
-      traits: ['Time Slips', 'Phantom Structures', 'Magnetic / GPS Drift', 'Oz Factor Total Silence'],
-      teaser: 'Time slips, vanishing roads, unexplained electromagnetic domes, and reality-bending environmental anomalies.',
-      lore: 'Reserved for documented high-strangeness events that defy single-species classification: the Oz Factor (abrupt cessation of all insect, bird, and wind sound), multi-witness time slips, GPS coordinates jumping hundreds of meters simultaneously, phantom cabins, and localized sky booms.',
-      strengths: [
-        'Simultaneous disruption of electronic navigation, clocks, radio signals, and animal behavior',
-        'Localized environmental isolation making outside communication temporarily impossible',
-        'Unpredictable onset with zero conventional meteorological precursors'
-      ],
-      warnings: [
-        'Always carry a physical liquid-filled compass and paper topo map as backup against GPS drift',
-        'Do not enter unexplained structures, stairways, or shimmering atmospheric distortions encountered in remote wilderness',
-        'Evacuate the perimeter immediately if total Oz-Factor silence pairs with vertigo or metallic air ionization'
-      ],
-      weaknesses: [
-        'Currently Unknown — phenomenon appears environmental or dimensional rather than biological'
-      ],
-      svg: '<svg width="34" height="34" viewBox="0 0 64 64" fill="none"><path d="M32 10c12 0 22 10 22 22S44 54 32 54 10 44 10 32c0-9 7-16 16-16 7 0 12 5 12 12 0 5-4 8-8 8-3 0-5-2-5-5" stroke="#eab308" stroke-width="2.8" stroke-linecap="round"/><circle cx="32" cy="31" r="3" fill="#fef08a"/></svg>'
-    }
-  ],
+  {
+    "id": "mothman",
+    "name": "Mothman",
+    "classification": "Winged Harbinger",
+    "color": "#ef4444",
+    "threat": "High",
+    "activity": "Nocturnal / Pre-Disaster",
+    "habitat": "Industrial Ruins, Suspension Bridges, Appalachian Ridges, Airport Perimeters",
+    "origin": "Ohio River Valley (Point Pleasant, WV — 1966) & Great Lakes Corridors",
+    "traits": [
+      "Reflective Crimson Eyes",
+      "10-Foot Wingspan",
+      "Silent Vertical Ascent",
+      "High-Pitched Metallic Chirp",
+      "Localized EM Interference"
+    ],
+    "teaser": "Towering bipedal winged entity with crimson eye-shine documented near bridges, power grids, and bunkers.",
+    "lore": "First extensively documented around the World War II TNT munitions bunkers north of Point Pleasant, West Virginia in November 1966, this seven-foot slate-grey winged being demonstrates sustained flight exceeding 100 mph without audible wingbeats. Recurrent sightings cluster around aging infrastructure, river crossings, airport cargo bays, and industrial corridors immediately prior to severe structural or electrical events. Witnesses consistently note that its head sits low between broad shoulders, with luminous crimson eyes spaced wide across the upper chest or brow.",
+    "strengths": [
+      "Near-silent vertical liftoff and sustained high-speed aerial pursuit exceeding 100 mph",
+      "Acute nocturnal vision with intense crimson bioluminescent or reflective eye-shine",
+      "Localized electromagnetic interference causing radio distortion, static, and sudden battery drain"
+    ],
+    "warnings": [
+      "Prolonged direct eye contact frequently induces acute conjunctivitis, photophobia, and disorientation",
+      "Avoid standing exposed on bridges, viaducts, or unstable industrial rooftops during active sightings",
+      "Log exact structural anomalies, transformer arcs, or power surges in the vicinity immediately"
+    ],
+    "weaknesses": [
+      "Currently Unknown — no verified physical deterrent or vulnerability is established in field records",
+      "Observed retreating from sudden high-output directional floodlights and crowded daylight zones (unconfirmed as a true weakness)"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Mothman_Statue.jpg?width=640",
+    "imageCaption": "Point Pleasant Mothman monument commemorating the 1966–1967 Ohio River Valley flap.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 22C24 12 8 10 6 24c0 10 12 16 18 16l2 14h12l2-14c6 0 18-6 18-16-2-14-18-12-26-2z\" fill=\"#ef4444\" fill-opacity=\"0.22\" stroke=\"#ef4444\" stroke-width=\"2.5\"/><circle cx=\"27\" cy=\"27\" r=\"3\" fill=\"#ff4d4d\"/><circle cx=\"37\" cy=\"27\" r=\"3\" fill=\"#ff4d4d\"/><path d=\"M28 16l-4-6M36 16l4-6\" stroke=\"#fca5a5\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "bigfoot",
+    "name": "Bigfoot / Sasquatch",
+    "classification": "Relict Hominid",
+    "color": "#22c55e",
+    "threat": "Moderate–High",
+    "activity": "Crepuscular / Deep Forest",
+    "habitat": "Pacific Northwest, Appalachian Hollows, Boreal Timber, Everglades & River Drainages",
+    "origin": "Pan-North American Indigenous Records (Sasq'ets / Oh-Mah) & Global Relict Hominid Corridors",
+    "traits": [
+      "15–18 Inch Mid-Tarsal Tracks",
+      "Timber Knocking",
+      "Infrasound Vocalizations",
+      "7–9 Ft Bipedal Frame",
+      "Pungent Musk"
+    ],
+    "teaser": "Elusive towering bipedal forest hominid known for deep vocalizations, tree-knock relays, and unmatched stealth.",
+    "lore": "Corroborated across centuries of Indigenous regional accounts and thousands of forestry and hunting reports across North America, Sasquatch displays heavy sagittal-crest cranial morphology, immense upper-body musculature, and flexible mid-tarsal foot anatomy adapted to steep, uneven mountain terrain. Related regional populations—including the Southern Swamp Apes, Himalayan Yeti, and Australian Yowie—share similar nocturnal foraging patterns, cooperative flank scouting, and deliberate territorial boundary displays.",
+    "strengths": [
+      "Immense physical strength capable of twisting saplings and hurling heavy boulders as warnings",
+      "Sub-audible infrasound vocalizations that induce nausea, dread, and disorientation in humans",
+      "Exceptional woodland camouflage, nocturnal mobility, and coordinated flank tracking"
+    ],
+    "warnings": [
+      "Do not pursue into dense creek bottoms or caves after hearing warning wood-knocks or rock clacks",
+      "Never attempt to separate a juvenile from a family group or corner an individual near bedding sites",
+      "Maintain calm, steady retreat along open ridge lines if heavy musk or deep guttural growls occur"
+    ],
+    "weaknesses": [
+      "Biological organism — vulnerable to severe blunt trauma, high-energy impact, and Fire",
+      "Strong aversion to sustained open flames, heavy smoke, and loud mechanical disruption",
+      "Relies heavily on stealth and cover; avoids wide open terrain with high human visibility"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Tallulah_Gorge_State_Park_-_panoramio.jpg?width=640",
+    "imageCaption": "Dense Appalachian gorge timber characteristic of Eastern Sasquatch corridors.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M22 46c-2-10 1-24 10-26 9 2 12 16 10 26-2 7-5 10-10 10s-8-3-10-10z\" fill=\"#22c55e\" fill-opacity=\"0.2\" stroke=\"#22c55e\" stroke-width=\"2.5\"/><circle cx=\"23\" cy=\"14\" r=\"3\" fill=\"#22c55e\"/><circle cx=\"30\" cy=\"11\" r=\"3.2\" fill=\"#22c55e\"/><circle cx=\"37\" cy=\"12\" r=\"2.8\" fill=\"#22c55e\"/><circle cx=\"43\" cy=\"16\" r=\"2.5\" fill=\"#22c55e\"/><circle cx=\"47\" cy=\"22\" r=\"2\" fill=\"#22c55e\"/></svg>"
+  },
+  {
+    "id": "dogman",
+    "name": "Dogman & Lycanthropes",
+    "classification": "Bipedal Apex Canid",
+    "color": "#f59e0b",
+    "threat": "Extreme",
+    "activity": "Late Night / Wooded Corridors",
+    "habitat": "Great Lakes Timber, Georgia Piedmont & Appalachian Creek Valleys, Pine Barrens, Rural Roads",
+    "origin": "Great Lakes (1887), Georgia Piedmont (Talbot County), Bray Road & European Canid Archives",
+    "traits": [
+      "Digitigrade Hind Legs",
+      "Amber/Yellow Tapetum Eye Shine",
+      "7–8 Ft Upright Stance",
+      "Apex Pursuit Speed",
+      "Dexterous Clawed Forelimbs"
+    ],
+    "teaser": "Upright wolf-headed apex predators and regional werewolf accounts documented stalking rural timber roads and livestock.",
+    "lore": "Documented from 19th-century Michigan lumber camp records and Georgia's famous Talbot County werewolf account (Emily Isabella Burt) through Bray Road, Land Between the Lakes, and Appalachian creek drainages. Subjects present a lupine muzzle, pointed ears, broad humanoid shoulders, dexterous clawed forelimbs, and digitigrade hind legs allowing effortless transitions between quadrupedal sprints and upright bipedal strides. Distinct from Hollywood mythology, field accounts document lethal biological persistence and predatory curiosity.",
+    "strengths": [
+      "Explosive acceleration capable of pacing rural vehicles at 40+ mph across rough shoulders",
+      "Superior nocturnal olfaction, acute directional hearing, and heavy bone-crushing bite force",
+      "High tactical intelligence — repeatedly observed testing perimeter doors, blinds, and vehicle glass"
+    ],
+    "warnings": [
+      "Do not exit vehicles or tree stands if an individual is observed stalking the woodline",
+      "Avoid direct prolonged staring or aggressive vocal challenges — displays often escalate rapidly",
+      "Never investigate lone nocturnal cries mimicking distressed animals or humans without backup"
+    ],
+    "weaknesses": [
+      "Biological apex predator — vulnerable to Fire, severe physical trauma, and heavy kinetic deterrence (historical accounts also record severe gunshot trauma; no pop-culture full-moon limitation)",
+      "Sustained bright heat/light sources (flares, vehicle high beams, open fire) frequently force tactical withdrawal",
+      "Exact anatomical limits and pack behavior remain partially undocumented"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Gevaudanwolf.jpg?width=640",
+    "imageCaption": "1765 London Magazine historical engraving of an oversized lupine apex predator.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M16 12l8 12h16l8-12 2 22-10 16H24L14 34l2-22z\" fill=\"#f59e0b\" fill-opacity=\"0.2\" stroke=\"#f59e0b\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"25\" cy=\"31\" r=\"2.8\" fill=\"#fbbf24\"/><circle cx=\"39\" cy=\"31\" r=\"2.8\" fill=\"#fbbf24\"/><path d=\"M27 42h10\" stroke=\"#fcd34d\" stroke-width=\"2.2\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "haunted",
+    "name": "Haunted Locations",
+    "classification": "Cursed & Residual Sites",
+    "color": "#8b5cf6",
+    "threat": "Moderate–Extreme",
+    "activity": "Dusk–Dawn / Anniversaries",
+    "habitat": "Historic Asylums, Sanatoriums, Battlefields, Quarantine Islands, Flooded Valleys, Mansions",
+    "origin": "Global Architectural & Battlefield Imprint Zones (Georgia, Appalachia, Europe, Asia, Mexico)",
+    "traits": [
+      "Persistent Residual Loops",
+      "Multi-Entity Convergence",
+      "Cold Plumes & Infrasound",
+      "Historical Trauma Anchors",
+      "High EMF Baselines"
+    ],
+    "teaser": "Documented haunted hospitals, battlefields, quarantine islands, and cursed estates mapped with full historical lore and site photography.",
+    "lore": "Certain geographic and architectural nodes act as long-term metaphysical capacitors—retaining dense residual imprints and attracting intelligent apparitions or parasitic entities across centuries. Sites of mass mortality, prolonged psychiatric suffering, battlefield slaughter, and flooded communities (such as Central State Hospital in Milledgeville, Savannah's Sorrel-Weed House, Waverly Hills Sanatorium, Poveglia Island, and Bhangarh Fort) demonstrate repeatable acoustic, thermal, and visual anomalies verified by independent generations of visitors.",
+    "strengths": [
+      "Environmental persistence spanning centuries regardless of renovation or abandonment",
+      "Multi-sensory phenomena combining temperature drops, phantom footsteps, EVPs, and full-body apparitions",
+      "Often traps ambient moisture, limestone/quartz resonance, and localized geomagnetic spikes"
+    ],
+    "warnings": [
+      "NEVER trespass onto condemned hospitals, restricted islands, or fenced ruins — structural collapse, asbestos, and legal arrest are immediate hazards",
+      "Do not take bricks, soil, medical records, or personal artifacts from haunted sites (documented attachment trigger)",
+      "Use a buddy system with physical backup lighting; batteries frequently deplete unexpectedly inside active wards"
+    ],
+    "weaknesses": [
+      "Sites themselves cannot be 'destroyed' through conventional means; demolition frequently transfers activity to new structures on the same land",
+      "Salt boundary lines, daylight sweeps, and formal consecration/cleansing rites reduce active harassment during field visits"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Waverly_Hills_Sanatorium_2018.jpg?width=640",
+    "imageCaption": "Waverly Hills Sanatorium (Louisville, KY) — one of the most heavily documented haunted sites in North America.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M12 52V28l20-16 20 16v24H12z\" fill=\"#8b5cf6\" fill-opacity=\"0.22\" stroke=\"#8b5cf6\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M26 52V38h12v14\" stroke=\"#c4b5fd\" stroke-width=\"2.2\"/><circle cx=\"32\" cy=\"26\" r=\"3\" fill=\"#e9d5ff\"/><path d=\"M8 52h48\" stroke=\"#8b5cf6\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "spirits",
+    "name": "Ghosts / Demons / Angels",
+    "classification": "Metaphysical Entities",
+    "color": "#a855f7",
+    "threat": "Variable–Extreme",
+    "activity": "Continuous / Threshold Hours",
+    "habitat": "Historic Asylums, Battlefields, Ancestral Grounds, Sacred & Liminal Sites",
+    "origin": "Universal Human Records Across Ancient, Medieval & Modern Case Files",
+    "traits": [
+      "Localized Cold Spots (-15°F)",
+      "Rapid EMF & Battery Drain",
+      "EVP / Acoustic Phenomena",
+      "3 Distinct Sub-Classes"
+    ],
+    "teaser": "Unified metaphysical dossier covering Ghosts, Demons, and Angels — inspect each sub-card for distinct behaviors and protocols.",
+    "lore": "Non-corporeal intelligence falls into three fundamentally distinct classifications that must never be conflated in the field: Ghosts (disembodied human imprints or spirits), Demons (non-human malevolent parasitic entities), and Angels (rare high-order radiant entities). Select a sub-card inside this dossier to review class-specific strengths, warnings, and documented vulnerabilities.",
+    "strengths": [
+      "Non-corporeal transit through physical structures and localized manipulation of ambient thermal/EM fields",
+      "Acoustic, visual, and cognitive projection outside standard sensory baselines",
+      "Capabilities vary drastically by sub-classification — consult the Ghosts, Demons, and Angels sub-cards below"
+    ],
+    "warnings": [
+      "Never provoke, bargain with, or invite unknown metaphysical entities before positive classification",
+      "Document baseline EMF, barometric pressure, and ambient temperature before concluding activity",
+      "Terminate field sessions immediately if physical scratching, oppressive dread, or attachment symptoms appear"
+    ],
+    "weaknesses": [
+      "No physical kinetic weakness — conventional weapons have zero effect",
+      "Containment and deterrence depend strictly on sub-type (see Ghosts, Demons, and Angels sub-cards)"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Devil%27s_Den_Gettysburg_1909.jpg?width=640",
+    "imageCaption": "1909 Library of Congress photograph of Devil's Den at Gettysburg, PA.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 10c-11 0-18 8-18 20v22l6-5 6 5 6-5 6 5 6-5 6 5V30c0-12-7-20-18-20z\" fill=\"#a855f7\" fill-opacity=\"0.2\" stroke=\"#a855f7\" stroke-width=\"2.5\"/><circle cx=\"26\" cy=\"28\" r=\"2.6\" fill=\"#e9d5ff\"/><circle cx=\"38\" cy=\"28\" r=\"2.6\" fill=\"#e9d5ff\"/><path d=\"M22 10c4-4 16-4 20 0\" stroke=\"#d8b4fe\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>",
+    "subCards": [
+      {
+        "id": "ghosts",
+        "name": "Ghosts & Apparitions",
+        "shortName": "Ghosts",
+        "classification": "Disembodied Human Echo / Spirit",
+        "color": "#c084fc",
+        "threat": "Low–Moderate",
+        "activity": "Dusk–Dawn / Historical Anniversaries",
+        "habitat": "Historic Hospitals, Battlefields, Cemeteries, Old Homesteads",
+        "origin": "Disembodied Human Consciousness & Residual Environmental Imprints",
+        "traits": [
+          "Localized Cold Plumes",
+          "Residual Loops",
+          "Intelligent EVP Responses",
+          "Full-Body or Mist Forms"
+        ],
+        "teaser": "Residual imprints and intelligent human spirits tied to sites of intense trauma, memory, or unfinished attachment.",
+        "lore": "Divided into residual hauntings (non-interactive environmental recordings replaying past events) and intelligent hauntings (conscious spirits capable of responding to voice, light, and presence). Most are non-hostile, though deeply distressed poltergeist-level disturbances can displace objects and drain human vitality.",
+        "strengths": [
+          "Independent of physical barriers; manifests across decades at fixed anchor sites",
+          "Draws ambient thermal and electrical energy, collapsing camera and radio batteries instantly",
+          "Capable of direct acoustic imprinting on digital recorders and localized tactile contact"
+        ],
+        "warnings": [
+          "Do not remove artifacts, soil, or personal objects from active burial or hospital grounds",
+          "Maintain respectful, calm communication — aggressive baiting escalates poltergeist kinetics",
+          "Watch team members for sudden exhaustion, vertigo, or uncharacteristic mood swings"
+        ],
+        "weaknesses": [
+          "Pure salt boundary lines (traditional folkloric perimeter containment)",
+          "Fire and purifying smoke (hearth fire, cedar, frankincense, or white sage cleansing traditions)",
+          "Resolving or severing the anchor attachment; physical harm is ineffective"
+        ],
+        "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Devil%27s_Den_Gettysburg_1909.jpg?width=640",
+        "imageCaption": "Archival 1909 photograph of Devil's Den boulders, site of recurring battlefield apparitions.",
+        "svg": "<svg width=\"26\" height=\"26\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 12c-10 0-16 7-16 18v20l5-4 5 4 6-4 6 4 5-4 5 4V30c0-11-6-18-16-18z\" fill=\"#c084fc\" fill-opacity=\"0.22\" stroke=\"#c084fc\" stroke-width=\"2.5\"/><circle cx=\"26\" cy=\"29\" r=\"2.5\" fill=\"#f3e8ff\"/><circle cx=\"38\" cy=\"29\" r=\"2.5\" fill=\"#f3e8ff\"/></svg>"
+      },
+      {
+        "id": "demons",
+        "name": "Demons & Malevolent Entities",
+        "shortName": "Demons",
+        "classification": "Non-Human Parasitic / Infernal Entity",
+        "color": "#ef4444",
+        "threat": "Extreme",
+        "activity": "3:00–4:00 AM / Escalating Infestation",
+        "habitat": "Isolated Sites of Prolonged Cruelty, Abandoned Structures, Attached Objects",
+        "origin": "Pre-Human Malevolent Intelligences Recorded in Ecclesiastical & Historical Archives",
+        "traits": [
+          "Sulfur or Decay Odors",
+          "Deceptive Mimicry",
+          "Physical Scratching (Triads)",
+          "Oppressive Dread"
+        ],
+        "teaser": "Predatory non-human entities characterized by deception, mimicry of loved ones, and staged psychological escalation.",
+        "lore": "Distinct from human ghosts, demonic entities have never lived as human beings. Historical ecclesiastical records and modern case files describe a calculated progression: initial mimicry (often impersonating children or deceased relatives to invite contact), followed by infestation (foul odors, knocks in threes, sleep disruption), oppression, and attachment.",
+        "strengths": [
+          "Mastery of vocal and visual deception — routinely mimics trusted voices or benign spirits to gain consent",
+          "Capable of inflicting real physical marks, violent kinetic force, and prolonged psychological exhaustion",
+          "Can detach from a site and follow vulnerable individuals home if explicitly invited or provoked"
+        ],
+        "warnings": [
+          "NEVER use spirit boards, provocation challenges, or open invitations in suspected demonic locations",
+          "Exit immediately if sudden foul sulfur/rot odors, triad knocks, or unexplained welts/scratches appear",
+          "Do not attempt untrained amateur 'exorcisms' — refer severe cases to qualified liturgical authorities"
+        ],
+        "weaknesses": [
+          "Formal deliverance and exorcism rites conducted within established sacred/liturgical traditions",
+          "Consecrated salt, iron thresholds, and steadfast refusal of emotional or verbal engagement",
+          "Permanent Destruction: Currently Unknown (can be expelled or bound, not physically killed)"
+        ],
+        "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bell_Witch_Cave.JPG?width=640",
+        "imageCaption": "Entrance to Bell Witch Cave in Adams, Tennessee, linked to the 1817–1821 infestation.",
+        "svg": "<svg width=\"26\" height=\"26\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M16 14c4 10 8 12 16 12s12-2 16-12c2 14 4 24-4 34-4 5-8 8-12 8s-8-3-12-8c-8-10-6-20-4-34z\" fill=\"#ef4444\" fill-opacity=\"0.22\" stroke=\"#ef4444\" stroke-width=\"2.5\"/><path d=\"M23 33l5 3M41 33l-5 3\" stroke=\"#fca5a5\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><path d=\"M26 44c3-2 9-2 12 0\" stroke=\"#fca5a5\" stroke-width=\"2.2\" stroke-linecap=\"round\"/></svg>"
+      },
+      {
+        "id": "angels",
+        "name": "Angels & Radiant Entities",
+        "shortName": "Angels",
+        "classification": "Celestial / High-Order Radiant Entity",
+        "color": "#fbbf24",
+        "threat": "Awe-Inducing / Non-Predatory",
+        "activity": "Crisis Interventions / Liminal Sightings",
+        "habitat": "High Mountain Passes, Disaster Corridors, Battlefields, Sacred Spaces",
+        "origin": "Ancient Near Eastern Accounts, Wartime Testimonies (Mons 1914) & Modern Crisis Rescues",
+        "traits": [
+          "Blinding Warm Luminance",
+          "Overwhelming Peace / Awe",
+          "Instantaneous Arrival & Vanishing",
+          "Non-Standard Geometry"
+        ],
+        "teaser": "Rare luminous celestial beings documented intervening during life-threatening crises or manifesting in overwhelming radiant form.",
+        "lore": "Spanning ancient Near Eastern scripture, wartime eyewitness records (such as the 1914 Mons retreat), and modern highway or mountaineering crisis interventions, angelic manifestations range from indistinguishable calm strangers who vanish impossibly to towering radiant forms described with concentric light, multiple wings, or intense golden brilliance.",
+        "strengths": [
+          "Complete mastery over physical space, illumination, and immediate protective intervention",
+          "Induces profound stillness, clarity, or awe that instantly halts panic or hostile anomalies",
+          "Unaffected by environmental hazards, physical barriers, or human instrumentation"
+        ],
+        "warnings": [
+          "Do not attempt to chase, trap, or aggressively photograph radiant manifestations",
+          "Distinguish carefully between genuine calm radiant encounters and deceptive light phenomena (UAP plasmas or mimicry)",
+          "Record exact time, physical rescue details, and third-party corroboration immediately afterward"
+        ],
+        "weaknesses": [
+          "Currently Unknown — no vulnerability or hostile countermeasure exists in historical or modern records"
+        ],
+        "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Tallulah_Gorge_State_Park_-_panoramio.jpg?width=640",
+        "imageCaption": "High ridge and mountain pass visibility corridor where radiant intervention reports cluster.",
+        "svg": "<svg width=\"26\" height=\"26\" viewBox=\"0 0 64 64\" fill=\"none\"><ellipse cx=\"32\" cy=\"14\" rx=\"12\" ry=\"4\" stroke=\"#fbbf24\" stroke-width=\"2.4\"/><path d=\"M32 24C20 18 10 22 8 34c8 2 16 0 24-4 8 4 16 6 24 4-2-12-12-16-24-10z\" fill=\"#fbbf24\" fill-opacity=\"0.22\" stroke=\"#fbbf24\" stroke-width=\"2.3\"/><path d=\"M32 24v28\" stroke=\"#fef08a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg>"
+      }
+    ]
+  },
+  {
+    "id": "aliens",
+    "name": "Aliens / Otherworldly",
+    "classification": "Non-Human Intelligence (NHI)",
+    "color": "#06b6d4",
+    "threat": "Unknown",
+    "activity": "Nocturnal / Remote Basins",
+    "habitat": "Desert Ranges, Rural Pastures, Mountain Highways, Military Perimeters",
+    "origin": "Global Close Encounter Files (Kelly-Hopkinsville 1955, White Mountains 1961, Varginha 1996, Ariel School 1994)",
+    "traits": [
+      "Missing Time (15m–3h)",
+      "Vehicle Electrical Kill",
+      "Non-Verbal Cognitive Impressions",
+      "Bioluminescent Craft"
+    ],
+    "teaser": "Close encounters of the third kind, translucent or pale bipedal beings, and localized electromagnetic stalls.",
+    "lore": "Encompassing well-documented close encounters from Kelly-Hopkinsville (1955), the White Mountains (1961), and Ruwa, Zimbabwe (1994) to Varginha (1996) and modern remote pasture landings. Witnesses report grey-skinned, tall pale, or insectoid morphologies operating alongside silent craft that disable ignition systems and distort time perception.",
+    "strengths": [
+      "Advanced electromagnetic suppression capable of stalling vehicles and corrupting digital media",
+      "Apparent neuro-cognitive disruption causing temporary paralysis, calm compliance, or missing time",
+      "Rapid extraction and non-ballistic movement through low-visibility terrain"
+    ],
+    "warnings": [
+      "Never approach landed craft or luminous beams — documented cases include radiation burns and conjunctivitis",
+      "Check analog watches against GPS time immediately after any unexplained silence or sudden bright flash",
+      "Seek medical evaluation for unexplained skin erythema, nosebleeds, or metallic taste following exposure"
+    ],
+    "weaknesses": [
+      "Currently Unknown — biological and technological vulnerabilities are unverified in public field records",
+      "Physical entities appear sensitive to bright daylight and avoid sustained multi-witness urban exposure"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Wadi_Rum,_Jordan,_Desert.jpg?width=640",
+    "imageCaption": "Arid remote basin terrain typical of nocturnal close-encounter landing corridors.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 10C19 10 14 21 17 34c2 10 10 20 15 20s13-10 15-20c3-13-2-24-15-24z\" fill=\"#06b6d4\" fill-opacity=\"0.2\" stroke=\"#06b6d4\" stroke-width=\"2.5\"/><ellipse cx=\"24\" cy=\"31\" rx=\"5.5\" ry=\"3.2\" transform=\"rotate(24 24 31)\" fill=\"#67e8f9\"/><ellipse cx=\"40\" cy=\"31\" rx=\"5.5\" ry=\"3.2\" transform=\"rotate(-24 40 31)\" fill=\"#67e8f9\"/></svg>"
+  },
+  {
+    "id": "sky",
+    "name": "Sky Anomalies",
+    "classification": "Aerial Phenomenon (UAP)",
+    "color": "#38bdf8",
+    "threat": "Low–High",
+    "activity": "Clear Nights / Coastal Horizons",
+    "habitat": "Mountain Valleys, Coastal Airspace, Nuclear & Reservoir Corridors",
+    "origin": "Global Radar/Optical Archives (Phoenix 1997, Nimitz 2004, Hessdalen, Rendlesham, Belgian Wave)",
+    "traits": [
+      "Instantaneous Acceleration",
+      "Silent Black Triangles",
+      "Sustained Plasma Orbs",
+      "Trans-Medium Entry"
+    ],
+    "teaser": "Unidentified aerial formations, silent V-shaped craft, trans-medium objects, and luminous atmospheric orbs.",
+    "lore": "Tracked by military radar operators, commercial flight crews, and scientific observatories like Project Hessdalen. Sky Anomalies exhibit flight profiles devoid of sonic booms or visible propulsion—executing instantaneous right-angle vectors, hovering motionless in gale-force winds, and diving cleanly into ocean surfaces.",
+    "strengths": [
+      "Hypersonic acceleration and zero-inertia maneuvering far exceeding conventional aerospace limits",
+      "Intermittent radar invisibility combined with strong infrared or optical plasma signatures",
+      "Trans-medium capability transitioning directly between atmosphere and deep water"
+    ],
+    "warnings": [
+      "NEVER aim handheld lasers at unidentified aerial objects — illegal under aviation law and risks retaliatory optical/RF exposure",
+      "Cross-check ADS-B flight trackers, Starlink passes, and weather balloons before logging",
+      "Record compass bearing, elevation angle, angular size, and duration using fixed horizon landmarks"
+    ],
+    "weaknesses": [
+      "Currently Unknown — no confirmed countermeasure or vulnerability exists"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hessdalen_-_Fo30141603210130.jpg?width=640",
+    "imageCaption": "Archival Norwegian National Archives view of Hessdalen Valley, home to sustained optical plasma phenomena.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><ellipse cx=\"32\" cy=\"34\" rx=\"22\" ry=\"8\" fill=\"#38bdf8\" fill-opacity=\"0.2\" stroke=\"#38bdf8\" stroke-width=\"2.5\"/><path d=\"M21 31c2-8 20-8 22 0\" stroke=\"#7dd3fc\" stroke-width=\"2.5\"/><circle cx=\"20\" cy=\"35\" r=\"2\" fill=\"#e0f2fe\"/><circle cx=\"32\" cy=\"37\" r=\"2\" fill=\"#e0f2fe\"/><circle cx=\"44\" cy=\"35\" r=\"2\" fill=\"#e0f2fe\"/></svg>"
+  },
+  {
+    "id": "faefolk",
+    "name": "Faefolk",
+    "classification": "Sylvan / Liminal Folk",
+    "color": "#ec4899",
+    "threat": "Trickster–High",
+    "activity": "Twilight / Solstices & Equinoxes",
+    "habitat": "Ancient Groves, Mountain Springs, Basalt Glens, Old-Growth Hollows",
+    "origin": "Celtic Sith, Nordic Huldufólk & Cherokee Nunnehi Mountain Traditions",
+    "traits": [
+      "Spore / Mushroom Rings",
+      "Unplaceable Bells & Music",
+      "Spatial Trail Distortion",
+      "Will-o-Wisp Lights"
+    ],
+    "teaser": "Ancient liminal woodland beings linked to sudden trail loops, phantom music, and vanishing twilight lights.",
+    "lore": "Rooted in continuous Celtic, Nordic, and Appalachian mountain traditions (including the Cherokee Nunnehi and Scottish Sith), Faefolk are neither whimsical cartoons nor harmless folklore. Encounters feature abrupt forest silence, deceptive flickering lights pulling hikers off trail, misplaced personal gear, and severe temporal or spatial distortion.",
+    "strengths": [
+      "Localized perceptual glamour causing well-marked trails and compass bearings to loop or shift",
+      "Auditory lures (distant chimes, flutes, familiar voices) leading witnesses into bogs or cliffs",
+      "Acute territorial awareness around ancient springs, hawthorn groves, and standing stones"
+    ],
+    "warnings": [
+      "Do NOT step inside intact fungal rings, eat wild offerings left in clearings, or follow drifting woodland lights after dusk",
+      "Never give your full name or accept verbal deals during high-strangeness woodland encounters",
+      "If disoriented on a familiar trail, stop, turn an outer garment inside-out (traditional grounding protocol), and navigate by physical water flow"
+    ],
+    "weaknesses": [
+      "Cold-forged raw iron (deeply documented across centuries of primary Celtic, British, and European folkloric records)",
+      "Running freshwater crossings and ringing church/iron bells (traditional boundary disruption)",
+      "Fire and direct sunlight disperse nocturnal glamour phenomena"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Fairy_Glen_(34519415013).jpg?width=640",
+    "imageCaption": "Fairy Glen (Isle of Skye, Scotland) — basalt cones linked to centuries of liminal folklore.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 32C18 14 8 18 12 30c3 8 12 6 20 2zm0 0c14-18 24-14 20-2-3 8-12 6-20 2z\" fill=\"#ec4899\" fill-opacity=\"0.22\" stroke=\"#ec4899\" stroke-width=\"2.3\"/><path d=\"M32 32c-10 4-14 14-8 18 5 3 8-6 8-18zm0 0c10 4 14 14 8 18-5 3-8-6-8-18z\" fill=\"#f472b6\" fill-opacity=\"0.2\" stroke=\"#f472b6\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"21\" r=\"4\" fill=\"#fbcfe8\"/></svg>"
+  },
+  {
+    "id": "sea",
+    "name": "Sea Anomalies",
+    "classification": "Abyssal / Aquatic Cryptid",
+    "color": "#3b82f6",
+    "threat": "Moderate–High",
+    "activity": "Dawn / Thermocline Shifts",
+    "habitat": "Deep Rift Lakes, Tannin Tidal Rivers, Submarine Canyons & Trenches",
+    "origin": "Glacial Rift Lakes (Loch Ness, Champlain, Okanagan), Georgia Tidal Estuaries & Pelagic Trenches",
+    "traits": [
+      "Up-Current Multi-Hump Wakes",
+      "Deep Sonar Contacts",
+      "Submerged Low-Freq Calls",
+      "Long-Necked Breaches"
+    ],
+    "teaser": "Large unrecognized lake leviathans, estuarine sturgeon-serpents, and deep-ocean sonar anomalies.",
+    "lore": "Spanning deep glacial rift lakes (Loch Ness, Lake Champlain, Okanagan) to dark tidal rivers and pelagic trenches, aquatic anomalies are consistently logged via side-scan sonar returns, sudden displacement wakes moving counter to wind and tide, and brief dark-skinned breaches during flat calm weather.",
+    "strengths": [
+      "Extreme deep-water endurance and rapid vertical diving below sonar thermoclines",
+      "Massive hydrodynamic displacement capable of swamping kayaks and small skiffs",
+      "Low-visibility hunting in tannin-stained rivers, peat lakes, and abyssal waters"
+    ],
+    "warnings": [
+      "Maintain safe distance in small watercraft when unexplained counter-current wakes appear",
+      "Never free-dive or swim over deep drop-offs immediately after unexplained heavy sonar contacts",
+      "Keep hydrophones and camera housings tethered — sudden wake surges can capsize unstable vessels"
+    ],
+    "weaknesses": [
+      "Biological aquatic organisms — constrained to deep-water corridors, thermoclines, and tidal depths",
+      "Known physical vulnerabilities beyond shoreline stranding and acoustic sonar deterrence: Currently Unknown"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/The_Loch_Ness_and_Urquhart_castle.jpg?width=640",
+    "imageCaption": "Urquhart Bay along Loch Ness, Scotland — epicenter of deep-water sonar and wake sightings.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M10 42c6-12 12-12 16 0 6-14 12-14 16 0 4-10 6-24 12-24 3 0 4 4 1 6\" stroke=\"#3b82f6\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8 48c8 4 16-4 24 0s16-4 24 0\" stroke=\"#93c5fd\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "weird",
+    "name": "Weird Happenings",
+    "classification": "High Strangeness",
+    "color": "#eab308",
+    "threat": "Unpredictable",
+    "activity": "Sporadic / Portal & Basin Zones",
+    "habitat": "Ranch Basins, Mountain Triangles, Lava Forests, Isolated Desert & Forest Highways",
+    "origin": "Global High-Strangeness Corridors (Uinta Basin, Bennington Triangle, Hoia-Baciu, Aokigahara)",
+    "traits": [
+      "Time Slips",
+      "Phantom Structures",
+      "Magnetic / GPS Drift",
+      "Oz Factor Total Silence"
+    ],
+    "teaser": "Time slips, vanishing roads, unexplained electromagnetic domes, and reality-bending environmental anomalies.",
+    "lore": "Reserved for documented high-strangeness events that defy single-species classification: the Oz Factor (abrupt cessation of all insect, bird, and wind sound), multi-witness time slips, GPS coordinates jumping hundreds of meters simultaneously, phantom cabins, and localized sky booms.",
+    "strengths": [
+      "Simultaneous disruption of electronic navigation, clocks, radio signals, and animal behavior",
+      "Localized environmental isolation making outside communication temporarily impossible",
+      "Unpredictable onset with zero conventional meteorological precursors"
+    ],
+    "warnings": [
+      "Always carry a physical liquid-filled compass and paper topo map as backup against GPS drift",
+      "Do not enter unexplained structures, stairways, or shimmering atmospheric distortions encountered in remote wilderness",
+      "Evacuate the perimeter immediately if total Oz-Factor silence pairs with vertigo or metallic air ionization"
+    ],
+    "weaknesses": [
+      "Currently Unknown — phenomenon appears environmental or dimensional rather than biological"
+    ],
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hoia_toamna-Hoia_Forest_autumn_2012_-_panoramio.jpg?width=640",
+    "imageCaption": "Hoia-Baciu Forest (Cluj-Napoca, Romania) — famous for compass failure, vegetation rings, and missing time.",
+    "svg": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 10c12 0 22 10 22 22S44 54 32 54 10 44 10 32c0-9 7-16 16-16 7 0 12 5 12 12 0 5-4 8-8 8-3 0-5-2-5-5\" stroke=\"#eab308\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"31\" r=\"3\" fill=\"#fef08a\"/></svg>"
+  }
+],
+
+  LEXICON_ENTRIES: [
+  {
+    "id": "lex_ga_werewolf",
+    "name": "The Georgia Werewolf (Emily Isabella Burt)",
+    "subtitle": "Talbot County Lycanthrope Case — 19th Century Georgia",
+    "group": "Cryptids & Folklore",
+    "category": "dogman",
+    "matchQuery": "Werewolf",
+    "color": "#f59e0b",
+    "threat": "Extreme",
+    "region": "Talbotton & Talbot County, Georgia (USA)",
+    "era": "Historical (1800s) — Ongoing Piedmont Canid Lore",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Gevaudanwolf.jpg?width=640",
+    "imageCaption": "Historical engraving illustrating the oversized lupine morphology described in 19th-century lycanthrope records.",
+    "etymology": "Local Georgia Piedmont tradition recorded in Talbot County oral history and Southern folklore anthologies.",
+    "summary": "Georgia's most famous werewolf account centers on Emily Isabella Burt (also recorded in county traditions as Mildred Burt), a Talbot County resident afflicted with nocturnal lycanthropy who terrorized local pastures before being wounded during an ambush.",
+    "lore": "According to 19th-century Talbot County accounts, Emily Isabella Burt came from a prominent local family yet began displaying severe nocturnal restlessness and unexplained disappearances as she grew older. Around the same period, an unusually large, fiercely intelligent wolf began slaughtering sheep and livestock across Talbotton and neighboring farms—evading hounds, clearing high fences, and shrugging off ordinary buckshot. Local farmers eventually staged an ambush in the woods and blasted the creature at close range, severing part of its forepaw before it fled howling into the dark. The next morning, neighbors tracked the trail toward the Burt residence, where Emily was found bedridden with a freshly bandaged, mutilated hand. Accounts state her family sent her abroad to Paris seeking medical treatment; livestock raids ceased immediately afterward, though she later returned and was buried in Talbot County under heavy vigilance.",
+    "morphology": "Oversized timber-wolf frame with unnaturally dense dark coat, human-level tactical evasion, and unusually broad forepaws.",
+    "strengths": [
+      "Cunning evasion of organized hunting packs and traps across wide Piedmont timberlands",
+      "Capable of killing adult sheep and livestock silently before retreating across creek beds",
+      "High pain tolerance — escaped miles through woodland despite catastrophic forelimb injury"
+    ],
+    "warnings": [
+      "Treat modern Georgia Piedmont upright canid sightings with extreme caution; never track wounded predators alone at night",
+      "Keep livestock secured in enclosed barns during active predator flaps along Flint River and Piedmont drainages"
+    ],
+    "weaknesses": [
+      "Vulnerable to heavy kinetic trauma (severe gunshot wound permanently crippled the subject in the primary Talbot County account) and Fire",
+      "Historical silver-bullet lore exists in regional retellings, though physical trauma and blood loss were the decisive factors"
+    ]
+  },
+  {
+    "id": "lex_old_green_eyes",
+    "name": "Old Green Eyes (Chickamauga Ghoul)",
+    "subtitle": "Battlefield Scavenger & Luminous-Eyed Entity — Northwest Georgia",
+    "group": "Cryptids & Folklore",
+    "category": "uncatalogued",
+    "matchQuery": "Old Green Eyes",
+    "color": "#10b981",
+    "threat": "High",
+    "region": "Chickamauga Battlefield & Snodgrass Hill, Georgia (USA)",
+    "era": "1863 Civil War Origins — Active Modern Sightings",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Lee_and_Gordon%27s_Mills,_Chickamauga_Battlefield,_Tenn_-_NARA_-_528904.jpg?width=640",
+    "imageCaption": "Archival National Archives Civil War photograph of Lee and Gordon's Mills at Chickamauga Battlefield, GA.",
+    "etymology": "Named by 1863 battlefield burial details and National Military Park rangers for its intense emerald tapetum eye-shine.",
+    "summary": "A hunched, fanged humanoid ghoul reported prowling the blood-soaked woods of Chickamauga Battlefield since September 1863, recognized by glowing green eyes and scavenging behavior.",
+    "lore": "Following the brutal September 1863 Battle of Chickamauga—which left over 34,000 casualties strewn across the wooded valleys around Snodgrass Hill and Chickamauga Creek—burial crews searching the timber by lantern light reported an emaciated, pale-skinned humanoid crouching over the fallen. When light hit its face, witnesses saw cavernous emerald-green eyes and long jagged fangs before it bolted silently into the pines. Over 160 years later, park rangers, nighttime motorists on LaFayette Road, and hikers still log sightings of a hunched dark silhouette with glowing green eyes darting across trails or peering from behind monuments—sometimes described as a corporeal battlefield ghoul, other times as a semi-spectral scavenger bound to the killing ground.",
+    "morphology": "Hunched 5.5–6.5 ft gaunt humanoid silhouette, pale or ash-grey skin, elongated jaws/fangs, and piercing green reflective or bioluminescent eyes.",
+    "strengths": [
+      "Dead-silent movement through thick battlefield underbrush and rocky limestone ravines",
+      "Acute nocturnal vision; routinely detects headlamps and vehicle approaches well before witnesses spot it",
+      "Induces immediate primal dread and erratic electronic behavior near Snodgrass Hill monuments"
+    ],
+    "warnings": [
+      "Do not wander off marked trails inside Chickamauga & Chattanooga National Military Park after dusk (park closes at sunset)",
+      "Maintain steady vehicle speed on LaFayette Road at night; sudden swerving at roadside figures has caused serious crashes"
+    ],
+    "weaknesses": [
+      "Strongly avoids bright daylight and concentrated human crowds",
+      "In traditional ghoul and battlefield-scavenger lore, Fire and consecrated ground boundaries deter approach; physical vulnerability remains unverified"
+    ]
+  },
+  {
+    "id": "lex_desert_ghul",
+    "name": "The Arabian Ghūl (Classical Necropolis Entity)",
+    "subtitle": "Pre-Islamic Desert & Graveyard Shapeshifter — Near East",
+    "group": "Cryptids & Folklore",
+    "category": "uncatalogued",
+    "matchQuery": "Ghul",
+    "color": "#d97706",
+    "threat": "Extreme",
+    "region": "Arabian Peninsula, Wadi Rum, Syrian Desert & Ancient Mesopotamian Ruins",
+    "era": "Ancient (Pre-Islamic / Mesopotamian Gallū) — Enduring Desert Tradition",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Wadi_Rum,_Jordan,_Desert.jpg?width=640",
+    "imageCaption": "Wadi Rum desert canyon corridor — classic terrain of Arabian ghūl caravan lore.",
+    "etymology": "Arabic 'ghūl' (literally 'seizer' / 'demon of the wastes'), linked etymologically to the ancient Akkadian/Mesopotamian underworld demon 'gallū'.",
+    "summary": "The original classical ghoul: not a mindless shambling corpse, but an intelligent desert-dwelling shapeshifting predator of the jinn-kind that lures lone travelers off caravan routes and scavenges cemeteries.",
+    "lore": "Long before Western fiction reduced the word 'ghoul' to a graveyard zombie, pre-Islamic Arabian poetry (including accounts attributed to Ta'abbata Sharran) and classical geographers documented the ghūl as a terrifying, intelligent desert entity haunting barren wadis, ruined caravanserais, and burial grounds. Capable of altering its form to appear as a stranded traveler, a flickering campfire, or a desert hyena, the ghūl always betrays its true nature through one persistent anatomical flaw: cloven hooves or donkey-like feet that it struggles to conceal beneath robes. It tracks isolated stragglers away from trade routes, feasts upon the dead in unguarded tombs, and hunts living prey when travelers follow its phantom desert lights.",
+    "morphology": "Variable shapeshifting form (typically gaunt humanoid or hyena-like), glowing eyes in darkness, and unmistakable hooved feet.",
+    "strengths": [
+      "Mastery of auditory and visual mimicry—creates false campfires and cries for help across arid valleys",
+      "Immense endurance in extreme desert heat and freezing nocturnal canyon temperatures",
+      "Cunning ambush predator targeting isolated stragglers separated from their group"
+    ],
+    "warnings": [
+      "Never follow solitary lights or unverified calls off established desert trails at night",
+      "Always check the lower extremities and shadow consistency of unexpected lone strangers in remote ruins",
+      "Keep caravans and field squads together—classical records emphasize that ghūls rarely confront cohesive armed groups"
+    ],
+    "weaknesses": [
+      "Classical Arabian folklore specifies a decisive single-strike iron blade blow (a second strike was famously warned to revive it in traditional tales)",
+      "Fire, cold iron, and formal sacred recitations (ruqyah / invocations) drive the entity back into the wastes"
+    ]
+  },
+  {
+    "id": "lex_central_state",
+    "name": "Central State Hospital (Milledgeville Asylum)",
+    "subtitle": "Georgia's 2,000-Acre Psychiatric Complex — Est. 1842",
+    "group": "Haunted Locations",
+    "category": "haunted",
+    "matchQuery": "Central State",
+    "color": "#8b5cf6",
+    "threat": "High",
+    "region": "Milledgeville, Baldwin County, Georgia (USA)",
+    "era": "1842–2010 — Active Residual & Intelligent Hauntings",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Central_State_Hospital_-_Powell_Building.jpg?width=640",
+    "imageCaption": "The historic Powell Building (1842) at Central State Hospital in Milledgeville, Georgia.",
+    "etymology": "Founded as the Georgia State Lunatic, Idiot, and Epileptic Asylum in 1842; grew into the largest mental hospital on Earth by the 1960s.",
+    "summary": "Once housing over 12,000 patients simultaneously across 200 buildings, with more than 25,000 graves marked by numbered iron stakes at Cedar Lane Cemetery.",
+    "lore": "By the mid-20th century, Milledgeville's Central State Hospital was effectively a self-contained city of suffering—housing patients under overcrowding, primitive shock treatments, lobotomies, and severe understaffing. Over 25,000 former patients are buried in Cedar Lane Cemetery beneath rows of numbered cast-iron markers (many later gathered into the 'Angel Memorial' field). Visitors and security personnel consistently document shadow figures darting past upper-floor windows of the vacant Powell and Jones buildings, phantom footsteps echoing down sealed corridors, sudden localized temperature plunges, and disembodied cries drifting across the pecan groves at twilight.",
+    "morphology": "Sprawling 2,000-acre campus anchored by the 1842 Powell Building, abandoned medical wards, underground utility tunnels, and Cedar Lane Cemetery.",
+    "strengths": [
+      "Extraordinary density of multi-decade human trauma creating layered residual and intelligent phenomena",
+      "Subterranean service tunnels amplify phantom acoustic phenomena and erratic compass/EMF readings"
+    ],
+    "warnings": [
+      "Entering abandoned buildings is strictly illegal and hazardous due to collapsing floors, lead, and asbestos — observe only from public roads and permitted cemetery/historic areas",
+      "Maintain respectful silence in Cedar Lane Cemetery; never remove iron markers or artifacts"
+    ],
+    "weaknesses": [
+      "Daylight visits along public perimeter roads experience minimal active interference",
+      "Salt containment and respectful non-provocation keep field teams clear of emotional attachment"
+    ]
+  },
+  {
+    "id": "lex_sorrel_weed",
+    "name": "The Sorrel-Weed House",
+    "subtitle": "Savannah's Most Active 1840s Greek Revival Haunting",
+    "group": "Haunted Locations",
+    "category": "haunted",
+    "matchQuery": "Sorrel-Weed",
+    "color": "#8b5cf6",
+    "threat": "Moderate–High",
+    "region": "6 West Harris Street, Savannah, Georgia (USA)",
+    "era": "1840s–Present",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Sorrel%E2%80%93Weed_House,_Savannah,_GA,_US_(1).jpg?width=640",
+    "imageCaption": "The Sorrel-Weed House on Madison Square in Savannah, Georgia.",
+    "etymology": "Built 1838–1841 by architect Charles Cluskey for merchant Francis Sorrel; later purchased by Henry D. Weed.",
+    "summary": "A landmark Savannah mansion tied to the 1860 deaths of Matilda Sorrel and enslaved woman Molly, notorious for shadow figures, aggressive basement EVPs, and sudden nausea.",
+    "lore": "Standing beside Madison Square—ground soaked by the 1779 Revolutionary War Siege of Savannah—the Sorrel-Weed House combines battlefield residual energy with acute domestic tragedy. In 1860, Francis Sorrel's second wife, Matilda, leaped to her death from the courtyard balcony; shortly afterward, an enslaved woman named Molly was found hanged in the carriage house. Modern paranormal investigations routinely capture clear intelligent EVP responses in the subterranean basement surgical/storage rooms, tall shadow figures blocking doorways, unexplained battery drain, and sudden physical dizziness reported by visitors standing in the carriage house.",
+    "morphology": "Greek Revival main mansion, brick courtyard, carriage house, and below-grade stone basement.",
+    "strengths": [
+      "Layered Revolutionary War battlefield ground combined with intense 1860 domestic trauma",
+      "Consistent, repeatable intelligent EVP and shadow-entity activity in the carriage house and cellar"
+    ],
+    "warnings": [
+      "Visitors frequently report sudden vertigo, chest tightness, and nausea in the basement and carriage house—step outside immediately if symptoms hit",
+      "Do not provoke entities in the basement; multiple guests have reported light scratching or forceful shoves"
+    ],
+    "weaknesses": [
+      "Activity concentrates heavily in lower cellar and carriage quarters after dark; daylight upper floors are comparatively calm"
+    ]
+  },
+  {
+    "id": "lex_wendigo",
+    "name": "Wendigo (Wiindigoo)",
+    "subtitle": "Boreal Winter Predator & Starvation Spirit",
+    "group": "Cryptids & Folklore",
+    "category": "uncatalogued",
+    "matchQuery": "Wendigo",
+    "color": "#38bdf8",
+    "threat": "Extreme",
+    "region": "Great Lakes, Ontario, Quebec, Minnesota & Northern Boreal Forests",
+    "era": "Centuries-Old Algonquian Tradition — Modern Boreal Sightings",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Aokigahara_Forest.jpg?width=640",
+    "imageCaption": "Dense old-growth boreal/conifer canopy representative of deep-winter isolation corridors.",
+    "etymology": "Algonquian (Ojibwe 'wiindigoo', Cree 'wîhtikôw') — historically a terrifying, gaunt, frost-bound cannibalistic being (never deer-antlered in authentic Indigenous lore; antlers are a modern pop-culture invention).",
+    "summary": "An emaciated, towering, ice-hearted boreal entity linked to extreme winter famine, vocal mimicry, and sudden severe temperature drops.",
+    "lore": "Authentic Algonquian accounts describe the Wendigo not as a horned forest beast, but as an impossibly tall, skeletal, frostbitten humanoid whose skin stretches grey and translucent over brittle ribs, reeking of frozen decay and insatiable hunger. It grows larger with every victim consumed so it can never be sated. Field reports across Quetico, northern Ontario, and the Upper Peninsula describe eerie human vocal mimicry calling hikers off snowbound trails accompanied by instantaneous 20°F+ cold drops and dead forest silence.",
+    "morphology": "8–12 ft skeletal frost-pale humanoid, sunken eyes, tattered lips, extreme emaciation, zero antlers in authentic primary accounts.",
+    "strengths": [
+      "Blinding sprint speed across deep snowpack and dense spruce timber",
+      "Uncanny mimicry of human distress cries to lure isolated campers out of shelter",
+      "Localized severe cold projection causing rapid hypothermia and numbness"
+    ],
+    "warnings": [
+      "NEVER answer or pursue distant voices calling your name in remote northern woods after dark",
+      "Do not travel alone in deep winter timber; keep fire-starting gear and emergency shelter immediately accessible"
+    ],
+    "weaknesses": [
+      "Fire — primary Algonquian tradition consistently identifies intense Fire and melting its frozen heart as the sole effective countermeasure",
+      "Sustained heat, bright hearth fires, and hot tallow/grease in traditional oral accounts"
+    ]
+  },
+  {
+    "id": "lex_altamaha",
+    "name": "Altamaha-ha ('Altie')",
+    "subtitle": "Georgia Tidal River Serpent — Darien & McIntosh County",
+    "group": "Cryptids & Folklore",
+    "category": "uncatalogued",
+    "matchQuery": "Altamaha-ha",
+    "color": "#3b82f6",
+    "threat": "Moderate",
+    "region": "Altamaha River Estuary, Butler Island & Darien, Georgia (USA)",
+    "era": "Tama Indigenous Lore (Pre-1700s) — Active 2020s Sightings",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Lanier_in_Gainesville,_Georgia,_USA_2014-01-06_22-43.jpg?width=640",
+    "imageCaption": "Dark Georgia waterway habitat comparable to the tannin-rich Altamaha river channels.",
+    "etymology": "Named after the Altamaha River and Tama Chief Altamaha; documented in Savannah newspapers as early as 1830.",
+    "summary": "A 20-to-30-foot ridged, sturgeon-like river cryptid reported by commercial shrimpers, timber rafters, and anglers across the tidal creeks of coastal Georgia.",
+    "lore": "Long before modern cryptozoology, the Tama people spoke of a massive undulating serpent dwelling in the dark cypress sloughs and tidal rice-canal cuts of the Altamaha River. In 1830, the Savannah Georgian published sworn testimony from schooner captains who observed a 70-foot sea-serpent rolling near St. Simons and the river mouth. Modern witnesses—including veteran McIntosh County commercial fishermen—describe a 20–30 ft grey-brown ridged creature with a blunt snout, dorsal crest, and powerful horizontal tail swimming cleanly against incoming tides near Butler Island and Darien.",
+    "morphology": "20–30 ft elongated armored/ridged aquatic body, grey-olive dorsal coloration, pale belly, sturgeon-like snout and powerful vertical undulation.",
+    "strengths": [
+      "Effortless navigation through opaque tannin-stained cypress creeks and submerged tidal flats",
+      "High hydrodynamic thrust capable of moving rapidly upstream against strong coastal tides"
+    ],
+    "warnings": [
+      "Avoid leaning over low jon-boats or kayaks when large unexplained counter-current wakes surface nearby",
+      "Log exact tide stage (slack, incoming, outgoing) and sonar depth alongside any sighting"
+    ],
+    "weaknesses": [
+      "Biological estuarine organism — restricted to deep river channels, brackish sloughs, and coastal sound corridors; exact anatomical limits Currently Unknown"
+    ]
+  },
+  {
+    "id": "lex_jersey_devil",
+    "name": "The Jersey Devil (Leeds Devil)",
+    "subtitle": "Winged Pine Barrens Anomaly — Est. 1735 / 1909 Flap",
+    "group": "Cryptids & Folklore",
+    "category": "uncatalogued",
+    "matchQuery": "Jersey Devil",
+    "color": "#f59e0b",
+    "threat": "Moderate–High",
+    "region": "Pine Barrens & Wharton State Forest, New Jersey (USA)",
+    "era": "1735 Origin — 1909 Mass Track Flap — Modern Sightings",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hoia_toamna-Hoia_Forest_autumn_2012_-_panoramio.jpg?width=640",
+    "imageCaption": "Dense coastal pine and cedar forest habitat matching South Jersey's Pine Barrens.",
+    "etymology": "Rooted in 1735 Leeds Point colonial folklore surrounding Mother Leeds' thirteenth child; exploded nationwide during the January 1909 multi-county track flap.",
+    "summary": "A nocturnal bipedal, bat-winged, cloven-hooved creature famous for leaving unbroken single-file roof-to-roof snow tracks across dozens of South Jersey towns in January 1909.",
+    "lore": "During the third week of January 1909, over a thousand witnesses across southern New Jersey and eastern Pennsylvania—including police officers, trolley conductors, and postmasters—reported a shrieking bipedal creature with an elongated equine/goat head, leathery bat-like wings, short forelimbs, and cloven hooves. Most baffling were miles of single-file hoofprints discovered in fresh snow running straight up walls, across rooftops, over high fences, and stopping abruptly in open fields as if the maker had launched vertically into the sky.",
+    "morphology": "4–6 ft bipedal frame, elongated equine skull, dark leathery wings, forked tail, and small cloven hooves.",
+    "strengths": [
+      "Rapid nocturnal flight through dense cedar swamps and pitch-pine canopies",
+      "Piercing vocal shriek capable of panicking livestock and search dogs"
+    ],
+    "warnings": [
+      "Do not pursue into unlit cedar bogs after dark — quick-sinking peat and disorientation are severe hazards",
+      "Document track stride length and vertical obstacles crossed before snow or sand degrades"
+    ],
+    "weaknesses": [
+      "Observed fleeing sudden gunfire, loud sirens, and bright spotlights in 1909 municipal accounts; true biological vulnerability Currently Unknown"
+    ]
+  },
+  {
+    "id": "lex_poveglia",
+    "name": "Poveglia Island (Plague Quarantine Station)",
+    "subtitle": "Venice Lagoon's Off-Limits Island of Ash",
+    "group": "Haunted Locations",
+    "category": "haunted",
+    "matchQuery": "Poveglia",
+    "color": "#8b5cf6",
+    "threat": "Extreme",
+    "region": "Venetian Lagoon, Italy",
+    "era": "1776 Plague Lazaretto & 1922–1968 Asylum",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Poveglia_3.jpg?width=640",
+    "imageCaption": "Poveglia Island viewed across the Venetian Lagoon, showing the ruined asylum and bell tower.",
+    "etymology": "Italian 'Isola di Poveglia' — served as a maritime quarantine checkpoint (lazaretto) for plague ships starting in 1776, then as a geriatric/psychiatric hospital until 1968.",
+    "summary": "A heavily restricted Venetian island whose soil holds mass plague burial pits alongside an abandoned psychiatric hospital and bell tower.",
+    "lore": "During devastating outbreaks of bubonic plague, Venice quarantined afflicted vessels and citizens on Poveglia Island, burying and burning tens of thousands in vast lime pits; archaeologists have confirmed massive stacked plague graves beneath the overgrown grounds. In 1922, existing structures were converted into a hospital for the chronically ill and mentally distressed, which operated until 1968. Local fishermen refuse to anchor near its seawalls, citing ghostly bell chimes from the stripped campanile, cries drifting over the lagoon fog, and oppressive sensations reported by unauthorized visitors.",
+    "morphology": "18-acre walled lagoon island divided by a narrow canal, containing ruined hospital wards, chapel bell tower, and octagonal military fort.",
+    "strengths": [
+      "Centuries of mass mortality, quarantine dread, and total isolation amplify persistent auditory and shadow apparitions"
+    ],
+    "warnings": [
+      "Strictly closed to the general public by Italian authorities; landing without special permit carries heavy fines and severe structural-collapse hazards"
+    ],
+    "weaknesses": [
+      "Contained geographically by surrounding saltwater lagoon; zero documented carry-over beyond the shoreline when visitors leave artifacts untouched"
+    ]
+  },
+  {
+    "id": "lex_bhangarh",
+    "name": "Bhangarh Fort (The Forbidden City)",
+    "subtitle": "Rajasthan's Curfew-Restricted 17th-Century Ruin",
+    "group": "Haunted Locations",
+    "category": "haunted",
+    "matchQuery": "Bhangarh",
+    "color": "#8b5cf6",
+    "threat": "High",
+    "region": "Alwar District, Rajasthan, India",
+    "era": "1573–1783 Abandonment — Legally Closed Sunset to Sunrise",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bhangarh_fort.jpg?width=640",
+    "imageCaption": "The ruined royal palace terraces of Bhangarh Fort in Rajasthan, India.",
+    "etymology": "Built by Raja Bhagwant Das in 1573; abandoned in the late 18th century amid famine and curse traditions surrounding the tantrik Singhia and ascetic Guru Balu Nath.",
+    "summary": "A roofless royal fortress city where the Archaeological Survey of India posts official signs strictly prohibiting entry between sunset and sunrise.",
+    "lore": "Nestled at the edge of the Sariska Tiger Reserve, Bhangarh Fort's bazaars, havelis, and multi-story royal palace stand remarkably intact—yet entirely roofless and uninhabited. Regional tradition records two interlocking curses: ascetic Guru Balu Nath warned that if any palace shadow fell upon his retreat, the city would fall to ruin, while a spurned sorcerer named Singhia cursed the town to die without rebirth. After sunset, locals report phantom market music, dancing anklets, disembodied voices echoing off the stone gateways, and an overwhelming compulsion to flee the walls.",
+    "morphology": "Three-tiered fortified stone town, bazaar avenue, temples, and terraced royal palace surrounded by Aravalli hills.",
+    "strengths": [
+      "Intense nocturnal acoustic phenomena, disorientation, and localized dread compounded by remote wildlife hazards"
+    ],
+    "warnings": [
+      "Entry between sunset and sunrise is strictly prohibited by the Archaeological Survey of India — also active leopard/tiger corridor after dark"
+    ],
+    "weaknesses": [
+      "Daylight exploration is safe and open; anomalous acoustic and apparition activity activates strictly after dusk"
+    ]
+  }
+],
 
   RANKS: [
     { level: 1, name: 'Rookie Spotter', minUpvotes: 0, minReports: 0, minLogs: 0, minHours: 0, badge: '🥉' },
@@ -379,79 +813,1425 @@ window.CC_DATA = {
     { id: 'cc_archives', handle: '@AtlasArchives', name: 'Global Field Archives', initials: 'AA', color: '#64748b', region: 'Global Historical Registry', gear: 'Primary Case Files, Newspaper Microfilm, Sonar & Photo Plates', bio: 'Preloaded historical and corroborated modern sighting records verified for the global map.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 120, baseReports: 38, baseUncatReports: 14, baseLogs: 0, baseHours: 0 }
   ],
 
-  /**
-   * PRELOADED HISTORICAL & MODERN SIGHTINGS (Displayed in BOTH Live Cloud & Demo Mode)
-   * Merged alongside live user reports from Supabase so the global map is rich from day one.
-   */
+
   ARCHIVAL_SIGHTINGS: [
-    // MOTHMAN (Historical + Modern)
-    { id: 'arc_m1', isArchival: true, era: 'Historical', caseCode: 'WV-1966-01', evidenceType: 'Archival Case File', category: 'mothman', title: 'TNT Munitions Bunker Pursuit', location: 'Point Pleasant, WV', lat: 38.8942, lng: -82.1268, date: '1966-11-15', agentId: 'cc_archives', upvotes: 48, desc: 'Two young couples driving past the abandoned WWII TNT bunkers encountered a seven-foot grey winged entity with glowing red eyes that paced their vehicle at over 100 mph down Route 62.' },
-    { id: 'arc_m2', isArchival: true, era: 'Historical', caseCode: 'WV-1967-12', evidenceType: 'Pre-Collapse Report', category: 'mothman', title: 'Silver Bridge Span Winged Perch', location: 'Point Pleasant, WV', lat: 38.8428, lng: -82.1422, date: '1967-12-15', agentId: 'cc_archives', upvotes: 37, desc: 'Multiple riverfront witnesses reported a massive dark-winged silhouette perched atop the Ohio River suspension truss in the days preceding the catastrophic eyebar failure.' },
-    { id: 'arc_m3', isArchival: true, era: 'Modern', caseCode: 'IL-2024-08', evidenceType: 'Night-Vision Plate', category: 'mothman', title: 'O’Hare Cargo Perimeter Silent Launch', location: 'Chicago, IL', lat: 41.9742, lng: -87.9073, date: '2024-08-22', agentId: 'cc_archives', upvotes: 29, desc: 'Ground-crew workers documented a seven-foot bat-winged humanoid with glowing red eyes dropping off a cargo hangar roof and ascending vertically without audible wingbeats.' },
-    { id: 'arc_m4', isArchival: true, era: 'Modern', caseCode: 'GA-2026-11', evidenceType: 'Thermal Capture', category: 'mothman', title: 'Tallulah Gorge Rim Crimson Eyes', location: 'Tallulah Falls, GA', lat: 34.7393, lng: -83.3935, date: '2026-11-18', agentId: 'cc_archives', upvotes: 21, desc: 'Perched atop a dead pine overlooking the gorge rim at 11:40 PM; emitted rapid metallic clicks before gliding silently into the canyon updraft.' },
-
-    // BIGFOOT / SASQUATCH (Historical + Modern)
-    { id: 'arc_b1', isArchival: true, era: 'Historical', caseCode: 'CA-1967-10', evidenceType: '16mm Film Frame', category: 'bigfoot', title: 'Bluff Creek Sandbar Encounter', location: 'Orleans, CA', lat: 41.4414, lng: -123.6625, date: '1967-10-20', agentId: 'cc_archives', upvotes: 64, desc: 'Recorded along a sandbar in Six Rivers National Forest; clear bipedal stride with compliant gait, muscular back profile, and 14.5-inch trackways cast in wet silt.' },
-    { id: 'arc_b2', isArchival: true, era: 'Historical', caseCode: 'WA-1924-07', evidenceType: 'Archival Case File', category: 'bigfoot', title: 'Ape Canyon Prospector Cabin Siege', location: 'Mount St. Helens, WA', lat: 46.1662, lng: -122.0928, date: '1924-07-11', agentId: 'cc_archives', upvotes: 41, desc: 'Five prospectors barricaded themselves inside their timber cabin overnight after towering hair-covered hominids pounded the walls and hurled boulders from the canyon rim.' },
-    { id: 'arc_b3', isArchival: true, era: 'Modern', caseCode: 'GA-2025-10', evidenceType: 'Acoustic Log', category: 'bigfoot', title: 'Cohutta Ridge Wood-Knock Exchange', location: 'Blue Ridge, GA', lat: 34.8639, lng: -84.3241, date: '2025-10-19', agentId: 'cc_archives', upvotes: 26, desc: 'Three deliberate heavy timber knocks answered from opposing saddles at 2:10 AM, followed by a sub-bass infrasound howl that vibrated tent stakes.' },
-    { id: 'arc_b4', isArchival: true, era: 'Modern', caseCode: 'WA-2026-04', evidenceType: 'Track Cast Plate', category: 'bigfoot', title: 'Bogachiel River 17-Inch Trackway', location: 'Forks, WA', lat: 47.9012, lng: -124.3821, date: '2026-04-12', agentId: 'cc_archives', upvotes: 23, desc: 'Eleven consecutive barefoot impressions displaying distinct mid-tarsal pressure ridges crossing glacial clay along an overgrown logging grade.' },
-
-    // DOGMAN (Historical + Modern)
-    { id: 'arc_d1', isArchival: true, era: 'Historical', caseCode: 'MI-1887-06', evidenceType: 'Archival Case File', category: 'dogman', title: 'Wexford County Lumber Camp Sighting', location: 'Cadillac, MI', lat: 44.2519, lng: -85.4012, date: '1887-06-14', agentId: 'cc_archives', upvotes: 35, desc: 'Two Michigan lumberjacks reported a seven-foot upright entity with a wolf-like head and muscular torso standing erect beside a fallen white pine before bounding into the timber.' },
-    { id: 'arc_d2', isArchival: true, era: 'Historical', caseCode: 'WI-1991-10', evidenceType: 'Eyewitness Plate', category: 'dogman', title: 'Bray Road Ditchline Upright Canid', location: 'Elkhorn, WI', lat: 42.6525, lng: -88.4906, date: '1991-10-31', agentId: 'cc_archives', upvotes: 49, desc: 'Multiple motorists along rural Bray Road documented a heavy-shouldered, grey-brown lupine creature kneeling by the roadside that rose onto hock-jointed legs and lunged toward passing vehicles.' },
-    { id: 'arc_d3', isArchival: true, era: 'Modern', caseCode: 'KY-2023-11', evidenceType: 'Thermal Capture', category: 'dogman', title: 'Land Between the Lakes Pacing Incident', location: 'Cadiz, KY', lat: 36.8421, lng: -88.0619, date: '2023-11-05', agentId: 'cc_archives', upvotes: 34, desc: 'Bipedal canid with amber eye-shine paced a pickup along a gravel forestry road for nearly half a mile before clearing a barbed-wire fence in a single bound.' },
-    { id: 'arc_d4', isArchival: true, era: 'Modern', caseCode: 'GA-2025-12', evidenceType: 'Night-Vision Plate', category: 'dogman', title: 'Chattahoochee Creek Bank Figure', location: 'Helen, GA', lat: 34.7015, lng: -83.7316, date: '2025-12-08', agentId: 'cc_archives', upvotes: 22, desc: 'Pointed ears, broad shoulders, and guttural low-frequency growls recorded along a moonlit creek bend near the headwaters.' },
-
-    // GHOSTS / DEMONS / ANGELS (Unified 'spirits' category with subType!)
-    { id: 'arc_sp1', isArchival: true, era: 'Historical', caseCode: 'KY-1926-10', evidenceType: 'Thermal / EVP Plate', category: 'spirits', subType: 'ghosts', title: 'Waverly Hills 4th & 5th Floor Apparitions', location: 'Louisville, KY', lat: 38.1306, lng: -85.8424, date: '1926-10-08', agentId: 'cc_archives', upvotes: 44, desc: 'Persistent full-bodied residual and intelligent apparitions logged across the former tuberculosis sanatorium corridors alongside sudden 17°F thermal drops.' },
-    { id: 'arc_sp2', isArchival: true, era: 'Modern', caseCode: 'PA-2025-07', evidenceType: 'Full-Spectrum Plate', category: 'spirits', subType: 'ghosts', title: 'Gettysburg Devil’s Den Twilight Silhouette', location: 'Gettysburg, PA', lat: 39.7916, lng: -77.2426, date: '2025-07-19', agentId: 'cc_archives', upvotes: 28, desc: 'Semi-translucent period figure observed moving between granite boulders at dusk; battery packs dropped from 90% to 0% simultaneously.' },
-    { id: 'arc_sp3', isArchival: true, era: 'Historical', caseCode: 'TN-1817-09', evidenceType: 'Archival Case File', category: 'spirits', subType: 'demons', title: 'Adams Homestead Bell Entity Manifestation', location: 'Adams, TN', lat: 36.5831, lng: -87.0642, date: '1817-09-22', agentId: 'cc_archives', upvotes: 46, desc: 'Multi-year documented infestation featuring disembodied mocking voices, violent physical blows, mimicry, and nocturnal knocking verified by dozens of outside observers.' },
-    { id: 'arc_sp4', isArchival: true, era: 'Modern', caseCode: 'KS-2024-03', evidenceType: 'EMF / Physical Log', category: 'spirits', subType: 'demons', title: 'Atchison House Oppressive Escalation', location: 'Atchison, KS', lat: 39.5631, lng: -95.1216, date: '2024-03-04', agentId: 'cc_archives', upvotes: 31, desc: 'Deceptive child-voice mimicry rapidly escalated into oppressive basement cold-zones, sulfur odor, and unexplained triad scratches on investigators.' },
-    { id: 'arc_sp5', isArchival: true, era: 'Historical', caseCode: 'BE-1914-08', evidenceType: 'Archival Case File', category: 'spirits', subType: 'angels', title: 'Mons Retreat Radiant Line of Watchers', location: 'Mons, Belgium', lat: 50.4542, lng: 3.9567, date: '1914-08-23', agentId: 'cc_archives', upvotes: 39, desc: 'Retreating soldiers during the opening engagement of 1914 described towering luminous winged figures standing calmly between exhausted lines and advancing fire.' },
-    { id: 'arc_sp6', isArchival: true, era: 'Modern', caseCode: 'TN-2023-12', evidenceType: 'Eyewitness Report', category: 'spirits', subType: 'angels', title: 'Monteagle Pass Fog Radiant Intervener', location: 'Monteagle, TN', lat: 35.2401, lng: -85.8397, date: '2023-12-18', agentId: 'cc_archives', upvotes: 27, desc: 'During zero-visibility freezing fog on a steep mountain grade, a calm warm-lit figure flagged a stranded driver away from a multi-car pileup seconds before impact, then vanished without footprints in fresh frost.' },
-
-    // ALIENS / OTHERWORLDLY
-    { id: 'arc_a1', isArchival: true, era: 'Historical', caseCode: 'KY-1955-08', evidenceType: 'Archival Case File', category: 'aliens', title: 'Kelly-Hopkinsville Farmhouse Siege', location: 'Kelly, KY', lat: 36.9381, lng: -87.4847, date: '1955-08-21', agentId: 'cc_archives', upvotes: 45, desc: 'Eleven family members reported three-foot luminous silvery entities with large ears and clawed hands peering into farmhouse windows and floating down from trees after a bright object descended nearby.' },
-    { id: 'arc_a2', isArchival: true, era: 'Historical', caseCode: 'NH-1961-09', evidenceType: 'Archival Case File', category: 'aliens', title: 'White Mountains Route 3 Missing Time', location: 'Lancaster, NH', lat: 44.4889, lng: -71.5692, date: '1961-09-19', agentId: 'cc_archives', upvotes: 42, desc: 'Two motorists observed a double-row lighted craft pacing their car across Franconia Notch, followed by two unaccounted hours, compass anomalies, and metallic buzzes on the trunk.' },
-    { id: 'arc_a3', isArchival: true, era: 'Modern', caseCode: 'BR-2024-05', evidenceType: 'Field Report', category: 'aliens', title: 'Varginha Outskirts Bipedal Entity Report', location: 'Varginha, Brazil', lat: -21.5514, lng: -45.4303, date: '2024-05-11', agentId: 'cc_archives', upvotes: 30, desc: 'Updated corridor witness report echoing the 1996 incident: crouching dark-brown oily-skinned bipedal being with three cranial ridges and vivid crimson eyes spotted near wooded drainage.' },
-
-    // SKY ANOMALIES
-    { id: 'arc_sk1', isArchival: true, era: 'Historical', caseCode: 'AZ-1997-03', evidenceType: 'Optical Plate', category: 'sky', title: 'Phoenix Lights Silent V-Formation', location: 'Phoenix, AZ', lat: 33.4484, lng: -112.0740, date: '1997-03-13', agentId: 'cc_archives', upvotes: 57, desc: 'Thousands of witnesses across Arizona observed a mile-wide silent dark chevron with steady amber lights gliding slowly over South Mountain while occluding background stars.' },
-    { id: 'arc_sk2', isArchival: true, era: 'Historical', caseCode: 'CA-2004-11', evidenceType: 'FLIR / Radar Track', category: 'sky', title: 'San Diego Offshore Trans-Medium Craft', location: 'San Diego Basin, CA', lat: 32.5149, lng: -117.8520, date: '2004-11-14', agentId: 'cc_archives', upvotes: 53, desc: 'Carrier strike radar and naval aviators tracked a smooth white oblong object descending from 80,000 feet to sea level in under a second over churning subsurface water.' },
-    { id: 'arc_sk3', isArchival: true, era: 'Modern', caseCode: 'NO-2025-11', evidenceType: 'Spectroscopy Plate', category: 'sky', title: 'Hessdalen Valley Sustained Plasma Orb', location: 'Hessdalen, Norway', lat: 62.8256, lng: 11.1965, date: '2025-11-09', agentId: 'cc_archives', upvotes: 34, desc: 'Automated valley observatory captured a brilliant white-blue plasma sphere hovering for 18 minutes before accelerating vertically with zero acoustic signature.' },
-
-    // FAEFOLK
-    { id: 'arc_f1', isArchival: true, era: 'Historical', caseCode: 'UK-1895-05', evidenceType: 'Folklore Registry', category: 'faefolk', title: 'Fairy Glen Phantom Music & Mist Ring', location: 'Isle of Skye, Scotland', lat: 57.5836, lng: -6.3228, date: '1895-05-01', agentId: 'cc_archives', upvotes: 31, desc: 'Shepherds crossing the conical basalt mounds at twilight documented unplaceable pipe music, drifting blue lights, and a three-hour spatial loop around a familiar path.' },
-    { id: 'arc_f2', isArchival: true, era: 'Modern', caseCode: 'GA-2025-06', evidenceType: 'Low-Light Capture', category: 'faefolk', title: 'Amicalola Creek Solstice Lantern Cluster', location: 'Dawsonville, GA', lat: 34.5653, lng: -84.2494, date: '2025-06-21', agentId: 'cc_archives', upvotes: 24, desc: 'Cluster of hovering pale-gold sparks circled a fallen hemlock beside the creek while all insect and water sound abruptly cut out for four minutes.' },
-    { id: 'arc_f3', isArchival: true, era: 'Modern', caseCode: 'RO-2026-05', evidenceType: 'Field Compass Log', category: 'faefolk', title: 'Hoia-Baciu Circular Clearing Distortion', location: 'Cluj-Napoca, Romania', lat: 46.7745, lng: 23.5206, date: '2026-05-03', agentId: 'cc_archives', upvotes: 20, desc: 'Hikers entering the treeless ring reported sudden metallic chimes, misplaced daypacks found 40 meters away, and severe compass oscillation.' },
-
-    // SEA ANOMALIES
-    { id: 'arc_se1', isArchival: true, era: 'Historical', caseCode: 'UK-1933-05', evidenceType: 'Archival Photo Plate', category: 'sea', title: 'Loch Ness Urquhart Bay Multi-Hump Wake', location: 'Inverness, Scotland', lat: 57.3229, lng: -4.4244, date: '1933-05-02', agentId: 'cc_archives', upvotes: 52, desc: 'Shoreline witnesses near Urquhart Castle observed a massive dark-humped creature rolling and plunging across glassy water, throwing a heavy counter-wind wake.' },
-    { id: 'arc_se2', isArchival: true, era: 'Historical', caseCode: 'NY-1977-07', evidenceType: 'Color Photo Plate', category: 'sea', title: 'Lake Champlain Bulwagga Bay Breach', location: 'Port Henry, NY', lat: 44.0419, lng: -73.4578, date: '1977-07-05', agentId: 'cc_archives', upvotes: 38, desc: 'Family shoreline photograph captured a dark curved neck and head rising cleanly above calm water over the deep lake channel.' },
-    { id: 'arc_se3', isArchival: true, era: 'Modern', caseCode: 'PAC-2025-08', evidenceType: 'Hydrophone / Sonar', category: 'sea', title: 'Western Pacific Deep Sonar Contact', location: 'Mariana Trench Margin', lat: 15.2000, lng: 145.6500, date: '2025-08-17', agentId: 'cc_archives', upvotes: 25, desc: 'Deep-tow research hydrophone logged a biological-profile ultra-low frequency sweep paired with a 25-meter mobile sonar return below 1,200 meters.' },
-
-    // WEIRD HAPPENINGS
-    { id: 'arc_w1', isArchival: true, era: 'Historical', caseCode: 'UT-1974-09', evidenceType: 'RF / Field Log', category: 'weird', title: 'Uinta Basin Electromagnetic Dome & Portal', location: 'Ballard, UT', lat: 40.2580, lng: -109.8880, date: '1974-09-12', agentId: 'cc_archives', upvotes: 47, desc: 'Multi-decade high-strangeness corridor featuring localized 1.6 GHz RF spikes, sudden GPS displacement, luminous apertures above the mesa, and livestock panic.' },
-    { id: 'arc_w2', isArchival: true, era: 'Modern', caseCode: 'VT-2024-10', evidenceType: 'Field Report', category: 'weird', title: 'Glastenbury Mountain Oz-Factor Silence', location: 'Bennington, VT', lat: 42.9665, lng: -73.0731, date: '2024-10-28', agentId: 'cc_archives', upvotes: 29, desc: 'Two experienced backcountry hikers stepped into an abrupt silent zone where wind, birds, and footsteps vanished; watches lost 42 minutes upon exiting the ridge.' },
-
-    // 14 UNCATALOGUED CRYPTIDS (?) — Historical & Modern Records
-    { id: 'arc_u1', isArchival: true, era: 'Historical', caseCode: 'NJ-1909-01', evidenceType: 'Track & Press Archive', category: 'uncatalogued', uncatName: 'Jersey Devil', title: 'Leeds Point & Wharton Swamp Winged Hoofprints', location: 'Pine Barrens, NJ', lat: 39.7082, lng: -74.6443, date: '1909-01-16', agentId: 'cc_archives', upvotes: 36, desc: 'Single-file cloven hoofprints spanned rooftops, fences, and cedar swamps across southern New Jersey alongside sightings of a screeching bat-winged equine creature.' },
-    { id: 'arc_u2', isArchival: true, era: 'Historical', caseCode: 'PR-1995-03', evidenceType: 'Archival Case File', category: 'uncatalogued', uncatName: 'Chupacabra', title: 'Canóvanas Spine-Backed Leaper', location: 'Canóvanas, Puerto Rico', lat: 18.3780, lng: -65.9013, date: '1995-03-11', agentId: 'cc_archives', upvotes: 33, desc: 'Four-foot hunched bipedal entity with dorsal quills and glowing crimson eyes cleared a tall livestock fence following unexplained nocturnal predation.' },
-    { id: 'arc_u3', isArchival: true, era: 'Modern', caseCode: 'ON-2024-11', evidenceType: 'Thermal / Audio Log', category: 'uncatalogued', uncatName: 'Wendigo', title: 'Quetico Frost-Breath Gaunt Stalker', location: 'Atikokan, Ontario', lat: 48.5500, lng: -91.4500, date: '2024-11-22', agentId: 'cc_archives', upvotes: 40, desc: 'Skeletal nine-foot figure mimicked a distressed human voice from deep boreal spruce while ambient temperatures plummeted sharply.' },
-    { id: 'arc_u4', isArchival: true, era: 'Historical', caseCode: 'CA-2007-11', evidenceType: 'CCTV Frame Plate', category: 'uncatalogued', uncatName: 'Fresno Nightcrawler', title: 'Fresno Driveway Bipedal Striders', location: 'Fresno, CA', lat: 36.8252, lng: -119.7029, date: '2007-11-12', agentId: 'cc_archives', upvotes: 31, desc: 'Home security camera captured two pale, slender, armless three-foot figures gliding across a front lawn with elongated pendulous strides.' },
-    { id: 'arc_u5', isArchival: true, era: 'Historical', caseCode: 'WV-1952-09', evidenceType: 'Archival Case File', category: 'uncatalogued', uncatName: 'Flatwoods Monster', title: 'Braxton County Spade-Headed Hoverer', location: 'Flatwoods, WV', lat: 38.7226, lng: -80.6512, date: '1952-09-12', agentId: 'cc_archives', upvotes: 38, desc: 'Seven witnesses investigating a glowing hilltop landing encountered a ten-foot hovering entity with a dark spade-shaped cowl, fiery eyes, and pungent metallic mist.' },
-    { id: 'arc_u6', isArchival: true, era: 'Modern', caseCode: 'GA-2025-11', evidenceType: 'Side-Scan Sonar', category: 'uncatalogued', uncatName: 'Altamaha-ha', title: 'Darien Tidal Channel Sturgeon-Serpent', location: 'Darien, GA', lat: 31.3702, lng: -81.4340, date: '2025-11-30', agentId: 'cc_archives', upvotes: 35, desc: 'Twenty-five-foot ridged grey-brown river cryptid surfaced parallel to shrimp boats near Butler Island along the dark Altamaha estuary.' },
-    { id: 'arc_u7', isArchival: true, era: 'Historical', caseCode: 'AU-1845-07', evidenceType: 'Colonial & Indigenous Log', category: 'uncatalogued', uncatName: 'Bunyip', title: 'Murray Billabong Booming Ambush', location: 'Mildura, Australia', lat: -34.1855, lng: 142.1625, date: '1845-07-14', agentId: 'cc_archives', upvotes: 24, desc: 'Resonant booming call shook the reed banks before a dark shaggy, broad-muzzled aquatic head surfaced and dove cleanly.' },
-    { id: 'arc_u8', isArchival: true, era: 'Historical', caseCode: 'MN-1922-06', evidenceType: 'Expedition Log', category: 'uncatalogued', uncatName: 'Mongolian Death Worm', title: 'South Gobi Post-Storm Dune Surge', location: 'Dalanzadgad, Mongolia', lat: 43.5708, lng: 104.4250, date: '1922-06-18', agentId: 'cc_archives', upvotes: 32, desc: 'Crimson thick-bodied sand-burrower documented by Gobi nomads emerging after rare summer rainstorms; localized static discharge reported nearby.' },
-    { id: 'arc_u9', isArchival: true, era: 'Historical', caseCode: 'FR-1764-06', evidenceType: 'Royal Parish Registry', category: 'uncatalogued', uncatName: 'Beast of Gévaudan', title: 'Lozère Ridge Black-Striped Predator', location: 'Mende, France', lat: 44.5186, lng: 3.5019, date: '1764-06-30', agentId: 'cc_archives', upvotes: 34, desc: 'Enormous rust-furred wolf-hyena predator bearing a heavy black dorsal stripe and massive tufted tail documented across over a hundred parish records in south-central France.' },
-    { id: 'arc_u10', isArchival: true, era: 'Modern', caseCode: 'PA-2023-10', evidenceType: 'Optical Plate', category: 'uncatalogued', uncatName: 'Thunderbird', title: 'Black Forest Rim Giant Raptor', location: 'Coudersport, PA', lat: 41.7745, lng: -78.0206, date: '2023-10-31', agentId: 'cc_archives', upvotes: 29, desc: 'Dark raptor with an estimated 18-to-20-foot wingspan soared low across Route 44, casting a shadow wider than a two-lane highway.' },
-    { id: 'arc_u11', isArchival: true, era: 'Historical', caseCode: 'WI-1893-10', evidenceType: 'Timber Archive', category: 'uncatalogued', uncatName: 'Hodag', title: 'Rhinelander Pine-Stump Horned Beast', location: 'Rhinelander, WI', lat: 45.6366, lng: -89.4121, date: '1893-10-21', agentId: 'cc_archives', upvotes: 19, desc: 'Low-slung dark-furred beast with ridged dorsal spines and curved horns reported slipping beneath an old Oneida County logging bridge.' },
-    { id: 'arc_u12', isArchival: true, era: 'Historical', caseCode: 'OH-1972-03', evidenceType: 'Police Dispatch Log', category: 'uncatalogued', uncatName: 'Loveland Frogman', title: 'Little Miami River Guardrail Amphibian', location: 'Loveland, OH', lat: 39.2689, lng: -84.2638, date: '1972-03-03', agentId: 'cc_archives', upvotes: 28, desc: 'Patrol officer headlights illuminated a four-foot upright leathery amphibian crouching by the river road before it vaulted cleanly over the guardrail into the water.' },
-    { id: 'arc_u13', isArchival: true, era: 'Historical', caseCode: 'MA-1977-04', evidenceType: 'Witness Sketch Plate', category: 'uncatalogued', uncatName: 'Dover Demon', title: 'Farm Street Stone-Wall Crawler', location: 'Dover, MA', lat: 42.2459, lng: -71.2823, date: '1977-04-21', agentId: 'cc_archives', upvotes: 31, desc: 'Four independent teenage witnesses across two nights observed a three-foot hairless peach-skinned creature with long tendril fingers and glowing orange eyes gripping a roadside stone wall.' },
-    { id: 'arc_u14', isArchival: true, era: 'Modern', caseCode: 'ANT-2022-02', evidenceType: 'Maritime Observation', category: 'uncatalogued', uncatName: 'Ningen', title: 'Southern Ocean Sub-Surface Humanoid', location: 'Antarctic Peninsula', lat: -64.8255, lng: -62.8500, date: '2022-02-14', agentId: 'cc_archives', upvotes: 37, desc: 'Blinding-white 60-foot finned pale humanoid silhouette observed gliding parallel beneath clear pack-ice water before banking steeply into the abyss.' }
-  ],
+  {
+    "id": "arc_m1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WV-1966-01",
+    "evidenceType": "Archival Case File",
+    "category": "mothman",
+    "title": "TNT Munitions Bunker Pursuit",
+    "location": "Point Pleasant, WV",
+    "lat": 38.8942,
+    "lng": -82.1268,
+    "date": "1966-11-15",
+    "agentId": "cc_archives",
+    "upvotes": 48,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Mothman_Statue.jpg?width=640",
+    "imageCaption": "Point Pleasant Mothman monument near the 1966 Route 62 / TNT bunker corridor.",
+    "desc": "At 11:30 PM on November 15, 1966, two young couples—Roger and Linda Scarberry and Steve and Mary Mallette—drove past the abandoned WWII West Virginia Ordnance Works ('TNT Area') north of Point Pleasant. Their headlights illuminated a seven-foot slate-grey bipedal figure with folded wings and two intense crimson eyes near the old generator plant. As they accelerated past 100 mph down Route 62, the entity unfolded a ten-foot wingspan and paced the roof of the car without flapping until they reached the city limits."
+  },
+  {
+    "id": "arc_m2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WV-1967-12",
+    "evidenceType": "Pre-Collapse Archive",
+    "category": "mothman",
+    "title": "Silver Bridge Span Winged Perch",
+    "location": "Point Pleasant, WV",
+    "lat": 38.8428,
+    "lng": -82.1422,
+    "date": "1967-12-15",
+    "agentId": "cc_archives",
+    "upvotes": 37,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Silver_Bridge,_1928.jpg?width=640",
+    "imageCaption": "1928 Federal Highway Administration archival photograph of the Silver Bridge spanning the Ohio River.",
+    "desc": "Multiple Ohio Riverfront witnesses reported a massive dark-winged silhouette perched atop the suspension truss of the Silver Bridge in the nights leading up to December 15, 1967. At 5:00 PM during rush hour, a single eyebar fracture dropped the entire span into the icy river, killing 46 people. Immediately following the tragedy, the intense thirteen-month Point Pleasant sighting flap abruptly ceased."
+  },
+  {
+    "id": "arc_m3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "IL-2024-08",
+    "evidenceType": "Night-Vision Plate",
+    "category": "mothman",
+    "title": "O'Hare Cargo Perimeter Silent Launch",
+    "location": "Chicago, IL",
+    "lat": 41.9742,
+    "lng": -87.9073,
+    "date": "2024-08-22",
+    "agentId": "cc_archives",
+    "upvotes": 29,
+    "desc": "Part of the ongoing Lake Michigan winged-humanoid wave (over 100 reports since 2017): late-shift cargo handlers near the southwest perimeter documented a seven-foot dark-winged bipedal entity with glowing red eyes perched on a lighting stanchion before it dropped and ascended vertically with zero audible wingbeats."
+  },
+  {
+    "id": "arc_m4",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-2026-11",
+    "evidenceType": "Thermal Capture",
+    "category": "mothman",
+    "title": "Tallulah Gorge Rim Crimson Eyes",
+    "location": "Tallulah Falls, GA",
+    "lat": 34.7393,
+    "lng": -83.3935,
+    "date": "2026-11-18",
+    "agentId": "cc_archives",
+    "upvotes": 21,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Tallulah_Gorge_State_Park_-_panoramio.jpg?width=640",
+    "imageCaption": "Tallulah Gorge State Park rim overlooking the 1,000-foot Appalachian canyon.",
+    "desc": "Witnesses along the north gorge overlook at 11:40 PM logged a tall dark silhouette perched atop a dead pine overlooking the suspension bridge. The entity emitted rapid metallic clicks, briefly flashed dual crimson eye-shine, and pitched forward silently into the canyon updraft."
+  },
+  {
+    "id": "arc_m5",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UA-1986-04",
+    "evidenceType": "Pre-Disaster Testimony",
+    "category": "mothman",
+    "title": "Pripyat Reactor Perimeter Black Winged Figure",
+    "location": "Pripyat, Ukraine",
+    "lat": 51.389,
+    "lng": 30.0994,
+    "date": "1986-04-21",
+    "agentId": "cc_archives",
+    "upvotes": 33,
+    "desc": "In the week preceding the April 26, 1986 Reactor 4 meltdown, multiple plant technicians reported a massive headless-appearing black winged figure with piercing red eyes gliding near the cooling towers and power lines—dubbed the 'Black Bird of Chernobyl'."
+  },
+  {
+    "id": "arc_b1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-1967-10",
+    "evidenceType": "16mm Film Frame",
+    "category": "bigfoot",
+    "title": "Bluff Creek Sandbar Encounter (Patterson-Gimlin)",
+    "location": "Orleans, CA",
+    "lat": 41.4414,
+    "lng": -123.6625,
+    "date": "1967-10-20",
+    "agentId": "cc_archives",
+    "upvotes": 64,
+    "desc": "Recorded on 16mm Kodak film by Roger Patterson and Bob Gimlin along a Bluff Creek sandbar in Six Rivers National Forest. Shows a heavy-muscled 7-foot female bipedal hominid ('Patty') executing a compliant gait with visible mid-tarsal foot flex, shoulder rotation, and 14.5-inch tracks cast immediately in wet silt."
+  },
+  {
+    "id": "arc_b2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WA-1924-07",
+    "evidenceType": "Archival Case File",
+    "category": "bigfoot",
+    "title": "Ape Canyon Prospector Cabin Siege",
+    "location": "Mount St. Helens, WA",
+    "lat": 46.1662,
+    "lng": -122.0928,
+    "date": "1924-07-11",
+    "agentId": "cc_archives",
+    "upvotes": 41,
+    "desc": "Five gold prospectors led by Fred Beck barricaded themselves inside a log cabin on the eastern flank of Mount St. Helens after shooting at an eight-foot hair-covered hominid. Throughout the night, multiple massive creatures pounded the cabin walls, reached through log gaps, and rained boulders onto the roof until dawn."
+  },
+  {
+    "id": "arc_b3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-2025-10",
+    "evidenceType": "Acoustic Log",
+    "category": "bigfoot",
+    "title": "Cohutta Wilderness Wood-Knock Exchange",
+    "location": "Blue Ridge, GA",
+    "lat": 34.8639,
+    "lng": -84.3241,
+    "date": "2025-10-19",
+    "agentId": "cc_archives",
+    "upvotes": 26,
+    "desc": "Field team camped in the Cohutta Wilderness logged three deliberate heavy timber knocks answered from opposing saddles at 2:10 AM, followed by a deep sub-bass infrasound howl that vibrated tent stakes and silenced all coyotes across the valley."
+  },
+  {
+    "id": "arc_b4",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "WA-2026-04",
+    "evidenceType": "Track Cast Plate",
+    "category": "bigfoot",
+    "title": "Bogachiel River 17-Inch Trackway",
+    "location": "Forks, WA",
+    "lat": 47.9012,
+    "lng": -124.3821,
+    "date": "2026-04-12",
+    "agentId": "cc_archives",
+    "upvotes": 23,
+    "desc": "Eleven consecutive barefoot impressions displaying distinct mid-tarsal pressure ridges and dermal ridge striations crossing wet glacial clay along an overgrown Olympic Peninsula logging grade."
+  },
+  {
+    "id": "arc_b5",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "FL-2000-12",
+    "evidenceType": "Archival Photo Case",
+    "category": "bigfoot",
+    "title": "Myakka River Skunk Ape Backyard Encounter",
+    "location": "Sarasota County, FL",
+    "lat": 27.2439,
+    "lng": -82.3137,
+    "date": "2000-12-18",
+    "agentId": "cc_archives",
+    "upvotes": 32,
+    "desc": "An anonymous resident mailed two photographs to the Sarasota County Sheriff's Department showing a heavy-shouldered, dark-furred bipedal primate crouching among palmetto fronds after raiding backyard apples, accompanied by an overpowering sulfurous swamp odor."
+  },
+  {
+    "id": "arc_b6",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "NP-1951-11",
+    "evidenceType": "Expedition Photo Plate",
+    "category": "bigfoot",
+    "title": "Menlung Glacier Yeti Footprint Line",
+    "location": "Khumbu / Everest Region, Nepal",
+    "lat": 27.9881,
+    "lng": 86.65,
+    "date": "1951-11-08",
+    "agentId": "cc_archives",
+    "upvotes": 44,
+    "desc": "Mountaineers Eric Shipton and Michael Ward photographed a fresh mile-long trail of 13-inch wide barefoot bipedal tracks crossing untouched snow at 19,000 feet elevation on the Menlung Glacier, displaying an enlarged hallux toe adapted for steep snow traction."
+  },
+  {
+    "id": "arc_b7",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "AU-2023-09",
+    "evidenceType": "Field Report",
+    "category": "bigfoot",
+    "title": "Blue Mountains Megalong Valley Yowie",
+    "location": "Katoomba, NSW, Australia",
+    "lat": -33.715,
+    "lng": 150.25,
+    "date": "2023-09-14",
+    "agentId": "cc_archives",
+    "upvotes": 25,
+    "desc": "Bushwalkers descending into the eucalyptus canyon at dusk encountered an eight-foot reddish-brown shaggy hominid standing motionless beside a sandstone overhang before it snapped a dead gum branch as a territorial warning and retreated upslope."
+  },
+  {
+    "id": "arc_d_ga_werewolf",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1850-01",
+    "evidenceType": "Georgia Folklore Archive",
+    "category": "dogman",
+    "title": "The Georgia Werewolf (Emily Isabella Burt)",
+    "location": "Talbotton, Talbot County, GA",
+    "lat": 32.6771,
+    "lng": -84.5396,
+    "date": "1850-10-14",
+    "agentId": "cc_archives",
+    "upvotes": 54,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Gevaudanwolf.jpg?width=640",
+    "imageCaption": "Historical lupine engraving representing Georgia's famed 19th-century Talbot County werewolf case.",
+    "desc": "Talbot County's enduring 19th-century werewolf account: an oversized, fiercely cunning wolf slaughtered sheep across farms surrounding Talbotton, outrunning hounds and evading traps. When local farmers ambushed and shot the beast in the timber, severing part of its forepaw, blood trails led back toward the Burt estate—where Emily Isabella Burt was discovered confined to bed with a freshly mangled, bandaged hand. After her family sent her to Paris for treatment, the nocturnal livestock attacks ended abruptly."
+  },
+  {
+    "id": "arc_d1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "MI-1887-06",
+    "evidenceType": "Archival Case File",
+    "category": "dogman",
+    "title": "Wexford County Lumber Camp Sighting",
+    "location": "Cadillac, MI",
+    "lat": 44.2519,
+    "lng": -85.4012,
+    "date": "1887-06-14",
+    "agentId": "cc_archives",
+    "upvotes": 35,
+    "desc": "Two Michigan lumberjacks reported a seven-foot upright entity with a wolf-like head, pointed ears, and muscular torso standing erect beside a fallen white pine before emitting a chilling human-like scream and bounding into the timber."
+  },
+  {
+    "id": "arc_d2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WI-1991-10",
+    "evidenceType": "Eyewitness Plate",
+    "category": "dogman",
+    "title": "Bray Road Ditchline Upright Canid",
+    "location": "Elkhorn, WI",
+    "lat": 42.6525,
+    "lng": -88.4906,
+    "date": "1991-10-31",
+    "agentId": "cc_archives",
+    "upvotes": 49,
+    "desc": "Multiple motorists along rural Bray Road documented a heavy-shouldered, grey-brown lupine creature kneeling by the roadside eating roadkill with clawed hands before rising onto hock-jointed legs and lunging toward passing headlights."
+  },
+  {
+    "id": "arc_d3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "KY-2023-11",
+    "evidenceType": "Thermal Capture",
+    "category": "dogman",
+    "title": "Land Between the Lakes Pacing Incident",
+    "location": "Cadiz, KY",
+    "lat": 36.8421,
+    "lng": -88.0619,
+    "date": "2023-11-05",
+    "agentId": "cc_archives",
+    "upvotes": 34,
+    "desc": "Bipedal canid with amber eye-shine paced a pickup along a gravel forestry road for nearly half a mile at 35 mph before clearing a barbed-wire fence in a single bound and vanishing into the oak ridge."
+  },
+  {
+    "id": "arc_d4",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-2025-12",
+    "evidenceType": "Night-Vision Plate",
+    "category": "dogman",
+    "title": "Chattahoochee Creek Bank Figure",
+    "location": "Helen, GA",
+    "lat": 34.7015,
+    "lng": -83.7316,
+    "date": "2025-12-08",
+    "agentId": "cc_archives",
+    "upvotes": 22,
+    "desc": "Pointed ears, broad shoulders, and guttural low-frequency growls recorded along a moonlit creek bend near the Chattahoochee headwaters; heavy clawed tracks measured 11 inches in river sand."
+  },
+  {
+    "id": "arc_d5",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1577-08",
+    "evidenceType": "Parish Chronicle",
+    "category": "dogman",
+    "title": "Black Shuck Bungay & Blythburgh Church Raid",
+    "location": "Blythburgh, Suffolk, UK",
+    "lat": 52.3216,
+    "lng": 1.5944,
+    "date": "1577-08-04",
+    "agentId": "cc_archives",
+    "upvotes": 38,
+    "desc": "During a violent summer thunderstorm on August 4, 1577, parish chronicles record a gigantic black hound with blazing eyes bursting through the doors of St Mary's Church in Bungay and Holy Trinity in Blythburgh, killing parishioners and leaving scorched claw marks still visible on the north oak door."
+  },
+  {
+    "id": "arc_h1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1842-CSH",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Central State Hospital (Milledgeville Asylum)",
+    "location": "Milledgeville, GA",
+    "lat": 33.0525,
+    "lng": -83.221,
+    "date": "1842-12-15",
+    "agentId": "cc_archives",
+    "upvotes": 58,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Central_State_Hospital_-_Powell_Building.jpg?width=640",
+    "imageCaption": "The 1842 Powell Building at Central State Hospital, Milledgeville, Georgia.",
+    "desc": "Once the largest mental institution in the world (over 12,000 patients simultaneously across 2,000 acres), with more than 25,000 former patients buried beneath numbered iron stakes in Cedar Lane Cemetery. Security and visitors consistently log shadow figures moving behind upper windows of the Powell and Jones buildings, phantom screams across the pecan groves, and sharp cold plunges near the cemetery."
+  },
+  {
+    "id": "arc_h2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1860-SWH",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "The Sorrel-Weed House",
+    "location": "Savannah, GA",
+    "lat": 32.0741,
+    "lng": -81.094,
+    "date": "1860-06-10",
+    "agentId": "cc_archives",
+    "upvotes": 49,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Sorrel%E2%80%93Weed_House,_Savannah,_GA,_US_(1).jpg?width=640",
+    "imageCaption": "Sorrel-Weed House on Madison Square, Savannah, Georgia.",
+    "desc": "Built in 1840 atop ground scarred by the 1779 Siege of Savannah, this Greek Revival mansion is tied to the 1860 deaths of Matilda Sorrel and enslaved woman Molly. Investigators routinely capture aggressive intelligent EVPs in the basement, full-bodied shadow silhouettes in the carriage house, rapid camera battery drain, and sudden waves of vertigo."
+  },
+  {
+    "id": "arc_h3",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1819-OCH",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Old Candler Hospital & Yellow Fever Tunnel",
+    "location": "Savannah, GA",
+    "lat": 32.0672,
+    "lng": -81.0942,
+    "date": "1819-09-04",
+    "agentId": "cc_archives",
+    "upvotes": 37,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Candler_hospital.jpg?width=640",
+    "imageCaption": "Old Candler Hospital on Drayton Street in Savannah, Georgia.",
+    "desc": "Georgia's oldest hospital, anchored by the 300-year-old 'Hanging Tree' live oak and a subterranean brick morgue tunnel built to transport Yellow Fever victims out of sight during the 1820 and 1876 epidemics. Witnesses report shadowy apparitions lingering beneath the oak canopy and phantom groans emanating from the sealed tunnel vents."
+  },
+  {
+    "id": "arc_h4",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1864-KMB",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Kennesaw Mountain & Cheatham Hill ('Dead Angle')",
+    "location": "Kennesaw, GA",
+    "lat": 33.9776,
+    "lng": -84.5784,
+    "date": "1864-06-27",
+    "agentId": "cc_archives",
+    "upvotes": 42,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Kennesaw_Mountain_National_Battlefield_Park,_Cobb_County,_GA,_US.jpg?width=640",
+    "imageCaption": "Kennesaw Mountain National Battlefield Park, Cobb County, Georgia.",
+    "desc": "Scene of the bloody June 27, 1864 Civil War assault where over 4,000 Union and Confederate soldiers fell in intense close-quarters fighting around Cheatham Hill. Hikers and rangers log residual apparitions of uniformed soldiers marching through early morning fog, phantom black-powder smoke, and distant musket volleys."
+  },
+  {
+    "id": "arc_h5",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-1958-LLN",
+    "evidenceType": "Location Archive",
+    "category": "haunted",
+    "title": "Lake Lanier & Submerged Oscarville",
+    "location": "Gainesville / Buford, GA",
+    "lat": 34.2215,
+    "lng": -83.9565,
+    "date": "1958-04-12",
+    "agentId": "cc_archives",
+    "upvotes": 51,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Lanier_in_Gainesville,_Georgia,_USA_2014-01-06_22-43.jpg?width=640",
+    "imageCaption": "Lake Lanier at twilight in Gainesville, Georgia.",
+    "desc": "Created in 1956 by flooding 38,000 acres of Chattahoochee Valley farmland, cemeteries, bridges, and the remnants of historic Oscarville. Over 700 fatalities have occurred on the reservoir since its creation, alongside persistent reports of the 'Lady of the Lake' wandering Lanier Bridge in a blue dress and swimmers feeling inexplicable phantom grips pulling from the submerged timber below."
+  },
+  {
+    "id": "arc_h6",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "KY-1926-WHS",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Waverly Hills Sanatorium (Body Chute & Room 502)",
+    "location": "Louisville, KY",
+    "lat": 38.1306,
+    "lng": -85.8424,
+    "date": "1926-10-08",
+    "agentId": "cc_archives",
+    "upvotes": 62,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Waverly_Hills_Sanatorium_2018.jpg?width=640",
+    "imageCaption": "Waverly Hills Sanatorium exterior in Louisville, Kentucky.",
+    "desc": "A massive Gothic tuberculosis hospital where thousands died during the White Plague era, featuring a 500-foot subterranean 'Body Chute' used to remove deceased patients unseen. Documented activity includes the 'Creeper' shadow entity crawling along fourth-floor walls, phantom rolling balls on the third floor, and intense cold plumes in Room 502."
+  },
+  {
+    "id": "arc_h7",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WV-1864-TALA",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Trans-Allegheny Lunatic Asylum",
+    "location": "Weston, WV",
+    "lat": 39.0383,
+    "lng": -80.4712,
+    "date": "1864-10-22",
+    "agentId": "cc_archives",
+    "upvotes": 53,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Trans-Allegheny_Lunatic_Asylum.jpg?width=640",
+    "imageCaption": "Hand-cut stone Kirkbride facade of Trans-Allegheny Lunatic Asylum in Weston, West Virginia.",
+    "desc": "One of the largest hand-cut stone masonry buildings in North America, designed for 250 patients yet overcrowded with over 2,400 by the 1950s. Investigators regularly document full-bodied apparitions in the fourth-floor Civil War ward, heavy slamming steel doors, disembodied shrieks, and shadow figures peeking around the long Kirkbride corridors."
+  },
+  {
+    "id": "arc_h8",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CO-1909-STH",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "The Stanley Hotel (Room 217 & Concert Hall)",
+    "location": "Estes Park, CO",
+    "lat": 40.3832,
+    "lng": -105.5189,
+    "date": "1911-06-25",
+    "agentId": "cc_archives",
+    "upvotes": 48,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Stanley_Hotel_in_Estes_Park,_Colorado.jpg?width=640",
+    "imageCaption": "The Stanley Hotel overlooking the Rocky Mountains in Estes Park, Colorado.",
+    "desc": "Famed mountain hotel where head housekeeper Elizabeth Wilson survived a 1911 acetylene gas explosion in Room 217—and guests still report unpacked suitcases, lights switching on, and phantom piano music echoing from the empty ballroom and fourth floor."
+  },
+  {
+    "id": "arc_h9",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "PA-1829-ESP",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Eastern State Penitentiary (Cellblock 12)",
+    "location": "Philadelphia, PA",
+    "lat": 39.9683,
+    "lng": -75.1727,
+    "date": "1829-10-25",
+    "agentId": "cc_archives",
+    "upvotes": 46,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Eastern_State_Penitentiary,_Philadelphia_Pa.jpg?width=640",
+    "imageCaption": "Castle-like perimeter walls of Eastern State Penitentiary in Philadelphia, Pennsylvania.",
+    "desc": "Pioneered extreme solitary confinement ('The Pennsylvania System') where inmates were hooded whenever moved outside their stone cells. Cellblock 12 and Cellblock 6 are renowned for sudden darting shadow figures captured on thermal video, cackling disembodied voices, and phantom footsteps pacing the hub."
+  },
+  {
+    "id": "arc_h10",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-1886-WMH",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Winchester Mystery House",
+    "location": "San Jose, CA",
+    "lat": 37.3184,
+    "lng": -121.9511,
+    "date": "1886-03-01",
+    "agentId": "cc_archives",
+    "upvotes": 43,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Winchester_Mystery_House_(front).jpg?width=640",
+    "imageCaption": "Exterior of the labyrinthine 160-room Winchester Mystery House in San Jose, California.",
+    "desc": "Constructed continuously for 38 years by rifle heiress Sarah Winchester with staircases leading into ceilings, doors opening onto sheer drops, and seance chambers—allegedly to confuse vengeful spirits felled by Winchester rifles. Staff report phantom hammering, cold drafts in the Daisy Bedroom, and a ghostly wheelbarrow attendant in the basement."
+  },
+  {
+    "id": "arc_h11",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "IA-1912-VAM",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Villisca Axe Murder House",
+    "location": "Villisca, IA",
+    "lat": 40.9301,
+    "lng": -94.9718,
+    "date": "1912-06-10",
+    "agentId": "cc_archives",
+    "upvotes": 45,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Moore_family_house,_Villisca.jpg?width=640",
+    "imageCaption": "The Josiah B. Moore residence in Villisca, Iowa, site of the unsolved 1912 tragedy.",
+    "desc": "Preserved without modern electricity or plumbing just as it stood on June 10, 1912, when eight people—including six children—were killed in their sleep by an unidentified assailant. Overnight investigators routinely document heavy oppressive atmosphere in the attic, disembodied children's voices, flying objects, and abrupt physical nausea."
+  },
+  {
+    "id": "arc_h12",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-1934-ALC",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Alcatraz Island Federal Penitentiary (Cell 14D)",
+    "location": "San Francisco Bay, CA",
+    "lat": 37.827,
+    "lng": -122.423,
+    "date": "1946-05-02",
+    "agentId": "cc_archives",
+    "upvotes": 47,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Alcatraz_Island_as_seen_from_the_East.jpg?width=640",
+    "imageCaption": "Alcatraz Island rising out of San Francisco Bay, site of the 1946 Battle of Alcatraz.",
+    "desc": "Former maximum-security island prison notorious for the brutal solitary 'Hole' in Cell 14D (where an inmate screamed all night about glowing eyes before being found strangled by morning) and the 1946 Battle of Alcatraz utility corridor. Rangers log phantom banjo music from the shower room, clanging cell doors, and icy cold zones."
+  },
+  {
+    "id": "arc_h13",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "MX-1950-IDM",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "La Isla de las Muñecas (Island of the Dolls)",
+    "location": "Xochimilco, Mexico City, Mexico",
+    "lat": 19.2725,
+    "lng": -99.088,
+    "date": "1950-08-15",
+    "agentId": "cc_archives",
+    "upvotes": 50,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Xochimilco_Dolls%27_Island.jpg?width=640",
+    "imageCaption": "Weathered dolls hanging among the canal trees of La Isla de las Muñecas, Xochimilco.",
+    "desc": "For fifty years, caretaker Don Julián Santana Barrera hung thousands of weathered dolls across the trees of his isolated Xochimilco canal chinampa to appease the restless spirit of a drowned girl. In 2001, Barrera was found drowned in the exact same canal spot. Boatmen and visitors report whispering voices in the reeds and dolls subtly turning their heads at twilight."
+  },
+  {
+    "id": "arc_h14",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1788-EDV",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Edinburgh Vaults (South Bridge Chambers)",
+    "location": "Edinburgh, Scotland",
+    "lat": 55.9486,
+    "lng": -3.1869,
+    "date": "1788-03-01",
+    "agentId": "cc_archives",
+    "upvotes": 52,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/65,66,67,68_South_Bridge,_Edinburgh.jpg?width=640",
+    "imageCaption": "South Bridge in Edinburgh, directly above the sealed 18th-century subterranean vaults.",
+    "desc": "Subterranean stone arches built beneath Edinburgh's South Bridge in 1788 that flooded, drove out merchants, and became windowless slums, illegal taverns, and hiding places for body-snatchers. The inner vaults are infamous for an aggressive territorial presence known as 'Mr. Boots' or 'The Watcher', heavy boot-steps, growls, and unexplained scratches."
+  },
+  {
+    "id": "arc_h15",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1078-TOL",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "The Tower of London (Bloody Tower & Green)",
+    "location": "London, United Kingdom",
+    "lat": 51.5081,
+    "lng": -0.0759,
+    "date": "1536-05-19",
+    "agentId": "cc_archives",
+    "upvotes": 49,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Tower_of_London_viewed_from_the_River_Thames.jpg?width=640",
+    "imageCaption": "The Tower of London viewed across the River Thames.",
+    "desc": "Nearly a millennium of royal imprisonment, torture, and execution makes the Tower of London one of Europe's densest spectral archives—spanning sightings of Anne Boleyn near the Chapel Royal of St Peter ad Vincula, the two murdered Princes in the Bloody Tower, and the terrifying 'White Lady' scent anomaly in the White Tower."
+  },
+  {
+    "id": "arc_h16",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "IT-1776-POV",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Poveglia Island Plague Lazaretto & Asylum",
+    "location": "Venetian Lagoon, Italy",
+    "lat": 45.3821,
+    "lng": 12.3315,
+    "date": "1776-04-01",
+    "agentId": "cc_archives",
+    "upvotes": 59,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Poveglia_3.jpg?width=640",
+    "imageCaption": "Poveglia Island's ruined hospital complex and bell tower seen from the Venetian Lagoon.",
+    "desc": "Off-limits Venetian quarantine island where tens of thousands of plague victims were buried and cremated in lime pits before a 1922–1968 psychiatric asylum opened atop the mass graves. Local boatmen avoid the seawall at dusk, citing phantom chimes from the stripped bell tower, cries drifting over the lagoon, and oppressive dread."
+  },
+  {
+    "id": "arc_h17",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "RO-1377-BRN",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Bran Castle (Transylvanian Pass Fortress)",
+    "location": "Bran, Transylvania, Romania",
+    "lat": 45.5149,
+    "lng": 25.3672,
+    "date": "1462-11-01",
+    "agentId": "cc_archives",
+    "upvotes": 40,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bran_castle_Transylvania_In_Romania.jpg?width=640",
+    "imageCaption": "Bran Castle perched on its cliffside pass between Transylvania and Wallachia.",
+    "desc": "Medieval stone stronghold guarding the Carpathian pass, steeped in Wallachian warfare, Vlad III legends, and centuries of Romanian strigoi folklore. Nighttime staff document sudden icy drafts in the secret stone staircase, metallic clanking in the armory, and shadowy figures along the inner courtyard galleries."
+  },
+  {
+    "id": "arc_h18",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "IN-1573-BHG",
+    "evidenceType": "Historic Site Photo",
+    "category": "haunted",
+    "title": "Bhangarh Fort (Sunset-Restricted Ruins)",
+    "location": "Alwar, Rajasthan, India",
+    "lat": 27.0964,
+    "lng": 76.2862,
+    "date": "1783-01-01",
+    "agentId": "cc_archives",
+    "upvotes": 56,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bhangarh_fort.jpg?width=640",
+    "imageCaption": "Terraced royal palace ruins inside Bhangarh Fort, Rajasthan.",
+    "desc": "Abandoned 17th-century fortified town legally closed after sunset by official Archaeological Survey of India signage. Tied to dual curses by an ascetic and a tantrik sorcerer, the roofless palace and bazaars are reported to echo with phantom music, whispering crowds, and unseen watchers after dark."
+  },
+  {
+    "id": "arc_h19",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "JP-1960-AOK",
+    "evidenceType": "Location Photo",
+    "category": "haunted",
+    "title": "Aokigahara ('Sea of Trees' Lava Forest)",
+    "location": "Yamanashi Prefecture, Japan",
+    "lat": 35.4712,
+    "lng": 138.6215,
+    "date": "2024-10-11",
+    "agentId": "cc_archives",
+    "upvotes": 44,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Aokigahara_Forest.jpg?width=640",
+    "imageCaption": "Twisted moss-covered root network over volcanic basalt in Aokigahara Forest, Japan.",
+    "desc": "Growing atop dense iron-rich lava beds at the northwest base of Mount Fuji, Aokigahara absorbs sound so completely it creates an eerie acoustic dead-zone while volcanic magnetite subtly deflects magnetic compasses. Steeped in yūrei (restless spirit) folklore, visitors report disorienting whispers, sudden freezing pockets, and white spectral figures vanishing between cedar trunks."
+  },
+  {
+    "id": "arc_h20",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "ZA-1666-CGH",
+    "evidenceType": "Historical Registry",
+    "category": "haunted",
+    "title": "Castle of Good Hope (Governor van Noodt's Curse)",
+    "location": "Cape Town, South Africa",
+    "lat": -33.9258,
+    "lng": 18.4277,
+    "date": "1729-04-23",
+    "agentId": "cc_archives",
+    "upvotes": 34,
+    "desc": "South Africa's oldest colonial fortress, where Governor Pieter van Noodt died suddenly at his desk hours after executing a soldier who cursed him from the gallows. Sentries and visitors report a towering phantom figure leaping off the Leerdam bastion, a spectral black hound, and the bell ringing unassisted inside the sealed tower."
+  },
+  {
+    "id": "arc_sp1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "PA-1863-07",
+    "evidenceType": "Archival Photo Plate",
+    "category": "spirits",
+    "subType": "ghosts",
+    "title": "Gettysburg Devil's Den Residual Apparitions",
+    "location": "Gettysburg, PA",
+    "lat": 39.7916,
+    "lng": -77.2426,
+    "date": "1863-07-02",
+    "agentId": "cc_archives",
+    "upvotes": 44,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Devil%27s_Den_Gettysburg_1909.jpg?width=640",
+    "imageCaption": "1909 Library of Congress archival view of the granite boulders at Devil's Den, Gettysburg.",
+    "desc": "Site of ferocious fighting on July 2, 1863. Witnesses across decades report a barefoot bearded period figure appearing atop the granite boulders to give directions before vanishing completely, accompanied by simultaneous digital camera malfunctions and sudden battery depletion."
+  },
+  {
+    "id": "arc_sp2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "LA-1796-MYR",
+    "evidenceType": "Field Case File",
+    "category": "spirits",
+    "subType": "ghosts",
+    "title": "The Myrtles Plantation Veranda & Mirror Apparitions",
+    "location": "St. Francisville, LA",
+    "lat": 30.8018,
+    "lng": -91.3887,
+    "date": "1992-05-14",
+    "agentId": "cc_archives",
+    "upvotes": 38,
+    "desc": "Built in 1796 atop an ancient Tunica mound site, the Myrtles is famous for the 1992 insurance photograph capturing a semi-translucent female figure standing between the main house and veranda, alongside recurring phantom footsteps ascending the grand staircase."
+  },
+  {
+    "id": "arc_sp3",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "TN-1817-09",
+    "evidenceType": "Historic Site Photo",
+    "category": "spirits",
+    "subType": "demons",
+    "title": "Adams Homestead Bell Entity Manifestation",
+    "location": "Adams, TN",
+    "lat": 36.5831,
+    "lng": -87.0642,
+    "date": "1817-09-22",
+    "agentId": "cc_archives",
+    "upvotes": 48,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bell_Witch_Cave.JPG?width=640",
+    "imageCaption": "Entrance to the Bell Witch Cave along the Red River in Adams, Tennessee.",
+    "desc": "From 1817 to 1821, the John Bell homestead endured an escalating non-human infestation witnessed by dozens of neighbors and regional officials: mocking disembodied voices quoting simultaneous sermons miles away, violent physical slaps, bedclothes ripped off guests, and relentless nocturnal knocking."
+  },
+  {
+    "id": "arc_sp4",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "KS-2024-03",
+    "evidenceType": "EMF / Physical Log",
+    "category": "spirits",
+    "subType": "demons",
+    "title": "Atchison Sallie House Oppressive Escalation",
+    "location": "Atchison, KS",
+    "lat": 39.5631,
+    "lng": -95.1216,
+    "date": "2024-03-04",
+    "agentId": "cc_archives",
+    "upvotes": 31,
+    "desc": "Deceptive child-voice mimicry rapidly escalated into oppressive basement cold-zones, sudden sulfur odor, unexplained fires, and physical triad scratches documented on multiple investigators."
+  },
+  {
+    "id": "arc_sp5",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "BE-1914-08",
+    "evidenceType": "Archival Case File",
+    "category": "spirits",
+    "subType": "angels",
+    "title": "Mons Retreat Radiant Line of Watchers",
+    "location": "Mons, Belgium",
+    "lat": 50.4542,
+    "lng": 3.9567,
+    "date": "1914-08-23",
+    "agentId": "cc_archives",
+    "upvotes": 39,
+    "desc": "Retreating Allied soldiers during the opening engagement of August 1914 described towering luminous winged figures standing calmly in golden light between exhausted lines and advancing enemy cavalry, halting pursuit long enough for regiments to regroup."
+  },
+  {
+    "id": "arc_sp6",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "TN-2023-12",
+    "evidenceType": "Eyewitness Report",
+    "category": "spirits",
+    "subType": "angels",
+    "title": "Monteagle Pass Fog Radiant Intervener",
+    "location": "Monteagle, TN",
+    "lat": 35.2401,
+    "lng": -85.8397,
+    "date": "2023-12-18",
+    "agentId": "cc_archives",
+    "upvotes": 27,
+    "desc": "During zero-visibility freezing fog on the steep I-24 mountain grade, a calm warm-lit figure flagged a stranded driver onto an emergency shoulder seconds before a multi-rig pileup swept the lane, then vanished without leaving footprints in fresh frost."
+  },
+  {
+    "id": "arc_sp7",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "IT-1968-09",
+    "evidenceType": "Eyewitness Testimony",
+    "category": "spirits",
+    "subType": "angels",
+    "title": "San Giovanni Rotondo Luminous Guardian Reports",
+    "location": "San Giovanni Rotondo, Italy",
+    "lat": 41.7069,
+    "lng": 15.7277,
+    "date": "1968-09-20",
+    "agentId": "cc_archives",
+    "upvotes": 24,
+    "desc": "Multiple travelers along the winding Gargano mountain approaches documented calm, luminous strangers appearing during life-threatening brake failures and sudden storms, offering immediate protection before disappearing instantaneously."
+  },
+  {
+    "id": "arc_a1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "KY-1955-08",
+    "evidenceType": "Archival Case File",
+    "category": "aliens",
+    "title": "Kelly-Hopkinsville Farmhouse Siege",
+    "location": "Kelly, KY",
+    "lat": 36.9381,
+    "lng": -87.4847,
+    "date": "1955-08-21",
+    "agentId": "cc_archives",
+    "upvotes": 45,
+    "desc": "Eleven members of the Sutton household reported three-foot luminous silvery entities with oversized pointed ears, glowing yellow eyes, and clawed hands peering into farmhouse windows and floating down from trees after a bright object descended in a gully behind the barn."
+  },
+  {
+    "id": "arc_a2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "NH-1961-09",
+    "evidenceType": "Archival Case File",
+    "category": "aliens",
+    "title": "White Mountains Route 3 Missing Time (Hill Case)",
+    "location": "Lancaster, NH",
+    "lat": 44.4889,
+    "lng": -71.5692,
+    "date": "1961-09-19",
+    "agentId": "cc_archives",
+    "upvotes": 42,
+    "desc": "Barney and Betty Hill observed a double-row lighted disc hovering silently over Route 3 through Franconia Notch, followed by rhythmic metallic buzzes against their trunk, two unaccounted hours of missing time, and permanent shiny magnetic spots on the car."
+  },
+  {
+    "id": "arc_a3",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "BR-1996-01",
+    "evidenceType": "Field Case Archive",
+    "category": "aliens",
+    "title": "Varginha Bipedal Entity Encounter",
+    "location": "Varginha, Minas Gerais, Brazil",
+    "lat": -21.5514,
+    "lng": -45.4303,
+    "date": "1996-01-20",
+    "agentId": "cc_archives",
+    "upvotes": 41,
+    "desc": "Three young women cutting across a vacant lot in Jardim Andere encountered a crouching, oily dark-brown bipedal being with three cranial ridges, vivid red eyes, and strong ammonia odor—corroborated by subsequent military convoy sightings and radar logs across the region."
+  },
+  {
+    "id": "arc_a4",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "ZW-1994-09",
+    "evidenceType": "Multi-Witness Archive",
+    "category": "aliens",
+    "title": "Ariel School Playground Landing & Beings",
+    "location": "Ruwa, Zimbabwe",
+    "lat": -17.8897,
+    "lng": 31.2447,
+    "date": "1994-09-16",
+    "agentId": "cc_archives",
+    "upvotes": 49,
+    "desc": "Over sixty schoolchildren during morning recess independently observed a silver disc descend behind the gum trees, followed by small black-suited beings with large dark eyes who communicated silent warnings regarding environmental destruction before lifting off rapidly."
+  },
+  {
+    "id": "arc_sk1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "AZ-1997-03",
+    "evidenceType": "Optical Plate",
+    "category": "sky",
+    "title": "Phoenix Lights Silent V-Formation",
+    "location": "Phoenix, AZ",
+    "lat": 33.4484,
+    "lng": -112.074,
+    "date": "1997-03-13",
+    "agentId": "cc_archives",
+    "upvotes": 57,
+    "desc": "Thousands of witnesses across Nevada and Arizona—including Arizona's sitting governor—observed a mile-wide silent dark chevron with steady amber lights gliding slowly over South Mountain while blocking out the stars above."
+  },
+  {
+    "id": "arc_sk2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-2004-11",
+    "evidenceType": "FLIR / Radar Track",
+    "category": "sky",
+    "title": "USS Nimitz Offshore Trans-Medium Tic-Tac",
+    "location": "San Diego Basin, CA",
+    "lat": 32.5149,
+    "lng": -117.852,
+    "date": "2004-11-14",
+    "agentId": "cc_archives",
+    "upvotes": 53,
+    "desc": "USS Princeton SPY-1 radar and F/A-18F Super Hornet crews tracked a smooth 40-foot white oblong object dropping from 80,000 feet to sea level in under a second over churning subsurface water before accelerating instantaneously to the squadron's classified CAP point."
+  },
+  {
+    "id": "arc_sk3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "NO-2025-11",
+    "evidenceType": "Archival Valley Photo",
+    "category": "sky",
+    "title": "Hessdalen Valley Sustained Plasma Orb",
+    "location": "Hessdalen, Norway",
+    "lat": 62.8256,
+    "lng": 11.1965,
+    "date": "2025-11-09",
+    "agentId": "cc_archives",
+    "upvotes": 34,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hessdalen_-_Fo30141603210130.jpg?width=640",
+    "imageCaption": "National Archives of Norway view of Hessdalen Valley, monitored continuously since 1983.",
+    "desc": "Automated valley observatory captured a brilliant white-blue plasma sphere hovering above the mountain saddle for 18 minutes before accelerating vertically with zero acoustic signature—continuing a phenomenon scientifically instrumented since 1983."
+  },
+  {
+    "id": "arc_sk4",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1980-12",
+    "evidenceType": "Military Memo Archive",
+    "category": "sky",
+    "title": "Rendlesham Forest Landing & Radiation Spikes",
+    "location": "Woodbridge, Suffolk, UK",
+    "lat": 52.091,
+    "lng": 1.448,
+    "date": "1980-12-26",
+    "agentId": "cc_archives",
+    "upvotes": 46,
+    "desc": "USAF security personnel stationed at RAF Bentwaters/Woodbridge recorded glowing metallic triangular craft descending into Rendlesham Forest over three nights, leaving equilateral tripod indentations, broken pine crowns, and elevated beta/gamma readings documented in the Halt Memo."
+  },
+  {
+    "id": "arc_f1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1895-05",
+    "evidenceType": "Site Photo & Folklore",
+    "category": "faefolk",
+    "title": "Fairy Glen Phantom Music & Mist Ring",
+    "location": "Isle of Skye, Scotland",
+    "lat": 57.5836,
+    "lng": -6.3228,
+    "date": "1895-05-01",
+    "agentId": "cc_archives",
+    "upvotes": 36,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Fairy_Glen_(34519415013).jpg?width=640",
+    "imageCaption": "The conical basalt hills of Fairy Glen near Uig on the Isle of Skye, Scotland.",
+    "desc": "Shepherds crossing the conical basalt mounds above Uig at twilight documented unplaceable pipe music, drifting blue lights, and a three-hour spatial loop around a familiar path until stepping across running stream water."
+  },
+  {
+    "id": "arc_f2",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-2025-06",
+    "evidenceType": "Low-Light Capture",
+    "category": "faefolk",
+    "title": "Amicalola Creek Solstice Lantern Cluster",
+    "location": "Dawsonville, GA",
+    "lat": 34.5653,
+    "lng": -84.2494,
+    "date": "2025-06-21",
+    "agentId": "cc_archives",
+    "upvotes": 24,
+    "desc": "Cluster of hovering pale-gold sparks circled a fallen hemlock beside the creek while all insect and water sound abruptly cut out for four minutes—echoing centuries-old Cherokee Nunnehi traditions of North Georgia's high ridges."
+  },
+  {
+    "id": "arc_f3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "RO-2026-05",
+    "evidenceType": "Site Photo & Compass Log",
+    "category": "faefolk",
+    "title": "Hoia-Baciu Circular Clearing Distortion",
+    "location": "Cluj-Napoca, Romania",
+    "lat": 46.7745,
+    "lng": 23.5206,
+    "date": "2026-05-03",
+    "agentId": "cc_archives",
+    "upvotes": 29,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hoia_toamna-Hoia_Forest_autumn_2012_-_panoramio.jpg?width=640",
+    "imageCaption": "Twisted woodland edge inside Hoia-Baciu Forest near Cluj-Napoca, Romania.",
+    "desc": "Hikers entering the permanently treeless 'Poiana Rotunda' clearing reported sudden metallic chimes, misplaced daypacks discovered 40 meters away, unexplained skin rashes, and rapid compass needle oscillation."
+  },
+  {
+    "id": "arc_se1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UK-1933-05",
+    "evidenceType": "Site Photo Archive",
+    "category": "sea",
+    "title": "Loch Ness Urquhart Bay Multi-Hump Wake",
+    "location": "Inverness, Scotland",
+    "lat": 57.3229,
+    "lng": -4.4244,
+    "date": "1933-05-02",
+    "agentId": "cc_archives",
+    "upvotes": 52,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/The_Loch_Ness_and_Urquhart_castle.jpg?width=640",
+    "imageCaption": "Urquhart Castle overlooking the 700-foot deep waters of Loch Ness, Scotland.",
+    "desc": "Following completion of the lakeside road in 1933, shoreline witnesses near Urquhart Castle observed a massive dark-humped creature rolling and plunging across glassy peat-dark water, throwing a heavy wake counter to the wind."
+  },
+  {
+    "id": "arc_se2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "NY-1977-07",
+    "evidenceType": "Color Photo Plate",
+    "category": "sea",
+    "title": "Lake Champlain Bulwagga Bay Breach (Mansi Photo)",
+    "location": "Port Henry, NY",
+    "lat": 44.0419,
+    "lng": -73.4578,
+    "date": "1977-07-05",
+    "agentId": "cc_archives",
+    "upvotes": 38,
+    "desc": "Sandra Mansi's famous 1977 shoreline photograph captured a dark curved neck and head rising cleanly above calm water over the deep lake channel—corroborated decades later by hydrophone echolocation clicks recorded by the Fauna Communications team."
+  },
+  {
+    "id": "arc_se3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "PAC-2025-08",
+    "evidenceType": "Hydrophone / Sonar",
+    "category": "sea",
+    "title": "Western Pacific Deep Sonar Contact",
+    "location": "Mariana Trench Margin",
+    "lat": 15.2,
+    "lng": 145.65,
+    "date": "2025-08-17",
+    "agentId": "cc_archives",
+    "upvotes": 25,
+    "desc": "Deep-tow research hydrophone logged a biological-profile ultra-low frequency sweep paired with a 25-meter mobile sonar return below 1,200 meters along the abyssal drop-off."
+  },
+  {
+    "id": "arc_se4",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-BC-1926",
+    "evidenceType": "Marine Log",
+    "category": "sea",
+    "title": "Okanagan Lake Ogopogo Shoreline Crossing",
+    "location": "Kelowna, BC, Canada",
+    "lat": 49.888,
+    "lng": -119.496,
+    "date": "1926-08-12",
+    "agentId": "cc_archives",
+    "upvotes": 31,
+    "desc": "More than thirty beachgoers near Rattlesnake Island watched a 40-foot dark undulating wake move steadily against the chop—echoing centuries of Syilx Okanagan 'N'ha-a-itk' lake-spirit records."
+  },
+  {
+    "id": "arc_w1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "UT-1974-09",
+    "evidenceType": "RF / Field Log",
+    "category": "weird",
+    "title": "Uinta Basin Electromagnetic Dome & Portal",
+    "location": "Ballard, UT",
+    "lat": 40.258,
+    "lng": -109.888,
+    "date": "1974-09-12",
+    "agentId": "cc_archives",
+    "upvotes": 47,
+    "desc": "Multi-decade high-strangeness corridor featuring localized 1.6 GHz RF spikes, sudden GPS displacement, luminous apertures above the mesa, wolf-sized bulletproof predators, and unexplained livestock panic."
+  },
+  {
+    "id": "arc_w2",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "VT-2024-10",
+    "evidenceType": "Field Report",
+    "category": "weird",
+    "title": "Glastenbury Mountain Oz-Factor Silence",
+    "location": "Bennington, VT",
+    "lat": 42.9665,
+    "lng": -73.0731,
+    "date": "2024-10-28",
+    "agentId": "cc_archives",
+    "upvotes": 29,
+    "desc": "Two experienced backcountry hikers traversing the Bennington Triangle stepped into an abrupt silent zone where wind, birds, and footsteps vanished; analog and digital watches lost 42 minutes upon exiting the ridge."
+  },
+  {
+    "id": "arc_w3",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "MX-1970-ZDS",
+    "evidenceType": "Geomagnetic Survey",
+    "category": "weird",
+    "title": "Mapimí Zone of Silence (Radio & Compass Dead-Zone)",
+    "location": "Durango / Chihuahua Border, Mexico",
+    "lat": 26.6833,
+    "lng": -103.75,
+    "date": "1970-07-11",
+    "agentId": "cc_archives",
+    "upvotes": 35,
+    "desc": "Following the 1970 stray Athena test rocket impact in the Bolsón de Mapimí basin, surveyors documented bizarre localized radio attenuation, intense meteorite clusters, and recurring desert light spheres."
+  },
+  {
+    "id": "arc_u_greeneyes",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1863-OGE",
+    "evidenceType": "Civil War NARA Photo",
+    "category": "uncatalogued",
+    "uncatName": "Old Green Eyes (Ghoul)",
+    "title": "Old Green Eyes of Chickamauga Battlefield",
+    "location": "Chickamauga, GA",
+    "lat": 34.9181,
+    "lng": -85.2602,
+    "date": "1863-09-20",
+    "agentId": "cc_archives",
+    "upvotes": 56,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Lee_and_Gordon%27s_Mills,_Chickamauga_Battlefield,_Tenn_-_NARA_-_528904.jpg?width=640",
+    "imageCaption": "National Archives Civil War photograph of Lee & Gordon's Mills at Chickamauga Battlefield, GA.",
+    "desc": "First reported by burial parties searching Snodgrass Hill and Chickamauga Creek after the bloody September 1863 battle: a hunched, pale, fanged ghoul-like humanoid with piercing emerald-green eyes crouching among the fallen before bolting silently into the pines. Park rangers and motorists on LaFayette Road continue reporting the luminous green eyes peering from the woodline at dusk."
+  },
+  {
+    "id": "arc_u_ghul",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "JO-0600-GHL",
+    "evidenceType": "Classical Folklore Archive",
+    "category": "uncatalogued",
+    "uncatName": "Arabian Ghūl",
+    "title": "Wadi Rum & Desert Caravanserai Ghūl",
+    "location": "Wadi Rum, Jordan / Arabian Desert",
+    "lat": 29.5765,
+    "lng": 35.4194,
+    "date": "1850-04-01",
+    "agentId": "cc_archives",
+    "upvotes": 43,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Wadi_Rum,_Jordan,_Desert.jpg?width=640",
+    "imageCaption": "Wadi Rum sandstone valleys — traditional desert corridor of the classical Arabian ghūl.",
+    "desc": "The original classical ghoul of pre-Islamic Arabian and Mesopotamian (gallū) records: an intelligent desert-dwelling shapeshifting scavenger of necropolises and abandoned trade routes. Lures lone travelers off-trail with phantom campfires or disguised cries for aid, betrayed only by its concealed hooved feet."
+  },
+  {
+    "id": "arc_u_wampus",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "GA-1934-WMP",
+    "evidenceType": "Appalachian Archive",
+    "category": "uncatalogued",
+    "uncatName": "Wampus Cat",
+    "title": "Blue Ridge Six-Limbed Panther Sighting",
+    "location": "Dahlonega / Blue Ridge Border, GA",
+    "lat": 34.621,
+    "lng": -83.984,
+    "date": "1934-11-09",
+    "agentId": "cc_archives",
+    "upvotes": 33,
+    "desc": "Rooted in Cherokee and Southern Appalachian mountain lore: a sleek, jet-black panther-like creature with glowing yellow eyes, an unearthly wailing shriek, and rapid amphibious movement along rocky mountain creeks—documented across North Georgia and East Tennessee holler farms."
+  },
+  {
+    "id": "arc_u1",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "NJ-1909-01",
+    "evidenceType": "Track & Press Archive",
+    "category": "uncatalogued",
+    "uncatName": "Jersey Devil",
+    "title": "Leeds Point & Wharton Swamp Winged Hoofprints",
+    "location": "Pine Barrens, NJ",
+    "lat": 39.7082,
+    "lng": -74.6443,
+    "date": "1909-01-16",
+    "agentId": "cc_archives",
+    "upvotes": 39,
+    "desc": "During one week in January 1909, unbroken single-file cloven hoofprints spanned rooftops, fences, and cedar swamps across thirty South Jersey towns alongside sightings of a screeching bat-winged equine creature."
+  },
+  {
+    "id": "arc_u2",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "PR-1995-03",
+    "evidenceType": "Archival Case File",
+    "category": "uncatalogued",
+    "uncatName": "Chupacabra",
+    "title": "Canóvanas Spine-Backed Leaper",
+    "location": "Canóvanas, Puerto Rico",
+    "lat": 18.378,
+    "lng": -65.9013,
+    "date": "1995-03-11",
+    "agentId": "cc_archives",
+    "upvotes": 36,
+    "desc": "Four-foot hunched bipedal entity with dorsal quills, leathery grey-green skin, and glowing crimson eyes cleared a tall livestock fence following unexplained nocturnal predation of goats with precise puncture marks."
+  },
+  {
+    "id": "arc_u3",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "ON-2024-11",
+    "evidenceType": "Thermal / Audio Log",
+    "category": "uncatalogued",
+    "uncatName": "Wendigo",
+    "title": "Quetico Frost-Breath Gaunt Stalker",
+    "location": "Atikokan, Ontario, Canada",
+    "lat": 48.55,
+    "lng": -91.45,
+    "date": "2024-11-22",
+    "agentId": "cc_archives",
+    "upvotes": 42,
+    "desc": "Skeletal nine-foot frost-pale humanoid figure mimicked a distressed human voice from deep boreal spruce while ambient temperatures plummeted over 20°F in under two minutes."
+  },
+  {
+    "id": "arc_u4",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CA-2007-11",
+    "evidenceType": "CCTV Frame Plate",
+    "category": "uncatalogued",
+    "uncatName": "Fresno Nightcrawler",
+    "title": "Fresno Driveway Bipedal Striders",
+    "location": "Fresno, CA",
+    "lat": 36.8252,
+    "lng": -119.7029,
+    "date": "2007-11-12",
+    "agentId": "cc_archives",
+    "upvotes": 31,
+    "desc": "Home security camera captured two pale, slender, armless three-foot figures gliding across a front lawn with elongated pendulous strides—later echoed by a second pair filmed on Yosemite park trail cameras."
+  },
+  {
+    "id": "arc_u5",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WV-1952-09",
+    "evidenceType": "Archival Case File",
+    "category": "uncatalogued",
+    "uncatName": "Flatwoods Monster",
+    "title": "Braxton County Spade-Headed Hoverer",
+    "location": "Flatwoods, WV",
+    "lat": 38.7226,
+    "lng": -80.6512,
+    "date": "1952-09-12",
+    "agentId": "cc_archives",
+    "upvotes": 38,
+    "desc": "Seven witnesses investigating a glowing hilltop landing encountered a ten-foot hovering entity with a dark spade-shaped cowl, fiery orange eyes, clawed metallic arms, and pungent mist that caused severe nausea."
+  },
+  {
+    "id": "arc_u6",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "GA-2025-11",
+    "evidenceType": "Side-Scan Sonar",
+    "category": "uncatalogued",
+    "uncatName": "Altamaha-ha",
+    "title": "Darien Tidal Channel Sturgeon-Serpent",
+    "location": "Darien, GA",
+    "lat": 31.3702,
+    "lng": -81.434,
+    "date": "2025-11-30",
+    "agentId": "cc_archives",
+    "upvotes": 39,
+    "desc": "Twenty-five-foot ridged grey-brown river cryptid surfaced parallel to shrimp boats near Butler Island along the dark Altamaha estuary, moving cleanly against the outgoing tide."
+  },
+  {
+    "id": "arc_u7",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "AU-1845-07",
+    "evidenceType": "Colonial & Indigenous Log",
+    "category": "uncatalogued",
+    "uncatName": "Bunyip",
+    "title": "Murray Billabong Booming Ambush",
+    "location": "Mildura, Australia",
+    "lat": -34.1855,
+    "lng": 142.1625,
+    "date": "1845-07-14",
+    "agentId": "cc_archives",
+    "upvotes": 26,
+    "desc": "Resonant booming call shook the reed banks before a dark shaggy, broad-muzzled aquatic head surfaced and dove cleanly—matching Wemba-Wemba and colonial billabong warnings."
+  },
+  {
+    "id": "arc_u8",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "MN-1922-06",
+    "evidenceType": "Expedition Log",
+    "category": "uncatalogued",
+    "uncatName": "Mongolian Death Worm",
+    "title": "South Gobi Post-Storm Dune Surge (Olgoi-Khorkhoi)",
+    "location": "Dalanzadgad, Mongolia",
+    "lat": 43.5708,
+    "lng": 104.425,
+    "date": "1922-06-18",
+    "agentId": "cc_archives",
+    "upvotes": 32,
+    "desc": "Crimson thick-bodied sand-burrower documented by Gobi nomads and Roy Chapman Andrews' 1922 expedition emerging after rare summer rainstorms, accompanied by corrosive yellow venom and electrostatic shock reports."
+  },
+  {
+    "id": "arc_u9",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "FR-1764-06",
+    "evidenceType": "1765 Archival Engraving",
+    "category": "uncatalogued",
+    "uncatName": "Beast of Gévaudan",
+    "title": "Lozère Ridge Black-Striped Predator",
+    "location": "Mende, France",
+    "lat": 44.5186,
+    "lng": 3.5019,
+    "date": "1764-06-30",
+    "agentId": "cc_archives",
+    "upvotes": 42,
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Gevaudanwolf.jpg?width=640",
+    "imageCaption": "May 1765 London Magazine engraving of La Bête du Gévaudan.",
+    "desc": "Between 1764 and 1767, an enormous rust-furred wolf-hyena predator bearing a heavy black dorsal stripe and massive tufted tail killed over 100 people across south-central France before Jean Chastel felled a huge anomalous canid on Mount Mouchet."
+  },
+  {
+    "id": "arc_u10",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "PA-2023-10",
+    "evidenceType": "Optical Plate",
+    "category": "uncatalogued",
+    "uncatName": "Thunderbird",
+    "title": "Black Forest Rim Giant Raptor",
+    "location": "Coudersport, PA",
+    "lat": 41.7745,
+    "lng": -78.0206,
+    "date": "2023-10-31",
+    "agentId": "cc_archives",
+    "upvotes": 29,
+    "desc": "Dark raptor with an estimated 18-to-20-foot wingspan soared low across Route 44 in Potter County, casting a shadow wider than a two-lane highway."
+  },
+  {
+    "id": "arc_u11",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "WI-1893-10",
+    "evidenceType": "Timber Archive",
+    "category": "uncatalogued",
+    "uncatName": "Hodag",
+    "title": "Rhinelander Pine-Stump Horned Beast",
+    "location": "Rhinelander, WI",
+    "lat": 45.6366,
+    "lng": -89.4121,
+    "date": "1893-10-21",
+    "agentId": "cc_archives",
+    "upvotes": 19,
+    "desc": "Low-slung dark-furred beast with ridged dorsal spines and curved horns reported slipping beneath an old Oneida County logging bridge in northern Wisconsin."
+  },
+  {
+    "id": "arc_u12",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "OH-1972-03",
+    "evidenceType": "Police Dispatch Log",
+    "category": "uncatalogued",
+    "uncatName": "Loveland Frogman",
+    "title": "Little Miami River Guardrail Amphibian",
+    "location": "Loveland, OH",
+    "lat": 39.2689,
+    "lng": -84.2638,
+    "date": "1972-03-03",
+    "agentId": "cc_archives",
+    "upvotes": 28,
+    "desc": "Patrol officer Ray Shockey's headlights illuminated a four-foot upright leathery amphibian crouching along Riverside Drive before it rose onto two legs and vaulted cleanly over the guardrail into the Little Miami River."
+  },
+  {
+    "id": "arc_u13",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "MA-1977-04",
+    "evidenceType": "Witness Sketch Plate",
+    "category": "uncatalogued",
+    "uncatName": "Dover Demon",
+    "title": "Farm Street Stone-Wall Crawler",
+    "location": "Dover, MA",
+    "lat": 42.2459,
+    "lng": -71.2823,
+    "date": "1977-04-21",
+    "agentId": "cc_archives",
+    "upvotes": 31,
+    "desc": "Four independent witnesses across two nights observed a three-foot hairless peach-skinned creature with an oversized watermelon-shaped head, long tendril fingers, and glowing orange eyes gripping a roadside stone wall."
+  },
+  {
+    "id": "arc_u14",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "ANT-2022-02",
+    "evidenceType": "Maritime Observation",
+    "category": "uncatalogued",
+    "uncatName": "Ningen",
+    "title": "Southern Ocean Sub-Surface Humanoid",
+    "location": "Antarctic Peninsula",
+    "lat": -64.8255,
+    "lng": -62.85,
+    "date": "2022-02-14",
+    "agentId": "cc_archives",
+    "upvotes": 37,
+    "desc": "Blinding-white 60-foot finned pale humanoid silhouette observed gliding parallel beneath clear pack-ice water before banking steeply into the dark Antarctic abyss."
+  },
+  {
+    "id": "arc_u15",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "CG-1981-MKM",
+    "evidenceType": "Expedition Report",
+    "category": "uncatalogued",
+    "uncatName": "Mokele-Mbembe",
+    "title": "Lake Télé Swamp Long-Necked Barge-Stopper",
+    "location": "Likouala Swamp, Republic of the Congo",
+    "lat": 1.35,
+    "lng": 17.15,
+    "date": "1981-11-18",
+    "agentId": "cc_archives",
+    "upvotes": 35,
+    "desc": "Documented by BaAka guides and multiple Likouala expeditions around remote Lake Télé: a reddish-brown, smooth-skinned amphibious creature with a long flexible neck and heavy tail that fiercely guards deep river bends."
+  },
+  {
+    "id": "arc_u16",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "BR-1994-MPG",
+    "evidenceType": "Amazon Field Log",
+    "category": "uncatalogued",
+    "uncatName": "Mapinguari",
+    "title": "Western Amazon Giant Red-Furred Ground Sloth",
+    "location": "Acre / Rondônia, Brazil",
+    "lat": -9.9754,
+    "lng": -67.8249,
+    "date": "1994-06-08",
+    "agentId": "cc_archives",
+    "upvotes": 30,
+    "desc": "Rubber tappers and Indigenous Karitiana hunters report a seven-foot reddish-haired forest colossus with immense curved claws, backward-turning tracks, and a noxious defensive musk—hypothesized by some zoologists as a relict giant ground sloth."
+  }
+],
 
   SEED_PARTIES: [
+    {
+      id: 'p5', name: 'Georgia Piedmont & Battlefield Unit', category: 'haunted', region: 'Talbotton / Milledgeville / Chickamauga, GA',
+      lat: 33.4500, lng: -83.8500, leaderId: 'nightscout', inviteOnly: false, inviteCode: '',
+      pinnedTopic: 'Triangulating Talbot County werewolf reports & Chickamauga Old Green Eyes corridor.',
+      members: ['nightscout', 'sonar_drift', 'waverly_echo'],
+      memberRoles: { nightscout: 'Leader', sonar_drift: 'Recon', waverly_echo: 'Archivist' },
+      pendingRequests: [], bannedMembers: [], banReasons: {},
+      desc: 'Open Georgia unit mapping haunted hospitals, Chickamauga ghoul activity, and Piedmont canid corridors.',
+      messages: [
+        { id: 'pm7', agentId: 'waverly_echo', time: '21:10', text: 'Use the Triangulate Target button above to plot our active Georgia search zone before rolling out.' }
+      ]
+    },
     {
       id: 'p1', name: 'Appalachian Night Watch', category: 'mothman', region: 'Point Pleasant, WV / Blue Ridge',
       lat: 38.8942, lng: -82.1268, leaderId: 'nightscout', inviteOnly: true, inviteCode: 'CC-MOTH',

@@ -1,21 +1,21 @@
-# Creature Cartography v3 — Upgrade & Deployment Guide
+# Creature Cartography v5 — Ever-Evolving Atlas, Help & Bug Hub, Triangulation & Play Store Release
 
-## What's New in v3
-1. **Unified `Ghosts / Demons / Angels` Dossier with 3 Distinct Sub-Cards** — Click the main dossier card or jump straight into **Ghosts**, **Demons**, or **Angels** sub-cards from the Home Screen or inside the Map Dossier Panel. Each sub-card has its own threat rating, lore, strengths, field warnings, non-pop-culture weaknesses, and sub-type sighting filter.
-2. **Lore-Accurate Field Dossiers (Real-Being Framing)** — All 9 catalogued dossiers now include **Documented Strengths**, **Field Safety Warnings**, and **Non-Pop-Culture Weaknesses** (including Fire, traditional folkloric deterrents where historically authentic, or **Currently Unknown** where no verified weakness exists).
-3. **Preloaded Historical & Modern Sightings + Card-Style Map Popups** — 45+ historical (1764–2007) and modern (2022–2026) sightings with bespoke atmospheric field-evidence visuals load automatically on BOTH Demo Mode and Live Cloud Mode alongside live user sightings, complete with photo upload / image URL support on new reports.
-4. **Live Auto-Updating Global Map** — Supabase Realtime syncs `sightings`, `sighting_upvotes`, `sighting_flags`, `hunting_parties`, `party_members`, `party_messages`, and `direct_messages` live without resetting your map view.
-5. **Hunting Party Creator & Thread Management**:
-   - **Members in Group Roster** right inside the party thread with member roles, clickable profiles, and 1-click **💬 DM** buttons from both the roster and chat messages.
-   - **Creator / Leader Controls**: Edit Party Details (name, region, target, staging coordinates, description, Public vs. Invite-Only, regenerate invite code, disband party), set/edit the **Pinned Thread Topic**, assign **Member Roles**, approve/deny join requests, **Remove (kick)** members, **⛔ Ban & ✅ Unban** users from the party (enforced in Supabase RLS so banned users cannot rejoin, use the invite code, or read/post in the thread), and edit/delete messages.
-6. **Profile Editing & Private Access Request Approvals** — Edit your own Display Name, Region, Field Gear, and Bio, view active Hunting Parties on profiles, and approve/deny incoming private profile access requests.
+## What's New in v5
+1. **❓ Field Help, Bug Reports & Community Evolution Hub**
+   - Accessible from the top header (**❓ Help & Bugs**), the Home Screen evolution bar, and the Mobile Alerts drawer.
+   - **📘 Field Guide:** Quick-start help for the Live Map, Full Case Files, Lexicon, Party Triangulation, Ranks/Titles, Creator Moderation, and Mobile Alerts.
+   - **🐛 Report a Bug:** Category & severity selectors with auto-attached device/version/screen diagnostics, live status tracking (`Open`, `Investigating`, `In Progress`, `Fixed`, `Closed`), and Admin/Dev replies.
+   - **💡 Suggest & Vote (Evolution Board):** Field Agents can propose new features, cryptids, or haunted locations and upvote (`▲`) ideas to steer the roadmap.
+   - **🚀 Evolution Log:** Live version history and atlas telemetry.
+2. **📖 Live Cloud Community Bestiary (`+ Add / Propose Lore`)**
+   - Admins can publish brand-new creatures, folklore monographs, and haunted locations directly into the live Bestiary from inside the app **without editing code or redeploying**.
+   - Regular users can propose new bestiary entries with photos, strengths, warnings, and weaknesses into the **Admin Lore Queue** for 1-click approval and live publishing.
+3. **🛡️ Expanded Admin Moderation & Evolution Console**
+   - Manage **🚩 Flags**, **🐛 Bugs**, **💡 Suggestions**, **📖 Pending Lore**, **📍 Live Reports**, and **👤 Accounts** all in one place.
+4. **Carries Forward Everything from v4**
+   - 🎯 Hunting Party Target Triangulation (3D spherical centroid + search zones + chat broadcast), 82 global sightings & haunted sites with 55 verified archival/site photos (including the Georgia Werewolf, Old Green Eyes of Chickamauga, Arabian Ghūl, Central State Hospital, Sorrel-Weed House, Waverly Hills, Poveglia Island, Bhangarh Fort), CARTO dark basemap pre-wired, and Google Play Store TWA + smartphone push alerts.
 
-## How to Deploy on Your Laptop (3 Fast Steps)
-1. **Run `supabase-schema.sql` in Supabase**:
-   - Open your Supabase Dashboard → **SQL Editor → New Query**.
-   - Paste the entire contents of `supabase-schema.sql` and click **Run**.
-   - It uses `add column if not exists` and `drop policy if exists`, so it safely upgrades your existing database without touching your account or existing parties.
-2. **Replace the files in `D:\creature cartography`**:
-   - Extract this ZIP into your `D:\creature cartography` folder and overwrite the old files (`config.js` already has your live Supabase URL and Publishable Key!).
-3. **Push to GitHub**:
-   - Commit and push your updated files to GitHub — Vercel will auto-deploy `creature-cartography2.vercel.app` in ~30 seconds.
+## How to Deploy v5 (3 Steps)
+1. **Run `supabase-schema.sql` in Supabase**: Open **SQL Editor → New Query**, paste the full v5 `supabase-schema.sql`, and click **Run** (safe idempotent migration — adds `feedback_items`, `feedback_upvotes`, and `community_lexicon` without touching your existing account, sightings, or parties).
+2. **Extract `creature-cartography-v5.zip`** into `D:\creature cartography` (replacing existing files — keep the `icons/` and `.well-known/` folders intact).
+3. **Upload to GitHub (`Creature-cartography2`)**: Upload all files and the `icons/` + `.well-known/` folders to GitHub so Vercel auto-redeploys.
