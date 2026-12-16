@@ -990,9 +990,6 @@ function renderSideMenu() {
         <span class="side-nav-item-left"><span class="side-nav-ico">📍</span>Sighting Reports Archive</span>
         <span class="badge-pill">${myReportsCount}</span>
       </button>
-      <button class="side-nav-item" onclick="closeAllDrawers();openReportModal()">
-        <span class="side-nav-item-left"><span class="side-nav-ico">➕</span>Submit New Sighting Pin</span>
-      </button>
     </div>
 
     <div class="side-nav-group">
