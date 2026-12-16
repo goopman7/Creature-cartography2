@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Creature Cartography — Global Cryptid & Anomaly Atlas</title>
+
+  <!-- Leaflet Map Engine -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Supabase JS v2 SDK (Activates automatically when config.js has keys) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Editable App Files -->
+  <link rel="stylesheet" href="styles.css" />
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+</head>
+<body class="topo-bg">
+
+  <!-- TOP HEADER -->
+  <header class="top-header">
+    <div class="brand" onclick="goHome()">
+      <div class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
+          <polygon points="12 7 14.5 12 12 17 9.5 12 12 7" fill="#fff"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Creature Cartography</div>
+        <div class="brand-sub">
+          <span>Global Field Atlas</span>
+          <span class="mode-chip demo" id="modeChip">Demo Mode</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-admin" id="adminHeaderBtn" style="display:none" onclick="openAdminModal()">
+        <span>🛡️</span><span class="hide-xs">Admin</span>
+        <span class="badge-dot" id="adminFlagBadge" style="display:none">0</span>
+      </button>
+      <button class="btn" onclick="openLogbookModal()">
+        <span>📓</span><span class="hide-xs">Logbook</span>
+        <span class="badge-pill" id="headerHoursBadge">0h</span>
+      </button>
+      <button class="btn" onclick="openPartiesDrawer()">
+        <span>🧭</span><span class="hide-xs">Parties</span>
+      </button>
+      <button class="btn btn-icon" onclick="openDmDrawer()">
+        <span>💬</span><span class="hide-xs">DMs</span>
+        <span class="badge-dot" id="dmUnreadBadge" style="display:none">0</span>
+      </button>
+      <button class="btn btn-primary" onclick="openReportModal()">+ Report</button>
+      <div id="authHeaderSlot"></div>
+    </div>
+  </header>
+
+  <!-- BANNED ACCOUNT NOTICE -->
+  <div class="banned-banner" id="bannedBanner">
+    ⛔ Your Field Agent account has been suspended by an Administrator. Read-only access only.
+  </div>
+
+  <!-- HOME VIEW -->
+  <main id="homeView" class="view active">
+    <div class="home-wrap">
+      <section class="hero">
+        <div class="hero-eyebrow">● Live Field Network &bull; 9 Catalogued Classes + Uncatalogued Anomalies</div>
+        <h1>Track the Unseen Across the Globe</h1>
+        <p>Select a cryptid dossier below to highlight verified sightings and lore on the atlas, form public or invite-only hunting parties, and log investigation hours to unlock Field Ranks and Titles.</p>
+      </section>
+
+      <section class="stats-strip" id="homeStatsStrip"></section>
+
+      <div class="section-label">
+        <span>Catalogued Cryptid Dossiers</span>
+        <span>Click any card to open map &amp; lore</span>
+      </div>
+      <section class="cryptid-grid" id="cryptidGrid"></section>
+
+      <div class="full-map-cta-wrap">
+        <button class="full-map-btn" onclick="openMapView('all')">
+          <span>🗺️</span>
+          <span>Open Full Map — View All Sightings &amp; Uncatalogued Cryptids</span>
+        </button>
+        <div class="full-map-hint">Displays all 9 catalogued classes, uncatalogued (?) anomalies, and active hunting party staging pins.</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MAP VIEW -->
+  <section id="mapView" class="view">
+    <div id="map"></div>
+
+    <div class="map-float-left">
+      <button class="map-pill" onclick="goHome()">← Home</button>
+      <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
+      <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Mode: Highlight</button>
+    </div>
+
+    <div class="map-float-right">
+      <button class="map-pill active" id="uncatToggleBtn" onclick="toggleUncatalogued()">? Uncatalogued</button>
+      <button class="map-pill active" id="partiesPinsToggleBtn" onclick="togglePartyPins()">🧭 Parties</button>
+      <button class="map-pill" id="dossierToggleBtn" onclick="toggleDossier()">📄 Dossier</button>
+    </div>
+
+    <div class="pick-banner" id="pickBanner">
+      <span>📍 Click anywhere on the map to drop coordinates</span>
+      <button class="btn btn-sm" style="background:#0b111a;color:#fff" onclick="cancelMapPick()">Cancel</button>
+    </div>
+
+    <aside class="dossier-panel" id="dossierPanel"></aside>
+  </section>
+
+  <!-- DRAWER BACKDROP -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeAllDrawers()"></div>
+
+  <!-- HUNTING PARTIES DRAWER -->
+  <aside class="drawer left" id="partiesDrawer">
+    <div class="drawer-head">
+      <div>
+        <div style="font-weight:800;font-size:15px" id="partiesDrawerTitle">🧭 Hunting Parties</div>
+        <div style="font-size:11px;color:var(--text-2)" id="partiesDrawerSub">Join regional field teams or launch an invite-only expedition</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm btn-primary" id="formPartyBtn" onclick="openCreatePartyModal()">+ Form Party</button>
+        <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
+      </div>
+    </div>
+    <div id="partiesDrawerContent" style="display:flex;flex-direction:column;flex:1;overflow:hidden"></div>
+  </aside>
+
+  <!-- DIRECT MESSAGES DRAWER -->
+  <aside class="drawer" id="dmDrawer">
+    <div class="drawer-head">
+      <div>
+        <div style="font-weight:800;font-size:15px" id="dmDrawerTitle">💬 Direct Messages</div>
+        <div style="font-size:11px;color:var(--text-2)" id="dmDrawerSub">Encrypted 1-on-1 Field Comms</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
+    </div>
+    <div id="dmDrawerContent" style="display:flex;flex-direction:column;flex:1;overflow:hidden"></div>
+  </aside>
+
+  <!-- GENERIC MODAL BACKDROP -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalContainer"></div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Main Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
