@@ -1,7 +1,7 @@
 /* ============================================================================
- * CREATURE CARTOGRAPHY v5 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
+ * CREATURE CARTOGRAPHY v6 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
  * ============================================================================ */
-const CACHE_NAME = 'creature-cartography-v5-shell-1';
+const CACHE_NAME = 'creature-cartography-v6-shell-2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,8 @@ const APP_SHELL = [
   '/data.js',
   '/app.js',
   '/manifest.json',
+  '/icons/favicon-32.png',
+  '/icons/apple-touch-icon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];

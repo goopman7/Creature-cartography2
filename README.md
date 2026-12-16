@@ -1,21 +1,28 @@
-# Creature Cartography v5 — Ever-Evolving Atlas, Help & Bug Hub, Triangulation & Play Store Release
+# Creature Cartography v6 — Mobile Polish, Side Menu, Journal Photos, Chat Media, Avatars & Safety
 
-## What's New in v5
-1. **❓ Field Help, Bug Reports & Community Evolution Hub**
-   - Accessible from the top header (**❓ Help & Bugs**), the Home Screen evolution bar, and the Mobile Alerts drawer.
-   - **📘 Field Guide:** Quick-start help for the Live Map, Full Case Files, Lexicon, Party Triangulation, Ranks/Titles, Creator Moderation, and Mobile Alerts.
-   - **🐛 Report a Bug:** Category & severity selectors with auto-attached device/version/screen diagnostics, live status tracking (`Open`, `Investigating`, `In Progress`, `Fixed`, `Closed`), and Admin/Dev replies.
-   - **💡 Suggest & Vote (Evolution Board):** Field Agents can propose new features, cryptids, or haunted locations and upvote (`▲`) ideas to steer the roadmap.
-   - **🚀 Evolution Log:** Live version history and atlas telemetry.
-2. **📖 Live Cloud Community Bestiary (`+ Add / Propose Lore`)**
-   - Admins can publish brand-new creatures, folklore monographs, and haunted locations directly into the live Bestiary from inside the app **without editing code or redeploying**.
-   - Regular users can propose new bestiary entries with photos, strengths, warnings, and weaknesses into the **Admin Lore Queue** for 1-click approval and live publishing.
-3. **🛡️ Expanded Admin Moderation & Evolution Console**
-   - Manage **🚩 Flags**, **🐛 Bugs**, **💡 Suggestions**, **📖 Pending Lore**, **📍 Live Reports**, and **👤 Accounts** all in one place.
-4. **Carries Forward Everything from v4**
-   - 🎯 Hunting Party Target Triangulation (3D spherical centroid + search zones + chat broadcast), 82 global sightings & haunted sites with 55 verified archival/site photos (including the Georgia Werewolf, Old Green Eyes of Chickamauga, Arabian Ghūl, Central State Hospital, Sorrel-Weed House, Waverly Hills, Poveglia Island, Bhangarh Fort), CARTO dark basemap pre-wired, and Google Play Store TWA + smartphone push alerts.
+## What's New in v6
+1. **Custom Illustrated Globe App Icon**
+   - Packaged into `icons/icon-192.png`, `icons/icon-512.png`, and Android adaptive `icons/icon-maskable-512.png`, plus displayed live in the app header, side menu, and tutorial.
+2. **Fixed Mobile Header, Map Overlap & Duplicate Buttons**
+   - Slimmed the top header into a single clean row (`☰ Menu`, brand logo, `+ Report`, and Profile Avatar) with zero overlapping text or multi-row button clutter.
+   - Unified the Map View controls into a single scrollable top bar and cleared the Leaflet `+`/`-` zoom and attribution controls cleanly above the 5-tab mobile bottom bar.
+3. **Slide-Out Side Field Menu (`☰`)**
+   - Houses Explore, separate Logs & Reports, Hunting Parties, Direct Messages, Notifications, App Settings, Replay Tutorial, Help/Bugs/Suggestions, Terms of Use, and Admin Console.
+4. **Separate Field Journal (Old Logs) & Sighting Reports Archive**
+   - **📓 Field Journal & Old Logs**: Search, filter, edit, delete, and attach up to **4 photos per journal log**, plus **🔗 Link in Chat** to post an interactive log card straight into Hunting Party threads or DMs.
+   - **📍 Sighting Reports Archive**: Separate page to view My Reports, Live Community Reports, and Archival Records.
+5. **Pictures & Linked Logs in Hunting Party Threads & DMs**
+   - Upload photos directly inside party chats and 1-on-1 DMs (with full-screen tap-to-zoom lightbox) and attach interactive Field Log cards.
+6. **Unique Names Everywhere**
+   - Case-insensitive unique enforcement for Agent Handles, Display Names, and Hunting Party Thread Names—both in the UI and via Postgres unique indexes in `supabase-schema.sql`.
+7. **12 Themed Profile Pictures (Avatars)**
+   - Selectable during Sign-Up and inside Edit Profile (`Atlas Compass`, `Crimson Mothman`, `Pinewood Scout`, `Timber Hound`, `Night Lantern`, `Spectral Wisp`, `Sky Radar UAP`, `Night Owl`, `Abyssal Serpent`, `Fae Luna Moth`, `Thermal Recon`, `Field Archivist`, or classic Initials).
+8. **Pin Reporting & Terms of Use (Copyright, Anti-Trespassing & Anti-Doxxing)**
+   - Structured **🚩 Report Pin** modal on every map pin, case file, and report listing, plus a full **⚖️ Terms of Use** modal covering copyright, zero-tolerance anti-trespassing, and anti-doxxing rules.
+9. **First-Time User Interactive Tutorial**
+   - Auto-launches a quick 4-step walkthrough for first-time visitors (replayable anytime from `☰ Menu → Quick Start Tutorial`).
 
-## How to Deploy v5 (3 Steps)
-1. **Run `supabase-schema.sql` in Supabase**: Open **SQL Editor → New Query**, paste the full v5 `supabase-schema.sql`, and click **Run** (safe idempotent migration — adds `feedback_items`, `feedback_upvotes`, and `community_lexicon` without touching your existing account, sightings, or parties).
-2. **Extract `creature-cartography-v5.zip`** into `D:\creature cartography` (replacing existing files — keep the `icons/` and `.well-known/` folders intact).
-3. **Upload to GitHub (`Creature-cartography2`)**: Upload all files and the `icons/` + `.well-known/` folders to GitHub so Vercel auto-redeploys.
+## How to Deploy v6
+1. **Run `supabase-schema.sql` in Supabase**: Open **SQL Editor → New Query**, paste the full v6 `supabase-schema.sql`, and click **Run** (safe idempotent migration — preserves all existing accounts, sightings, and parties).
+2. **Extract `creature-cartography-v6.zip`** into your project folder (keep your `.well-known/` folder intact if deploying to Play Store).
+3. **Upload to GitHub (`Creature-cartography2`)** — including the updated `icons/` folder — so Vercel auto-redeploys.

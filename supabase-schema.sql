@@ -1,5 +1,5 @@
 -- ============================================================================
--- CREATURE CARTOGRAPHY v3 — SUPABASE SCHEMA, MIGRATION & SECURITY POLICIES
+-- CREATURE CARTOGRAPHY v6 — SUPABASE SCHEMA, MIGRATION & SECURITY POLICIES
 -- ============================================================================
 -- SAFE TO RUN ON AN EXISTING DATABASE (preserves your account & parties!).
 -- How to run:
@@ -760,3 +760,118 @@ begin
     end;
   end loop;
 end $$;
+
+-- ============================================================================
+-- v6 ADDITIONS: THEMED AVATARS, UNIQUE NAMES, CHAT/JOURNAL PHOTOS, LINKED LOGS
+-- & ENHANCED PIN REPORTING (DOXXING / TRESPASSING / COPYRIGHT)
+-- ============================================================================
+
+-- 16. PROFILE AVATAR PRESETS
+alter table public.profiles add column if not exists avatar_preset text not null default 'compass';
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  raw_handle text;
+  raw_name text;
+  raw_avatar text;
+  clean_initials text;
+  suffix int := 1;
+  candidate_handle text;
+  candidate_name text;
+begin
+  raw_name := coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'), ''), split_part(new.email, '@', 1));
+  raw_handle := coalesce(nullif(trim(new.raw_user_meta_data->>'handle'), ''), '@' || regexp_replace(split_part(new.email, '@', 1), '[^a-zA-Z0-9_]', '', 'g'));
+  raw_avatar := coalesce(nullif(trim(new.raw_user_meta_data->>'avatar_preset'), ''), 'compass');
+  if left(raw_handle, 1) <> '@' then
+    raw_handle := '@' || raw_handle;
+  end if;
+
+  candidate_handle := raw_handle;
+  while exists (select 1 from public.profiles where lower(trim(handle)) = lower(trim(candidate_handle))) loop
+    suffix := suffix + 1;
+    candidate_handle := raw_handle || suffix::text;
+  end loop;
+
+  suffix := 1;
+  candidate_name := raw_name;
+  while exists (select 1 from public.profiles where lower(trim(display_name)) = lower(trim(candidate_name))) loop
+    suffix := suffix + 1;
+    candidate_name := raw_name || ' ' || suffix::text;
+  end loop;
+
+  clean_initials := upper(left(regexp_replace(candidate_name, '[^a-zA-Z0-9]', '', 'g'), 2));
+  if length(clean_initials) = 0 then clean_initials := 'FA'; end if;
+
+  insert into public.profiles (id, handle, display_name, initials, avatar_preset)
+  values (new.id, candidate_handle, candidate_name, clean_initials, raw_avatar)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+-- 17. SAFELY DEDUPLICATE LEGACY DUPLICATES & ENFORCE CASE-INSENSITIVE UNIQUE NAMES
+do $$
+declare
+  rec record;
+begin
+  for rec in
+    select id, handle, row_number() over (partition by lower(trim(handle)) order by created_at asc, id asc) as rn
+    from public.profiles
+  loop
+    if rec.rn > 1 then
+      update public.profiles set handle = trim(rec.handle) || rec.rn::text where id = rec.id;
+    end if;
+  end loop;
+
+  for rec in
+    select id, display_name, row_number() over (partition by lower(trim(display_name)) order by created_at asc, id asc) as rn
+    from public.profiles
+  loop
+    if rec.rn > 1 then
+      update public.profiles set display_name = trim(rec.display_name) || ' (' || rec.rn::text || ')' where id = rec.id;
+    end if;
+  end loop;
+
+  for rec in
+    select id, name, row_number() over (partition by lower(trim(name)) order by created_at asc, id asc) as rn
+    from public.hunting_parties
+  loop
+    if rec.rn > 1 then
+      update public.hunting_parties set name = trim(rec.name) || ' #' || rec.rn::text where id = rec.id;
+    end if;
+  end loop;
+end $$;
+
+create unique index if not exists idx_profiles_handle_unique_ci
+  on public.profiles (lower(trim(handle)));
+
+create unique index if not exists idx_profiles_display_name_unique_ci
+  on public.profiles (lower(trim(display_name)));
+
+create unique index if not exists idx_hunting_parties_name_unique_ci
+  on public.hunting_parties (lower(trim(name)));
+
+-- 18. FIELD JOURNAL LOG PHOTOS & EDIT SUPPORT
+alter table public.field_logs add column if not exists image_url text;
+alter table public.field_logs add column if not exists images jsonb not null default '[]'::jsonb;
+
+drop policy if exists "Users update own field logs" on public.field_logs;
+create policy "Users update own field logs" on public.field_logs
+  for update using (auth.uid() = agent_id or public.is_admin());
+
+-- 19. PARTY CHAT & DM PHOTO ATTACHMENTS + LINKED FIELD LOGS
+alter table public.party_messages add column if not exists image_url text;
+alter table public.party_messages add column if not exists log_ref jsonb;
+
+alter table public.direct_messages add column if not exists image_url text;
+alter table public.direct_messages add column if not exists log_ref jsonb;
+
+-- 20. ENHANCED PIN REPORTING (LIVE & ARCHIVAL PINS + CATEGORY REASONS)
+alter table public.sighting_flags alter column sighting_id drop not null;
+alter table public.sighting_flags add column if not exists archival_sighting_id text;
+alter table public.sighting_flags add column if not exists reason_category text not null default 'Other';

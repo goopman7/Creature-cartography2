@@ -9,12 +9,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Creature Atlas" />
   <meta name="description" content="Global cryptid, folklore, and haunted location lexicon, field bestiary, triangulation atlas, and hunting party network." />
-  <title>Creature Cartography — Global Cryptid & Haunted Atlas</title>
+  <title>Creature Cartography — Global Cryptid &amp; Haunted Atlas</title>
 
   <!-- Play Store TWA & Smartphone PWA Manifest -->
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
   <!-- Leaflet Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -30,55 +31,34 @@
 </head>
 <body class="topo-bg">
 
-  <!-- TOP HEADER -->
+  <!-- SLIM, SINGLE-ROW, ZERO-OVERLAP TOP HEADER -->
   <header class="top-header">
-    <div class="brand" onclick="goHome()">
-      <div class="brand-mark">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
-          <polygon points="12 7 14.5 12 12 17 9.5 12 12 7" fill="#fff"/>
+    <div class="header-left">
+      <button class="menu-toggle-btn" id="sideMenuBtn" aria-label="Open Navigation Menu" onclick="openSideMenu()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
         </svg>
-      </div>
-      <div>
-        <div class="brand-title">Creature Cartography</div>
-        <div class="brand-sub">
-          <span>Global Field Atlas &amp; Lexicon</span>
-          <span class="mode-chip demo" id="modeChip">Demo Mode</span>
+        <span class="menu-dot" id="menuAttentionDot" style="display:none"></span>
+      </button>
+
+      <div class="brand" onclick="goHome()">
+        <div class="brand-mark brand-mark-img">
+          <img src="icons/icon-192.png" alt="Creature Cartography" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Creature Cartography</div>
+          <div class="brand-sub">
+            <span>Global Field Atlas</span>
+            <span class="mode-chip demo" id="modeChip">Demo Mode</span>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="header-actions">
-      <button class="btn btn-gold" id="installAppBtn" style="display:none" onclick="promptInstallApp()">
-        <span>📲</span><span class="hide-xs">Install App</span>
-      </button>
-      <button class="btn btn-admin" id="adminHeaderBtn" style="display:none" onclick="openAdminModal()">
-        <span>🛡️</span><span class="hide-xs">Admin</span>
-        <span class="badge-dot" id="adminFlagBadge" style="display:none">0</span>
-      </button>
-      <button class="btn" id="lexiconHeaderBtn" onclick="openLexiconView()">
-        <span>📖</span><span class="hide-xs">Lexicon</span>
-      </button>
-      <button class="btn" onclick="openLogbookModal()">
-        <span>📓</span><span class="hide-xs">Logbook</span>
-        <span class="badge-pill" id="headerHoursBadge">0h</span>
-      </button>
-      <button class="btn" onclick="openPartiesDrawer()">
-        <span>🧭</span><span class="hide-xs">Parties</span>
-      </button>
-      <button class="btn btn-icon" onclick="openDmDrawer()">
-        <span>💬</span><span class="hide-xs">DMs</span>
-        <span class="badge-dot" id="dmUnreadBadge" style="display:none">0</span>
-      </button>
-      <button class="btn" title="Help, Report Bugs & Community Suggestions" onclick="openHelpHubModal('guide')">
-        <span>❓</span><span class="hide-xs">Help &amp; Bugs</span>
-      </button>
-      <button class="btn btn-icon" title="Notifications & Device Alerts" onclick="openNotifDrawer()">
-        <span>🔔</span><span class="hide-xs">Alerts</span>
-        <span class="badge-dot" id="notifUnreadBadge" style="display:none">0</span>
-      </button>
-      <button class="btn btn-primary" onclick="openReportModal()">+ Report</button>
+      <button class="btn btn-primary btn-report-top" onclick="openReportModal()">+ Report</button>
       <div id="authHeaderSlot"></div>
     </div>
   </header>
@@ -88,50 +68,36 @@
     ⛔ Your Field Agent account has been suspended by an Administrator. Read-only access only.
   </div>
 
-  <!-- HOME VIEW -->
+  <!-- HOME VIEW (CLEAN & STREAMLINED) -->
   <main id="homeView" class="view active">
     <div class="home-wrap">
       <section class="hero">
-        <div class="hero-eyebrow">● Live Field Network &bull; 10 Catalogued Dossiers, Haunted Sites &amp; Bestiary Lexicon</div>
+        <div class="hero-eyebrow">● Live Field Network &bull; 10 Dossiers, Haunted Sites &amp; Bestiary</div>
         <h1>Track the Unseen Across the Globe</h1>
-        <p>Inspect an in-depth field lexicon and bestiary with historical event photography, documented strengths, warnings, and non-pop-culture weaknesses, triangulate approximate creature zones inside Hunting Parties, and receive live smartphone alerts.</p>
+        <p>Explore documented sightings, inspect field dossiers, coordinate with Hunting Parties, and record your own investigations—open the <strong>☰ Menu</strong> anytime for your Field Journal, Reports Archive, DMs, Alerts, and Settings.</p>
       </section>
 
       <section class="stats-strip" id="homeStatsStrip"></section>
 
       <div class="section-label">
         <span>Catalogued Dossiers &amp; Haunted Locations</span>
-        <span>Click any card or sub-class pill to inspect map &amp; field dossier</span>
+        <span>Tap any card to open map &amp; dossier</span>
       </div>
       <section class="cryptid-grid" id="cryptidGrid"></section>
 
       <div class="full-map-cta-wrap">
-        <div class="cta-btn-row">
-          <button class="full-map-btn" onclick="openMapView('all')">
-            <span>🗺️</span>
-            <span>Open Full Live Map</span>
-          </button>
-          <button class="full-map-btn lexicon-cta" onclick="openLexiconView()">
-            <span>📖</span>
-            <span>Open Field Lexicon &amp; Bestiary</span>
-          </button>
-        </div>
-        <div class="full-map-hint">Auto-updates in real time across 10 catalogued classes, Georgia &amp; global haunted sites, uncatalogued (?) legends, and triangulated party zones.</div>
+        <button class="full-map-btn" onclick="openMapView('all')">
+          <span>🗺️</span>
+          <span>Open Full Live Map</span>
+        </button>
+        <div class="full-map-hint">Live-synced across 10 catalogued classes, haunted sites, uncatalogued (?) legends, and triangulated party zones.</div>
       </div>
 
-      <section class="evolution-strip">
-        <div class="evolution-strip-text">
-          <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.06em">🧬 Ever-Evolving Atlas (v5.0)</div>
-          <div style="font-size:14px;font-weight:800;margin-top:2px">Help Grow Creature Cartography</div>
-          <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Spot a bug, vote on new features, suggest local haunted places or cryptids, or submit new lore entries straight into the live Bestiary.</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="openHelpHubModal('guide')">📘 Field Guide</button>
-          <button class="btn btn-sm btn-danger" onclick="openHelpHubModal('bug')">🐛 Report Bug</button>
-          <button class="btn btn-sm btn-gold" onclick="openHelpHubModal('suggest')">💡 Suggest &amp; Vote</button>
-          <button class="btn btn-sm btn-primary" onclick="openHelpHubModal('roadmap')">🚀 Evolution Log</button>
-        </div>
-      </section>
+      <footer class="legal-footer">
+        <span>&copy; 2026 Creature Cartography. All Rights Reserved.</span>
+        <span>&bull;</span>
+        <button class="link-btn" onclick="openTermsModal()">Terms of Use, Copyright, Anti-Trespassing &amp; Anti-Doxxing Policy</button>
+      </footer>
     </div>
   </main>
 
@@ -141,13 +107,11 @@
       <div class="lexicon-top-bar">
         <div>
           <div class="hero-eyebrow" style="margin-bottom:6px">📖 Encyclopedic Field Reference</div>
-          <h2 style="font-size:clamp(22px,3.2vw,32px);font-weight:850">Creature Cartography Lexicon &amp; Bestiary</h2>
-          <p style="font-size:13.5px;color:var(--text-2);margin-top:4px">In-depth morphology, historical primary accounts, photography, safety protocols, and non-pop-culture vulnerabilities.</p>
+          <h2 style="font-size:clamp(22px,3.2vw,30px);font-weight:850">Field Lexicon &amp; Bestiary</h2>
+          <p style="font-size:13.5px;color:var(--text-2);margin-top:4px">Historical primary accounts, photography, field safety protocols, and non-pop-culture vulnerabilities.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn" onclick="goHome()">← Home</button>
           <button class="btn btn-gold" onclick="openProposeLexiconModal()">+ Add / Propose Lore</button>
-          <button class="btn btn-primary" onclick="openMapView('all')">🗺️ Global Map</button>
         </div>
       </div>
 
@@ -160,35 +124,87 @@
     </div>
   </section>
 
-  <!-- MAP VIEW -->
+  <!-- DEDICATED PERSONAL FIELD JOURNAL (OLD LOGS) VIEW — SEPARATE FROM REPORTS -->
+  <section id="logsView" class="view">
+    <div class="home-wrap">
+      <div class="lexicon-top-bar">
+        <div>
+          <div class="hero-eyebrow" style="margin-bottom:6px">📓 Private Investigation Journal</div>
+          <h2 style="font-size:clamp(22px,3.2vw,30px);font-weight:850">Field Journal &amp; Old Logs</h2>
+          <p style="font-size:13.5px;color:var(--text-2);margin-top:4px">Your private field notes, investigation hours, and attached evidence photos—completely separate from public Sighting Reports. Link any log straight into Party Chat or DMs.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="openLogEditorModal()">+ New Journal Entry</button>
+        </div>
+      </div>
+
+      <div class="records-stats-bar" id="logsStatsBar"></div>
+
+      <div class="lexicon-controls">
+        <div class="records-filter-row">
+          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="renderLogsView()" />
+          <select class="select" id="logsCategoryFilter" style="max-width:220px" onchange="renderLogsView()"></select>
+        </div>
+      </div>
+
+      <div class="records-grid" id="logsListGrid"></div>
+    </div>
+  </section>
+
+  <!-- DEDICATED SIGHTING REPORTS ARCHIVE VIEW — SEPARATE FROM FIELD LOGS -->
+  <section id="reportsView" class="view">
+    <div class="home-wrap">
+      <div class="lexicon-top-bar">
+        <div>
+          <div class="hero-eyebrow" style="margin-bottom:6px">📍 Public Atlas Sightings Archive</div>
+          <h2 style="font-size:clamp(22px,3.2vw,30px);font-weight:850">Sighting Reports</h2>
+          <p style="font-size:13.5px;color:var(--text-2);margin-top:4px">Browse your submitted map reports separately from your private Field Journal, inspect community pins, or report unsafe/inaccurate pins.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="openReportModal()">+ Submit Sighting Report</button>
+        </div>
+      </div>
+
+      <div class="tabs wrap-tabs" id="reportsArchiveTabs" style="max-width:560px;margin-bottom:14px"></div>
+
+      <div class="lexicon-controls">
+        <div class="records-filter-row">
+          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="renderReportsView()" />
+          <select class="select" id="reportsCategoryFilter" style="max-width:220px" onchange="renderReportsView()"></select>
+        </div>
+      </div>
+
+      <div class="records-grid" id="reportsListGrid"></div>
+    </div>
+  </section>
+
+  <!-- MAP VIEW (UNIFIED NON-OVERLAPPING TOP TOOLBAR + CLEAN MOBILE CLEARANCE) -->
   <section id="mapView" class="view">
     <div id="map"></div>
 
-    <div class="map-float-left">
-      <button class="map-pill" onclick="goHome()">← Home</button>
-      <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
-      <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Mode: Highlight</button>
-      <button class="map-pill triangulate-pill" onclick="openTriangulateModal()">🎯 Triangulate</button>
-      <button class="map-pill clear-tri-pill" id="clearTriBtn" style="display:none" onclick="clearTriangulationOverlay()">✕ Clear Zone</button>
-      <span class="map-pill live-pill" id="liveSyncPill" style="display:none"><span class="live-dot"></span> Live Sync</span>
-    </div>
-
-    <div class="map-float-right">
-      <button class="map-pill active" id="archivalToggleBtn" onclick="toggleArchival()">📚 Archives</button>
-      <button class="map-pill active" id="uncatToggleBtn" onclick="toggleUncatalogued()">? Uncatalogued</button>
-      <button class="map-pill active" id="partiesPinsToggleBtn" onclick="togglePartyPins()">🧭 Parties</button>
-      <button class="map-pill" id="dossierToggleBtn" onclick="toggleDossier()">📄 Dossier</button>
+    <div class="map-toolbar">
+      <div class="map-toolbar-row">
+        <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
+        <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Highlight</button>
+        <button class="map-pill triangulate-pill" onclick="openTriangulateModal()">🎯 Triangulate</button>
+        <button class="map-pill clear-tri-pill" id="clearTriBtn" style="display:none" onclick="clearTriangulationOverlay()">✕ Clear</button>
+        <button class="map-pill" id="dossierToggleBtn" onclick="toggleDossier()">📄 Dossier</button>
+        <button class="map-pill active" id="archivalToggleBtn" onclick="toggleArchival()">📚 Archives</button>
+        <button class="map-pill active" id="uncatToggleBtn" onclick="toggleUncatalogued()">? Uncat</button>
+        <button class="map-pill active" id="partiesPinsToggleBtn" onclick="togglePartyPins()">🧭 Parties</button>
+        <span class="map-pill live-pill" id="liveSyncPill" style="display:none"><span class="live-dot"></span> Live</span>
+      </div>
     </div>
 
     <div class="pick-banner" id="pickBanner">
-      <span>📍 Click anywhere on the map to drop coordinates</span>
+      <span>📍 Tap anywhere on the map to drop coordinates</span>
       <button class="btn btn-sm" style="background:#0b111a;color:#fff" onclick="cancelMapPick()">Cancel</button>
     </div>
 
     <aside class="dossier-panel" id="dossierPanel"></aside>
   </section>
 
-  <!-- MOBILE BOTTOM NAVIGATION BAR (SMARTPHONE / PLAY STORE TWA UX) -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR (5 UNIQUE DESTINATIONS, ZERO DUPLICATES WITH HEADER) -->
   <nav class="mobile-bottom-nav" id="mobileBottomNav">
     <button class="mob-nav-btn active" id="mobNavHome" onclick="goHome()">
       <span>🏠</span><small>Home</small>
@@ -202,13 +218,30 @@
     <button class="mob-nav-btn" id="mobNavParties" onclick="openPartiesDrawer()">
       <span>🧭</span><small>Parties</small>
     </button>
-    <button class="mob-nav-btn" id="mobNavAlerts" onclick="openNotifDrawer()">
-      <span>🔔</span><small>Alerts</small>
+    <button class="mob-nav-btn" id="mobNavMenu" onclick="openSideMenu()">
+      <span>☰</span><small>Menu</small>
     </button>
   </nav>
 
   <!-- DRAWER BACKDROP -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeAllDrawers()"></div>
+
+  <!-- SLIDE-OUT SIDE NAVIGATION MENU (SETTINGS, LOGS, REPORTS, DMs, ALERTS, HELP, TERMS, ADMIN) -->
+  <aside class="drawer left side-menu-drawer" id="sideMenuDrawer">
+    <div class="drawer-head">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0">
+        <div class="brand-mark brand-mark-img" style="width:32px;height:32px">
+          <img src="icons/icon-192.png" alt="Creature Cartography" />
+        </div>
+        <div style="min-width:0">
+          <div style="font-weight:800;font-size:14px">Field Menu</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.0</div>
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
+    </div>
+    <div class="drawer-body side-menu-body" id="sideMenuContent"></div>
+  </aside>
 
   <!-- HUNTING PARTIES DRAWER -->
   <aside class="drawer left" id="partiesDrawer">

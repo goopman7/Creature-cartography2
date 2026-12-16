@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v4 — ENCYCLOPEDIC BESTIARY, LEXICON & GLOBAL ATLAS
+ * CREATURE CARTOGRAPHY v6 — ENCYCLOPEDIC BESTIARY, LEXICON & GLOBAL ATLAS
  * ============================================================================
  * - 10 Catalogued Dossiers (including Haunted Locations + Spirits Sub-Cards)
  * - Deep Bestiary Monographs (Georgia Werewolf, Old Green Eyes, Arabian Ghul, etc.)
@@ -9,6 +9,103 @@
 
 window.CC_DATA = {
   PARTY_ROLES: ['Leader', 'Scout', 'Tracker', 'Archivist', 'Comms', 'Guard', 'Recon'],
+
+  AVATAR_PRESETS: [
+  {
+    "id": "compass",
+    "name": "Atlas Compass",
+    "bg": "#0b192c",
+    "accent": "#38bdf8",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#0b192c\"/><circle cx=\"32\" cy=\"32\" r=\"23\" stroke=\"#38bdf8\" stroke-width=\"2\" stroke-opacity=\"0.7\"/><circle cx=\"32\" cy=\"32\" r=\"16\" stroke=\"#38bdf8\" stroke-width=\"1\" stroke-dasharray=\"3 3\" stroke-opacity=\"0.5\"/><path d=\"M32 10v6M32 48v6M10 32h6M48 32h6\" stroke=\"#7dd3fc\" stroke-width=\"2\" stroke-linecap=\"round\"/><polygon points=\"32,16 37,32 32,48 27,32\" fill=\"#38bdf8\" fill-opacity=\"0.25\" stroke=\"#38bdf8\" stroke-width=\"2\"/><polygon points=\"32,16 36,32 28,32\" fill=\"#f59e0b\"/><circle cx=\"32\" cy=\"32\" r=\"3\" fill=\"#fff\"/></svg>"
+  },
+  {
+    "id": "mothman",
+    "name": "Crimson Mothman",
+    "bg": "#1a0b10",
+    "accent": "#ef4444",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#1a0b10\"/><circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"#ef4444\" fill-opacity=\"0.09\"/><path d=\"M32 26C24 16 10 15 8 27c0 9 11 14 17 14l2 11h10l2-11c6 0 17-5 17-14-2-12-16-11-24-1z\" fill=\"#2b1218\" stroke=\"#ef4444\" stroke-width=\"2.2\"/><circle cx=\"27\" cy=\"30\" r=\"3.2\" fill=\"#ff3b3b\"/><circle cx=\"37\" cy=\"30\" r=\"3.2\" fill=\"#ff3b3b\"/><path d=\"M28 21l-4-6M36 21l4-6\" stroke=\"#fca5a5\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "sasquatch",
+    "name": "Pinewood Scout",
+    "bg": "#091c12",
+    "accent": "#22c55e",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#091c12\"/><path d=\"M12 46l8-16 6 10 10-20 12 26H12z\" fill=\"#14532d\" fill-opacity=\"0.55\"/><path d=\"M23 47c-2-9 1-21 9-23 8 2 11 14 9 23-2 6-5 9-9 9s-7-3-9-9z\" fill=\"#22c55e\" fill-opacity=\"0.28\" stroke=\"#22c55e\" stroke-width=\"2.2\"/><circle cx=\"24\" cy=\"18\" r=\"2.7\" fill=\"#4ade80\"/><circle cx=\"30\" cy=\"15\" r=\"3\" fill=\"#4ade80\"/><circle cx=\"36\" cy=\"16\" r=\"2.6\" fill=\"#4ade80\"/><circle cx=\"42\" cy=\"20\" r=\"2.2\" fill=\"#4ade80\"/></svg>"
+  },
+  {
+    "id": "dogman",
+    "name": "Timber Hound",
+    "bg": "#1d1307",
+    "accent": "#f59e0b",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#1d1307\"/><path d=\"M17 15l8 11h14l8-11 2 20-10 16H25L15 35l2-20z\" fill=\"#451a03\" fill-opacity=\"0.65\" stroke=\"#f59e0b\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><circle cx=\"25\" cy=\"33\" r=\"3\" fill=\"#fbbf24\"/><circle cx=\"39\" cy=\"33\" r=\"3\" fill=\"#fbbf24\"/><path d=\"M28 43l4 3 4-3\" stroke=\"#fde68a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+  },
+  {
+    "id": "lantern",
+    "name": "Night Lantern",
+    "bg": "#1b1409",
+    "accent": "#fbbf24",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#1b1409\"/><circle cx=\"32\" cy=\"34\" r=\"20\" fill=\"#f59e0b\" fill-opacity=\"0.16\"/><path d=\"M24 20h16l3 24H21l3-24z\" fill=\"#fbbf24\" fill-opacity=\"0.24\" stroke=\"#fbbf24\" stroke-width=\"2.2\"/><path d=\"M25 18c0-4 3-6 7-6s7 2 7 6\" stroke=\"#fde68a\" stroke-width=\"2.2\"/><path d=\"M19 46h26M22 20h20\" stroke=\"#f59e0b\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><path d=\"M32 27c3 4 4 7 0 11-4-4-3-7 0-11z\" fill=\"#fef08a\"/></svg>"
+  },
+  {
+    "id": "specter",
+    "name": "Spectral Wisp",
+    "bg": "#150c24",
+    "accent": "#a855f7",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#150c24\"/><circle cx=\"32\" cy=\"30\" r=\"22\" fill=\"#a855f7\" fill-opacity=\"0.14\"/><path d=\"M32 13c-10 0-16 7-16 18v19l5-4 5 4 6-4 6 4 5-4 5 4V31c0-11-6-18-16-18z\" fill=\"#a855f7\" fill-opacity=\"0.28\" stroke=\"#c084fc\" stroke-width=\"2.2\"/><circle cx=\"26\" cy=\"30\" r=\"2.8\" fill=\"#f3e8ff\"/><circle cx=\"38\" cy=\"30\" r=\"2.8\" fill=\"#f3e8ff\"/></svg>"
+  },
+  {
+    "id": "uap",
+    "name": "Sky Radar UAP",
+    "bg": "#081822",
+    "accent": "#06b6d4",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#081822\"/><path d=\"M22 39l-8 15h36l-8-15\" fill=\"#06b6d4\" fill-opacity=\"0.16\"/><ellipse cx=\"32\" cy=\"33\" rx=\"20\" ry=\"7\" fill=\"#06b6d4\" fill-opacity=\"0.28\" stroke=\"#22d3ee\" stroke-width=\"2.2\"/><path d=\"M22 30c2-8 18-8 20 0\" stroke=\"#a5f3fc\" stroke-width=\"2.2\"/><circle cx=\"21\" cy=\"34\" r=\"2\" fill=\"#fff\"/><circle cx=\"32\" cy=\"36\" r=\"2\" fill=\"#fff\"/><circle cx=\"43\" cy=\"34\" r=\"2\" fill=\"#fff\"/></svg>"
+  },
+  {
+    "id": "owl",
+    "name": "Night Owl",
+    "bg": "#111622",
+    "accent": "#eab308",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#111622\"/><path d=\"M18 17l7 6h14l7-6-1 22c0 9-6 14-13 14s-13-5-13-14l-1-22z\" fill=\"#1e293b\" stroke=\"#eab308\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><circle cx=\"25\" cy=\"31\" r=\"5\" fill=\"#0f172a\" stroke=\"#facc15\" stroke-width=\"2\"/><circle cx=\"39\" cy=\"31\" r=\"5\" fill=\"#0f172a\" stroke=\"#facc15\" stroke-width=\"2\"/><circle cx=\"25\" cy=\"31\" r=\"2\" fill=\"#fef08a\"/><circle cx=\"39\" cy=\"31\" r=\"2\" fill=\"#fef08a\"/><polygon points=\"32,35 29,41 35,41\" fill=\"#f59e0b\"/></svg>"
+  },
+  {
+    "id": "leviathan",
+    "name": "Abyssal Serpent",
+    "bg": "#081426",
+    "accent": "#3b82f6",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#081426\"/><path d=\"M12 41c5-11 11-11 15 0 5-13 11-13 15 0 4-9 6-22 11-22 3 0 4 4 1 6\" stroke=\"#60a5fa\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 47c7 4 15-4 22 0s15-4 22 0\" stroke=\"#93c5fd\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"51\" cy=\"21\" r=\"2\" fill=\"#eff6ff\"/></svg>"
+  },
+  {
+    "id": "luna",
+    "name": "Fae Luna Moth",
+    "bg": "#1f0c1b",
+    "accent": "#ec4899",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#1f0c1b\"/><path d=\"M32 32C19 15 9 19 13 30c3 7 11 6 19 2zm0 0c13-17 23-13 19-2-3 7-11 6-19 2z\" fill=\"#ec4899\" fill-opacity=\"0.28\" stroke=\"#f472b6\" stroke-width=\"2.1\"/><path d=\"M32 32c-9 4-13 13-7 17 4 3 7-5 7-17zm0 0c9 4 13 13 7 17-4 3-7-5-7-17z\" fill=\"#db2777\" fill-opacity=\"0.25\" stroke=\"#f9a8d4\" stroke-width=\"1.9\"/><circle cx=\"32\" cy=\"21\" r=\"3.5\" fill=\"#fbcfe8\"/></svg>"
+  },
+  {
+    "id": "thermal",
+    "name": "Thermal Recon",
+    "bg": "#140b24",
+    "accent": "#fb7185",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#140b24\"/><circle cx=\"32\" cy=\"32\" r=\"21\" stroke=\"#fb7185\" stroke-width=\"1.8\" stroke-dasharray=\"5 4\"/><path d=\"M32 14a10 10 0 0 1 10 10c0 4-2 7-5 9l7 15H20l7-15c-3-2-5-5-5-9a10 10 0 0 1 10-10z\" fill=\"#f59e0b\" fill-opacity=\"0.32\" stroke=\"#fde047\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"24\" r=\"4\" fill=\"#ef4444\"/><path d=\"M12 32h8M44 32h8M32 10v6M32 48v6\" stroke=\"#38bdf8\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>"
+  },
+  {
+    "id": "relic",
+    "name": "Field Archivist",
+    "bg": "#12171f",
+    "accent": "#94a3b8",
+    "svg": "<svg viewBox=\"0 0 64 64\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"32\" fill=\"#12171f\"/><path d=\"M32 11l17 8v13c0 11-7 18-17 22-10-4-17-11-17-22V19l17-8z\" fill=\"#1e293b\" stroke=\"#94a3b8\" stroke-width=\"2.2\"/><circle cx=\"32\" cy=\"31\" r=\"8\" stroke=\"#f59e0b\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"31\" r=\"3\" fill=\"#38bdf8\"/><path d=\"M22 31h20\" stroke=\"#f59e0b\" stroke-width=\"1.5\" stroke-opacity=\"0.6\"/></svg>"
+  }
+],
+
+  PIN_REPORT_REASONS: [
+  "Doxxing / Private Residence or Personal Info",
+  "Trespassing / Restricted or Dangerous Property",
+  "Copyright Infringement / Stolen Media",
+  "Spam / Hoax / Map Misuse",
+  "Harassment / Threats / Inappropriate Content",
+  "Inaccurate Coordinates or Historical Error"
+],
+
 
   CATEGORIES: [
   {
@@ -798,19 +895,19 @@ window.CC_DATA = {
   ],
 
   SEED_AGENTS: [
-    { id: 'nightscout', handle: '@NightScout', name: 'Lead Developer (You)', initials: 'NS', color: '#0284c7', region: 'North Georgia / Appalachia', gear: 'FLIR Thermal, K-II EMF Meter, Parabolic Mic', bio: 'App founder & field cartographer mapping Appalachian ridges and nocturnal anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'night_owl', isAdmin: true, isBanned: false, banReason: '', baseUpvotes: 14, baseReports: 3, baseUncatReports: 0, baseLogs: 3, baseHours: 14 },
-    { id: 'pointpleasant_v', handle: '@BridgeWatchWV', name: 'Valerie Mercer', initials: 'VM', color: '#ef4444', region: 'Point Pleasant, WV', gear: 'Night-Vision Monocular, Geiger Counter, Trail Cams', bio: 'Tracking Ohio River Valley winged anomalies and TNT bunker EMF spikes.', isPrivate: false, accessGranted: true, equippedTitle: 'crowd_verified', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 42, baseReports: 9, baseUncatReports: 2, baseLogs: 11, baseHours: 54 },
-    { id: 'cascadia_pine', handle: '@CascadiaPine', name: 'Marcus Hale', initials: 'MH', color: '#22c55e', region: 'Humboldt County, CA', gear: 'Plaster Casting Kit, Acoustic Recorder, Topo GPS', bio: 'Former timber cruiser documenting bipedal trackways and wood knocks.', isPrivate: false, accessGranted: true, equippedTitle: 'deep_woods', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 58, baseReports: 12, baseUncatReports: 1, baseLogs: 14, baseHours: 82 },
-    { id: 'greatlakes_recon', handle: '@GreatLakesRecon', name: 'Devon Kowalski', initials: 'DK', color: '#f59e0b', region: 'Elkhorn, WI', gear: 'Thermal Scope, Dash Array, Audio Lures', bio: 'Private researcher cataloging Bray Road and Michigan bipedal canid sightings.', isPrivate: true, accessGranted: false, equippedTitle: 'myth_hunter', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 39, baseReports: 7, baseUncatReports: 1, baseLogs: 9, baseHours: 47 },
-    { id: 'waverly_echo', handle: '@WaverlyEcho', name: 'Elena Vance', initials: 'EV', color: '#a855f7', region: 'Louisville, KY', gear: 'REM-Pod, Full-Spectrum Camera, Spirit Box', bio: 'Spectral acoustics analyst mapping cold-spot corridors.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 31, baseReports: 6, baseUncatReports: 0, baseLogs: 12, baseHours: 49 },
-    { id: 'skywatch_alpha', handle: '@SkywatchAlpha', name: 'Lt. Ray Alvarez', initials: 'RA', color: '#38bdf8', region: 'Sedona, AZ', gear: 'ADS-B Receiver, Dual IR Telescope, SDR', bio: 'Restricted dossier. Logging high-altitude luminous formations.', isPrivate: true, accessGranted: false, equippedTitle: 'field_commander', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 81, baseReports: 16, baseUncatReports: 3, baseLogs: 18, baseHours: 112 },
-    { id: 'highland_mist', handle: '@HighlandMist', name: 'Fiona MacLeod', initials: 'FM', color: '#ec4899', region: 'Isle of Skye, Scotland', gear: 'Binaural Field Mic, Compass', bio: 'Folklore archivist recording liminal glen acoustics and loch wakes.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 27, baseReports: 5, baseUncatReports: 1, baseLogs: 8, baseHours: 31 },
-    { id: 'sonar_drift', handle: '@SonarDrift', name: 'Capt. Owen Briggs', initials: 'OB', color: '#3b82f6', region: 'Darien, GA', gear: 'Side-Scan Sonar, Hydrophone Rig, Drone', bio: 'Marine surveyor investigating Altamaha tidal river anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'uncat_pioneer', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 46, baseReports: 10, baseUncatReports: 4, baseLogs: 10, baseHours: 64 },
-    { id: 'basin_zero', handle: '@BasinZero', name: 'Tessa Holbrook', initials: 'TH', color: '#eab308', region: 'Vernal, UT', gear: 'TriField Meter, RF Spectrum Analyzer', bio: 'Tracking Uinta Basin high-strangeness and localized magnetic anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'field_commander', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 63, baseReports: 11, baseUncatReports: 2, baseLogs: 13, baseHours: 73 },
-    { id: 'pinebarrens_j', handle: '@PineBarrensScout', name: 'Gabe Morales', initials: 'GM', color: '#d97706', region: 'Wharton Forest, NJ', gear: 'Motion IR Cams, Hoof Cast Kit', bio: 'Patrolling South Jersey cedar swamps for uncatalogued sightings.', isPrivate: false, accessGranted: true, equippedTitle: 'uncat_pioneer', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 22, baseReports: 5, baseUncatReports: 3, baseLogs: 5, baseHours: 24 },
-    { id: 'nordic_anomaly', handle: '@NordicAnomaly', name: 'Soren Lindqvist', initials: 'SL', color: '#06b6d4', region: 'Hessdalen, Norway', gear: 'All-Sky Optical Rig, Magnetometer', bio: 'Private Scandinavian observatory tracking atmospheric plasma orbs.', isPrivate: true, accessGranted: false, equippedTitle: 'night_owl', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 33, baseReports: 7, baseUncatReports: 1, baseLogs: 9, baseHours: 45 },
-    { id: 'blue_ridge_k', handle: '@BlueRidgeEcho', name: 'Hannah Boone', initials: 'HB', color: '#10b981', region: 'Asheville, NC', gear: 'Thermal Monocular, Ham Radio', bio: 'Documenting Pisgah National Forest anomalies and ridge trackways.', isPrivate: false, accessGranted: true, equippedTitle: 'cartographer_eye', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 19, baseReports: 5, baseUncatReports: 1, baseLogs: 6, baseHours: 22 },
-    { id: 'cc_archives', handle: '@AtlasArchives', name: 'Global Field Archives', initials: 'AA', color: '#64748b', region: 'Global Historical Registry', gear: 'Primary Case Files, Newspaper Microfilm, Sonar & Photo Plates', bio: 'Preloaded historical and corroborated modern sighting records verified for the global map.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 120, baseReports: 38, baseUncatReports: 14, baseLogs: 0, baseHours: 0 }
+    { id: 'nightscout', avatarPreset: 'compass', handle: '@NightScout', name: 'Lead Developer (You)', initials: 'NS', color: '#0284c7', region: 'North Georgia / Appalachia', gear: 'FLIR Thermal, K-II EMF Meter, Parabolic Mic', bio: 'App founder & field cartographer mapping Appalachian ridges and nocturnal anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'night_owl', isAdmin: true, isBanned: false, banReason: '', baseUpvotes: 14, baseReports: 3, baseUncatReports: 0, baseLogs: 3, baseHours: 14 },
+    { id: 'pointpleasant_v', avatarPreset: 'mothman', handle: '@BridgeWatchWV', name: 'Valerie Mercer', initials: 'VM', color: '#ef4444', region: 'Point Pleasant, WV', gear: 'Night-Vision Monocular, Geiger Counter, Trail Cams', bio: 'Tracking Ohio River Valley winged anomalies and TNT bunker EMF spikes.', isPrivate: false, accessGranted: true, equippedTitle: 'crowd_verified', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 42, baseReports: 9, baseUncatReports: 2, baseLogs: 11, baseHours: 54 },
+    { id: 'cascadia_pine', avatarPreset: 'sasquatch', handle: '@CascadiaPine', name: 'Marcus Hale', initials: 'MH', color: '#22c55e', region: 'Humboldt County, CA', gear: 'Plaster Casting Kit, Acoustic Recorder, Topo GPS', bio: 'Former timber cruiser documenting bipedal trackways and wood knocks.', isPrivate: false, accessGranted: true, equippedTitle: 'deep_woods', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 58, baseReports: 12, baseUncatReports: 1, baseLogs: 14, baseHours: 82 },
+    { id: 'greatlakes_recon', avatarPreset: 'dogman', handle: '@GreatLakesRecon', name: 'Devon Kowalski', initials: 'DK', color: '#f59e0b', region: 'Elkhorn, WI', gear: 'Thermal Scope, Dash Array, Audio Lures', bio: 'Private researcher cataloging Bray Road and Michigan bipedal canid sightings.', isPrivate: true, accessGranted: false, equippedTitle: 'myth_hunter', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 39, baseReports: 7, baseUncatReports: 1, baseLogs: 9, baseHours: 47 },
+    { id: 'waverly_echo', avatarPreset: 'specter', handle: '@WaverlyEcho', name: 'Elena Vance', initials: 'EV', color: '#a855f7', region: 'Louisville, KY', gear: 'REM-Pod, Full-Spectrum Camera, Spirit Box', bio: 'Spectral acoustics analyst mapping cold-spot corridors.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 31, baseReports: 6, baseUncatReports: 0, baseLogs: 12, baseHours: 49 },
+    { id: 'skywatch_alpha', avatarPreset: 'uap', handle: '@SkywatchAlpha', name: 'Lt. Ray Alvarez', initials: 'RA', color: '#38bdf8', region: 'Sedona, AZ', gear: 'ADS-B Receiver, Dual IR Telescope, SDR', bio: 'Restricted dossier. Logging high-altitude luminous formations.', isPrivate: true, accessGranted: false, equippedTitle: 'field_commander', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 81, baseReports: 16, baseUncatReports: 3, baseLogs: 18, baseHours: 112 },
+    { id: 'highland_mist', avatarPreset: 'luna', handle: '@HighlandMist', name: 'Fiona MacLeod', initials: 'FM', color: '#ec4899', region: 'Isle of Skye, Scotland', gear: 'Binaural Field Mic, Compass', bio: 'Folklore archivist recording liminal glen acoustics and loch wakes.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 27, baseReports: 5, baseUncatReports: 1, baseLogs: 8, baseHours: 31 },
+    { id: 'sonar_drift', avatarPreset: 'leviathan', handle: '@SonarDrift', name: 'Capt. Owen Briggs', initials: 'OB', color: '#3b82f6', region: 'Darien, GA', gear: 'Side-Scan Sonar, Hydrophone Rig, Drone', bio: 'Marine surveyor investigating Altamaha tidal river anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'uncat_pioneer', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 46, baseReports: 10, baseUncatReports: 4, baseLogs: 10, baseHours: 64 },
+    { id: 'basin_zero', avatarPreset: 'thermal', handle: '@BasinZero', name: 'Tessa Holbrook', initials: 'TH', color: '#eab308', region: 'Vernal, UT', gear: 'TriField Meter, RF Spectrum Analyzer', bio: 'Tracking Uinta Basin high-strangeness and localized magnetic anomalies.', isPrivate: false, accessGranted: true, equippedTitle: 'field_commander', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 63, baseReports: 11, baseUncatReports: 2, baseLogs: 13, baseHours: 73 },
+    { id: 'pinebarrens_j', avatarPreset: 'lantern', handle: '@PineBarrensScout', name: 'Gabe Morales', initials: 'GM', color: '#d97706', region: 'Wharton Forest, NJ', gear: 'Motion IR Cams, Hoof Cast Kit', bio: 'Patrolling South Jersey cedar swamps for uncatalogued sightings.', isPrivate: false, accessGranted: true, equippedTitle: 'uncat_pioneer', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 22, baseReports: 5, baseUncatReports: 3, baseLogs: 5, baseHours: 24 },
+    { id: 'nordic_anomaly', avatarPreset: 'owl', handle: '@NordicAnomaly', name: 'Soren Lindqvist', initials: 'SL', color: '#06b6d4', region: 'Hessdalen, Norway', gear: 'All-Sky Optical Rig, Magnetometer', bio: 'Private Scandinavian observatory tracking atmospheric plasma orbs.', isPrivate: true, accessGranted: false, equippedTitle: 'night_owl', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 33, baseReports: 7, baseUncatReports: 1, baseLogs: 9, baseHours: 45 },
+    { id: 'blue_ridge_k', avatarPreset: 'sasquatch', handle: '@BlueRidgeEcho', name: 'Hannah Boone', initials: 'HB', color: '#10b981', region: 'Asheville, NC', gear: 'Thermal Monocular, Ham Radio', bio: 'Documenting Pisgah National Forest anomalies and ridge trackways.', isPrivate: false, accessGranted: true, equippedTitle: 'cartographer_eye', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 19, baseReports: 5, baseUncatReports: 1, baseLogs: 6, baseHours: 22 },
+    { id: 'cc_archives', avatarPreset: 'relic', handle: '@AtlasArchives', name: 'Global Field Archives', initials: 'AA', color: '#64748b', region: 'Global Historical Registry', gear: 'Primary Case Files, Newspaper Microfilm, Sonar & Photo Plates', bio: 'Preloaded historical and corroborated modern sighting records verified for the global map.', isPrivate: false, accessGranted: true, equippedTitle: 'chronicler', isAdmin: false, isBanned: false, banReason: '', baseUpvotes: 120, baseReports: 38, baseUncatReports: 14, baseLogs: 0, baseHours: 0 }
   ],
 
 
@@ -2284,9 +2381,9 @@ window.CC_DATA = {
   ],
 
   SEED_LOGS: [
-    { id: 'l1', title: 'Tallulah Gorge Nocturnal Acoustic Sweep', category: 'mothman', location: 'Tallulah Falls, GA', date: '2026-12-03', hours: 5.5, notes: 'Parabolic mic along north overlook; logged metallic chirping at 11:40 PM.' },
-    { id: 'l2', title: 'Blue Ridge Hollows Ridge-Knock Stakeout', category: 'bigfoot', location: 'Blue Ridge, GA', date: '2026-11-27', hours: 4.5, notes: 'Three clear timber knocks returned from west saddle around 2:10 AM.' },
-    { id: 'l3', title: 'Amicalola Creek Twilight Wisp Watch', category: 'faefolk', location: 'Dawsonville, GA', date: '2026-12-06', hours: 4.0, notes: 'Four minutes of total Oz-factor silence with flickering golden sparks.' }
+    { id: 'l1', title: 'Tallulah Gorge Nocturnal Acoustic Sweep', category: 'mothman', location: 'Tallulah Falls, GA', date: '2026-12-03', hours: 5.5, notes: 'Parabolic mic along north overlook; logged metallic chirping at 11:40 PM.', images: [] },
+    { id: 'l2', title: 'Blue Ridge Hollows Ridge-Knock Stakeout', category: 'bigfoot', location: 'Blue Ridge, GA', date: '2026-11-27', hours: 4.5, notes: 'Three clear timber knocks returned from west saddle around 2:10 AM.', images: [] },
+    { id: 'l3', title: 'Amicalola Creek Twilight Wisp Watch', category: 'faefolk', location: 'Dawsonville, GA', date: '2026-12-06', hours: 4.0, notes: 'Four minutes of total Oz-factor silence with flickering golden sparks.', images: [] }
   ],
 
   SEED_DMS: {
