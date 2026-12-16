@@ -1,48 +1,21 @@
-# Creature Cartography — Starter App Base
+# Creature Cartography v3 — Upgrade & Deployment Guide
 
-A clean, modular, zero-build starter codebase for **Creature Cartography** that runs **immediately in Demo Mode** (no server or paid tools needed) and switches seamlessly to **Live Cloud Mode** once you connect a free Supabase project.
+## What's New in v3
+1. **Unified `Ghosts / Demons / Angels` Dossier with 3 Distinct Sub-Cards** — Click the main dossier card or jump straight into **Ghosts**, **Demons**, or **Angels** sub-cards from the Home Screen or inside the Map Dossier Panel. Each sub-card has its own threat rating, lore, strengths, field warnings, non-pop-culture weaknesses, and sub-type sighting filter.
+2. **Lore-Accurate Field Dossiers (Real-Being Framing)** — All 9 catalogued dossiers now include **Documented Strengths**, **Field Safety Warnings**, and **Non-Pop-Culture Weaknesses** (including Fire, traditional folkloric deterrents where historically authentic, or **Currently Unknown** where no verified weakness exists).
+3. **Preloaded Historical & Modern Sightings + Card-Style Map Popups** — 45+ historical (1764–2007) and modern (2022–2026) sightings with bespoke atmospheric field-evidence visuals load automatically on BOTH Demo Mode and Live Cloud Mode alongside live user sightings, complete with photo upload / image URL support on new reports.
+4. **Live Auto-Updating Global Map** — Supabase Realtime syncs `sightings`, `sighting_upvotes`, `sighting_flags`, `hunting_parties`, `party_members`, `party_messages`, and `direct_messages` live without resetting your map view.
+5. **Hunting Party Creator & Thread Management**:
+   - **Members in Group Roster** right inside the party thread with member roles, clickable profiles, and 1-click **💬 DM** buttons from both the roster and chat messages.
+   - **Creator / Leader Controls**: Edit Party Details (name, region, target, staging coordinates, description, Public vs. Invite-Only, regenerate invite code, disband party), set/edit the **Pinned Thread Topic**, assign **Member Roles**, approve/deny join requests, **Remove (kick)** members, **⛔ Ban & ✅ Unban** users from the party (enforced in Supabase RLS so banned users cannot rejoin, use the invite code, or read/post in the thread), and edit/delete messages.
+6. **Profile Editing & Private Access Request Approvals** — Edit your own Display Name, Region, Field Gear, and Bio, view active Hunting Parties on profiles, and approve/deny incoming private profile access requests.
 
-## Folder Structure (Easy to Edit)
-
-| File | What It Controls |
-| :--- | :--- |
-| `config.js` | **Paste your Supabase URL & Publishable Key here** to go from Demo Mode to Live Cloud Mode. |
-| `data.js` | All **9 Cryptid Dossiers**, lore, SVG icons, **5 Ranks**, **8 Titles**, and Demo Mode seed data. Edit this to add new cryptids or tweak rank requirements! |
-| `styles.css` | Colors, dark topographic background, responsive mobile layout. Change the CSS variables at the top to re-theme the whole app. |
-| `index.html` | Page layout (Header, Home Screen, Map View, Hunting Parties Drawer, DM Drawer, Modals). |
-| `app.js` | Full app logic: Map, Upvotes, Private Accounts, Invite-Only Parties, Realtime Chat, Field Logbook, and Admin Moderation Console. |
-| `supabase-schema.sql` | One-click SQL script that creates all database tables, Row Level Security (RLS) policies, Admin ban/delete rules, and Realtime chat in Supabase. |
-
----
-
-## Step 1: Test & Edit Locally First (0 Setup)
-1. Unzip `creature-cartography-starter.zip`.
-2. Double-click `index.html` (or open the folder in **VS Code** with the free **Live Server** extension, or upload the folder to **Firebase Studio** / **Replit** / **GitHub**).
-3. It boots straight into **Demo Mode** as `@NightScout` with **Admin** access enabled so you can test the map, party chats, private accounts, logbook, ranks, titles, and the **🛡️ Admin Moderation Console** (flagged reports, delete sightings, ban/unban accounts).
-
----
-
-## Step 2: Connect Free Live Data (Supabase)
-When you want real user accounts, shared sightings across phones, live Realtime chat, and real Admin moderation:
-
-1. Create a free account & project at **https://supabase.com**.
-2. In your Supabase Dashboard, open **SQL Editor → New Query**.
-3. Copy and paste the entire contents of `supabase-schema.sql` and click **Run**.
-4. Open **Settings → API Keys** (or click the **Connect** button at the top of your Supabase project) and copy:
-   - Your **Project URL** (`https://xxxxx.supabase.co`)
-   - Your **Publishable Key** (`sb_publishable_...`) — *Never paste your Secret key into frontend code!*
-5. Paste both values into `config.js` and save.
-6. Refresh `index.html` — the header badge will switch from **Demo Mode** to **Live Cloud**.
-7. Click **Sign In → Create Account** inside the app to register your own account.
-8. To unlock the **🛡️ Admin** button for your real account, run this one line in Supabase's **SQL Editor** (replacing `@YourHandle` with the handle you signed up with):
-   ```sql
-   update public.profiles set is_admin = true where handle = '@YourHandle';
-   ```
-9. Refresh the app — the **🛡️ Admin** moderation console is now locked strictly to your account and enforced by Supabase database security rules.
-
----
-
-## Step 3: Publish Live Whenever You're Ready ($0)
-1. Push this folder to a free **GitHub** repository.
-2. Import that repository into **Vercel** (`vercel.com/new`) or enable **GitHub Pages**.
-3. Every time you edit a file and save/push it, your live phone link updates automatically in ~30 seconds.
+## How to Deploy on Your Laptop (3 Fast Steps)
+1. **Run `supabase-schema.sql` in Supabase**:
+   - Open your Supabase Dashboard → **SQL Editor → New Query**.
+   - Paste the entire contents of `supabase-schema.sql` and click **Run**.
+   - It uses `add column if not exists` and `drop policy if exists`, so it safely upgrades your existing database without touching your account or existing parties.
+2. **Replace the files in `D:\creature cartography`**:
+   - Extract this ZIP into your `D:\creature cartography` folder and overwrite the old files (`config.js` already has your live Supabase URL and Publishable Key!).
+3. **Push to GitHub**:
+   - Commit and push your updated files to GitHub — Vercel will auto-deploy `creature-cartography2.vercel.app` in ~30 seconds.

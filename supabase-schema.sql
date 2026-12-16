@@ -1,16 +1,17 @@
 -- ============================================================================
--- CREATURE CARTOGRAPHY — SUPABASE DATABASE SCHEMA & SECURITY POLICIES
+-- CREATURE CARTOGRAPHY v3 — SUPABASE SCHEMA, MIGRATION & SECURITY POLICIES
 -- ============================================================================
+-- SAFE TO RUN ON AN EXISTING DATABASE (preserves your account & parties!).
 -- How to run:
--- 1. Open your Supabase Dashboard -> SQL Editor -> New Query
+-- 1. Open Supabase Dashboard -> SQL Editor -> New Query
 -- 2. Paste this ENTIRE file and click "Run"
--- 3. Sign up inside your app, then promote yourself to Admin by running:
+-- 3. Promote yourself to Admin (if not already):
 --      update public.profiles set is_admin = true where handle = '@YourHandle';
 -- ============================================================================
 
 create extension if not exists pgcrypto;
 
--- 1. PROFILES (1-to-1 with Supabase Auth users)
+-- 1. PROFILES
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   handle text unique not null,
@@ -35,6 +36,7 @@ create table if not exists public.sightings (
   id uuid primary key default gen_random_uuid(),
   agent_id uuid not null references public.profiles(id) on delete cascade,
   category text not null,
+  sub_type text,
   uncat_name text,
   title text not null,
   location text not null,
@@ -42,8 +44,13 @@ create table if not exists public.sightings (
   lng double precision not null,
   sighting_date date not null default current_date,
   description text not null,
+  image_url text,
   created_at timestamptz not null default now()
 );
+
+-- Safe migrations for existing sightings table
+alter table public.sightings add column if not exists sub_type text;
+alter table public.sightings add column if not exists image_url text;
 
 -- 3. SIGHTING UPVOTES
 create table if not exists public.sighting_upvotes (
@@ -75,7 +82,7 @@ create table if not exists public.field_logs (
   created_at timestamptz not null default now()
 );
 
--- 6. HUNTING PARTIES (PUBLIC + INVITE-ONLY)
+-- 6. HUNTING PARTIES (PUBLIC + INVITE-ONLY + PINNED THREAD TOPIC)
 create table if not exists public.hunting_parties (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -87,19 +94,50 @@ create table if not exists public.hunting_parties (
   invite_only boolean not null default false,
   invite_code text,
   description text not null,
+  pinned_topic text,
   created_at timestamptz not null default now()
 );
 
--- 7. PARTY MEMBERS & INVITE REQUESTS
+alter table public.hunting_parties add column if not exists pinned_topic text;
+
+-- 7. PARTY MEMBERS, ROLES & PARTY-LEVEL BANS
 create table if not exists public.party_members (
   party_id uuid not null references public.hunting_parties(id) on delete cascade,
   agent_id uuid not null references public.profiles(id) on delete cascade,
-  status text not null default 'member' check (status in ('member', 'pending')),
+  status text not null default 'member' check (status in ('member', 'pending', 'banned')),
+  role text not null default 'Scout',
+  ban_reason text,
   joined_at timestamptz not null default now(),
   primary key (party_id, agent_id)
 );
 
--- 8. PARTY CHAT MESSAGES
+alter table public.party_members add column if not exists role text not null default 'Scout';
+alter table public.party_members add column if not exists ban_reason text;
+
+-- Safely upgrade existing party_members status check constraint to allow 'banned'
+do $$
+declare
+  con_name text;
+begin
+  for con_name in
+    select c.conname
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'party_members'
+      and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ilike '%status%'
+  loop
+    execute format('alter table public.party_members drop constraint %I', con_name);
+  end loop;
+
+  alter table public.party_members
+    add constraint party_members_status_check
+    check (status in ('member', 'pending', 'banned'));
+end $$;
+
+-- 8. PARTY CHAT MESSAGES (WITH EDIT SUPPORT)
 create table if not exists public.party_messages (
   id uuid primary key default gen_random_uuid(),
   party_id uuid not null references public.hunting_parties(id) on delete cascade,
@@ -108,8 +146,11 @@ create table if not exists public.party_messages (
   coord_lat double precision,
   coord_lng double precision,
   coord_label text,
+  edited_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table public.party_messages add column if not exists edited_at timestamptz;
 
 -- 9. DIRECT MESSAGES (1-ON-1)
 create table if not exists public.direct_messages (
@@ -191,6 +232,58 @@ as $$
   );
 $$;
 
+create or replace function public.is_banned_from_party(p_party_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.party_members
+    where party_id = p_party_id
+      and agent_id = auth.uid()
+      and status = 'banned'
+  );
+$$;
+
+-- Server-verified invite code join for invite-only hunting parties (blocks party-banned users)
+create or replace function public.join_party_with_code(p_party_id uuid, p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  matched boolean;
+begin
+  if auth.uid() is null or not public.is_not_banned() or public.is_banned_from_party(p_party_id) then
+    return false;
+  end if;
+
+  select exists (
+    select 1 from public.hunting_parties
+    where id = p_party_id
+      and (
+        invite_only = false
+        or upper(trim(coalesce(invite_code, ''))) = upper(trim(coalesce(p_code, '')))
+      )
+  ) into matched;
+
+  if not matched then
+    return false;
+  end if;
+
+  insert into public.party_members (party_id, agent_id, status, role, ban_reason)
+  values (p_party_id, auth.uid(), 'member', 'Scout', null)
+  on conflict (party_id, agent_id)
+  do update set status = 'member', ban_reason = null
+  where public.party_members.status <> 'banned';
+
+  return true;
+end;
+$$;
+
 -- ============================================================================
 -- TRIGGERS: AUTO-CREATE PROFILE, PROTECT ADMIN COLUMNS, SYNC LOG STATS
 -- ============================================================================
@@ -226,7 +319,6 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Prevent regular users from promoting themselves to admin or unbanning themselves
 create or replace function public.protect_admin_columns()
 returns trigger
 language plpgsql
@@ -248,7 +340,6 @@ create trigger trg_protect_admin_columns
   before update on public.profiles
   for each row execute function public.protect_admin_columns();
 
--- Keep total_logs & total_hours synced on profiles when field_logs change
 create or replace function public.sync_profile_log_stats()
 returns trigger
 language plpgsql
@@ -274,7 +365,7 @@ create trigger trg_sync_profile_log_stats
   for each row execute function public.sync_profile_log_stats();
 
 -- ============================================================================
--- ROW LEVEL SECURITY (RLS) POLICIES
+-- ROW LEVEL SECURITY (RLS) POLICIES (IDEMPOTENT)
 -- ============================================================================
 
 alter table public.profiles enable row level security;
@@ -289,90 +380,192 @@ alter table public.direct_messages enable row level security;
 alter table public.profile_access_requests enable row level security;
 
 -- PROFILES
+drop policy if exists "Profiles readable by everyone" on public.profiles;
 create policy "Profiles readable by everyone" on public.profiles
   for select using (true);
+
+drop policy if exists "Users update own profile or admin updates any" on public.profiles;
 create policy "Users update own profile or admin updates any" on public.profiles
   for update using (auth.uid() = id or public.is_admin());
 
 -- SIGHTINGS
+drop policy if exists "Sightings readable by everyone" on public.sightings;
 create policy "Sightings readable by everyone" on public.sightings
   for select using (true);
+
+drop policy if exists "Active users can create sightings" on public.sightings;
 create policy "Active users can create sightings" on public.sightings
   for insert with check (auth.uid() = agent_id and public.is_not_banned());
+
+drop policy if exists "Authors or admins can delete sightings" on public.sightings;
 create policy "Authors or admins can delete sightings" on public.sightings
   for delete using (auth.uid() = agent_id or public.is_admin());
 
 -- UPVOTES
+drop policy if exists "Upvotes readable by everyone" on public.sighting_upvotes;
 create policy "Upvotes readable by everyone" on public.sighting_upvotes
   for select using (true);
+
+drop policy if exists "Active users can upvote" on public.sighting_upvotes;
 create policy "Active users can upvote" on public.sighting_upvotes
   for insert with check (auth.uid() = user_id and public.is_not_banned());
+
+drop policy if exists "Users remove own upvotes" on public.sighting_upvotes;
 create policy "Users remove own upvotes" on public.sighting_upvotes
   for delete using (auth.uid() = user_id);
 
 -- FLAGS
+drop policy if exists "Admins and reporters view flags" on public.sighting_flags;
 create policy "Admins and reporters view flags" on public.sighting_flags
   for select using (public.is_admin() or auth.uid() = reporter_id);
+
+drop policy if exists "Active users can flag sightings" on public.sighting_flags;
 create policy "Active users can flag sightings" on public.sighting_flags
   for insert with check (auth.uid() = reporter_id and public.is_not_banned());
+
+drop policy if exists "Admins can clear flags" on public.sighting_flags;
 create policy "Admins can clear flags" on public.sighting_flags
   for delete using (public.is_admin());
 
--- FIELD LOGS (Private to owner & admins; totals appear publicly via profiles)
+-- FIELD LOGS
+drop policy if exists "Users view own field logs" on public.field_logs;
 create policy "Users view own field logs" on public.field_logs
   for select using (auth.uid() = agent_id or public.is_admin());
+
+drop policy if exists "Active users create field logs" on public.field_logs;
 create policy "Active users create field logs" on public.field_logs
   for insert with check (auth.uid() = agent_id and public.is_not_banned());
+
+drop policy if exists "Users delete own field logs" on public.field_logs;
 create policy "Users delete own field logs" on public.field_logs
   for delete using (auth.uid() = agent_id or public.is_admin());
 
 -- HUNTING PARTIES
+drop policy if exists "Parties readable by everyone" on public.hunting_parties;
 create policy "Parties readable by everyone" on public.hunting_parties
   for select using (true);
+
+drop policy if exists "Active users create hunting parties" on public.hunting_parties;
 create policy "Active users create hunting parties" on public.hunting_parties
   for insert with check (auth.uid() = leader_id and public.is_not_banned());
+
+drop policy if exists "Leaders or admins update parties" on public.hunting_parties;
+create policy "Leaders or admins update parties" on public.hunting_parties
+  for update using (auth.uid() = leader_id or public.is_admin());
+
+drop policy if exists "Leaders or admins delete parties" on public.hunting_parties;
 create policy "Leaders or admins delete parties" on public.hunting_parties
   for delete using (auth.uid() = leader_id or public.is_admin());
 
 -- PARTY MEMBERS
+drop policy if exists "Party memberships readable" on public.party_members;
 create policy "Party memberships readable" on public.party_members
   for select using (true);
+
+drop policy if exists "Active users join or request party" on public.party_members;
 create policy "Active users join or request party" on public.party_members
-  for insert with check (auth.uid() = agent_id and public.is_not_banned());
+  for insert with check (
+    public.is_not_banned()
+    and (
+      (
+        auth.uid() = agent_id
+        and status in ('member', 'pending')
+        and not public.is_banned_from_party(party_id)
+        and (
+          status = 'pending'
+          or public.is_party_leader(party_id)
+          or exists (
+            select 1 from public.hunting_parties hp
+            where hp.id = party_id and hp.invite_only = false
+          )
+        )
+      )
+      or public.is_party_leader(party_id)
+      or public.is_admin()
+    )
+  );
+
+drop policy if exists "Leaders or admins approve members" on public.party_members;
 create policy "Leaders or admins approve members" on public.party_members
   for update using (public.is_party_leader(party_id) or public.is_admin());
+
+drop policy if exists "Members leave or leaders/admins remove" on public.party_members;
 create policy "Members leave or leaders/admins remove" on public.party_members
-  for delete using (auth.uid() = agent_id or public.is_party_leader(party_id) or public.is_admin());
+  for delete using (
+    (auth.uid() = agent_id and status <> 'banned')
+    or public.is_party_leader(party_id)
+    or public.is_admin()
+  );
 
 -- PARTY MESSAGES
+drop policy if exists "Members or admins read party chat" on public.party_messages;
 create policy "Members or admins read party chat" on public.party_messages
-  for select using (public.is_party_member(party_id) or public.is_admin());
+  for select using (public.is_party_member(party_id) or public.is_party_leader(party_id) or public.is_admin());
+
+drop policy if exists "Active party members send messages" on public.party_messages;
 create policy "Active party members send messages" on public.party_messages
-  for insert with check (auth.uid() = agent_id and public.is_not_banned() and public.is_party_member(party_id));
-create policy "Authors or admins delete party messages" on public.party_messages
-  for delete using (auth.uid() = agent_id or public.is_admin());
+  for insert with check (auth.uid() = agent_id and public.is_not_banned() and (public.is_party_member(party_id) or public.is_party_leader(party_id)));
+
+drop policy if exists "Authors edit own party messages" on public.party_messages;
+create policy "Authors edit own party messages" on public.party_messages
+  for update using (auth.uid() = agent_id and public.is_not_banned());
+
+drop policy if exists "Authors or admins delete party messages" on public.party_messages;
+drop policy if exists "Authors leaders or admins delete party messages" on public.party_messages;
+create policy "Authors leaders or admins delete party messages" on public.party_messages
+  for delete using (auth.uid() = agent_id or public.is_party_leader(party_id) or public.is_admin());
 
 -- DIRECT MESSAGES
+drop policy if exists "Participants or admins read DMs" on public.direct_messages;
 create policy "Participants or admins read DMs" on public.direct_messages
   for select using (auth.uid() = sender_id or auth.uid() = recipient_id or public.is_admin());
+
+drop policy if exists "Active users send DMs" on public.direct_messages;
 create policy "Active users send DMs" on public.direct_messages
   for insert with check (auth.uid() = sender_id and public.is_not_banned());
+
+drop policy if exists "Recipients mark DMs read" on public.direct_messages;
 create policy "Recipients mark DMs read" on public.direct_messages
   for update using (auth.uid() = recipient_id);
 
 -- PRIVATE PROFILE ACCESS REQUESTS
+drop policy if exists "Targets and requesters view access requests" on public.profile_access_requests;
 create policy "Targets and requesters view access requests" on public.profile_access_requests
   for select using (auth.uid() = target_agent_id or auth.uid() = requester_id or public.is_admin());
+
+drop policy if exists "Active users request private access" on public.profile_access_requests;
 create policy "Active users request private access" on public.profile_access_requests
   for insert with check (auth.uid() = requester_id and public.is_not_banned());
+
+drop policy if exists "Profile owners approve access" on public.profile_access_requests;
 create policy "Profile owners approve access" on public.profile_access_requests
   for update using (auth.uid() = target_agent_id);
 
+drop policy if exists "Profile owners or requesters delete access requests" on public.profile_access_requests;
+create policy "Profile owners or requesters delete access requests" on public.profile_access_requests
+  for delete using (auth.uid() = target_agent_id or auth.uid() = requester_id);
+
 -- ============================================================================
--- ENABLE REALTIME FOR LIVE UPDATES & CHAT
+-- ENABLE REALTIME FOR LIVE AUTO-UPDATING MAP & CHAT (SAFE IF ALREADY ADDED)
 -- ============================================================================
-alter publication supabase_realtime add table public.sightings;
-alter publication supabase_realtime add table public.party_messages;
-alter publication supabase_realtime add table public.direct_messages;
-alter publication supabase_realtime add table public.hunting_parties;
-alter publication supabase_realtime add table public.party_members;
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array[
+    'sightings',
+    'sighting_upvotes',
+    'sighting_flags',
+    'party_messages',
+    'direct_messages',
+    'hunting_parties',
+    'party_members'
+  ]
+  loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    exception when duplicate_object then
+      null;
+    end;
+  end loop;
+end $$;

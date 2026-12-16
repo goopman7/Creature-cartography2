@@ -68,25 +68,25 @@
   <main id="homeView" class="view active">
     <div class="home-wrap">
       <section class="hero">
-        <div class="hero-eyebrow">● Live Field Network &bull; 9 Catalogued Classes + Uncatalogued Anomalies</div>
+        <div class="hero-eyebrow">● Live Field Network &bull; 9 Catalogued Dossiers + Uncatalogued Anomalies</div>
         <h1>Track the Unseen Across the Globe</h1>
-        <p>Select a cryptid dossier below to highlight verified sightings and lore on the atlas, form public or invite-only hunting parties, and log investigation hours to unlock Field Ranks and Titles.</p>
+        <p>Inspect lore-accurate field dossiers with documented strengths, warnings, and vulnerabilities, explore preloaded historical and live global sightings, lead hunting party threads, and log field hours to unlock Ranks and Titles.</p>
       </section>
 
       <section class="stats-strip" id="homeStatsStrip"></section>
 
       <div class="section-label">
         <span>Catalogued Cryptid Dossiers</span>
-        <span>Click any card to open map &amp; lore</span>
+        <span>Click any card or sub-class pill to inspect map &amp; field dossier</span>
       </div>
       <section class="cryptid-grid" id="cryptidGrid"></section>
 
       <div class="full-map-cta-wrap">
         <button class="full-map-btn" onclick="openMapView('all')">
           <span>🗺️</span>
-          <span>Open Full Map — View All Sightings &amp; Uncatalogued Cryptids</span>
+          <span>Open Full Live Map — Historical Archives, Modern Reports &amp; Parties</span>
         </button>
-        <div class="full-map-hint">Displays all 9 catalogued classes, uncatalogued (?) anomalies, and active hunting party staging pins.</div>
+        <div class="full-map-hint">Auto-updates in real time across all 9 catalogued classes, uncatalogued (?) anomalies, and active hunting parties.</div>
       </div>
     </div>
   </main>
@@ -99,9 +99,11 @@
       <button class="map-pill" onclick="goHome()">← Home</button>
       <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
       <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Mode: Highlight</button>
+      <span class="map-pill live-pill" id="liveSyncPill" style="display:none"><span class="live-dot"></span> Live Sync</span>
     </div>
 
     <div class="map-float-right">
+      <button class="map-pill active" id="archivalToggleBtn" onclick="toggleArchival()">📚 Archives</button>
       <button class="map-pill active" id="uncatToggleBtn" onclick="toggleUncatalogued()">? Uncatalogued</button>
       <button class="map-pill active" id="partiesPinsToggleBtn" onclick="togglePartyPins()">🧭 Parties</button>
       <button class="map-pill" id="dossierToggleBtn" onclick="toggleDossier()">📄 Dossier</button>
@@ -121,11 +123,11 @@
   <!-- HUNTING PARTIES DRAWER -->
   <aside class="drawer left" id="partiesDrawer">
     <div class="drawer-head">
-      <div>
-        <div style="font-weight:800;font-size:15px" id="partiesDrawerTitle">🧭 Hunting Parties</div>
-        <div style="font-size:11px;color:var(--text-2)" id="partiesDrawerSub">Join regional field teams or launch an invite-only expedition</div>
+      <div style="min-width:0">
+        <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partiesDrawerTitle">🧭 Hunting Parties</div>
+        <div style="font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partiesDrawerSub">Join regional field teams or launch an invite-only expedition</div>
       </div>
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-shrink:0">
         <button class="btn btn-sm btn-primary" id="formPartyBtn" onclick="openCreatePartyModal()">+ Form Party</button>
         <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
       </div>
@@ -136,7 +138,7 @@
   <!-- DIRECT MESSAGES DRAWER -->
   <aside class="drawer" id="dmDrawer">
     <div class="drawer-head">
-      <div>
+      <div style="min-width:0">
         <div style="font-weight:800;font-size:15px" id="dmDrawerTitle">💬 Direct Messages</div>
         <div style="font-size:11px;color:var(--text-2)" id="dmDrawerSub">Encrypted 1-on-1 Field Comms</div>
       </div>
