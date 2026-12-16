@@ -1,7 +1,10 @@
 /* ============================================================================
- * CREATURE CARTOGRAPHY v6 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
+ * CREATURE CARTOGRAPHY v6.1 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
  * ============================================================================ */
-const CACHE_NAME = 'creature-cartography-v6-shell-4';
+const CACHE_NAME = 'creature-cartography-v6.1-shell-1';
+const MEDIA_CACHE_NAME = 'creature-cartography-v6.1-media-1';
+const MAX_CACHED_MEDIA = 120;
+
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -27,24 +30,51 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = new Set([CACHE_NAME, MEDIA_CACHE_NAME]);
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-// Network-first for HTML/JS/CSS so Vercel updates apply immediately, fallback to cache offline
+async function trimMediaCache() {
+  const cache = await caches.open(MEDIA_CACHE_NAME);
+  const keys = await cache.keys();
+  if (keys.length > MAX_CACHED_MEDIA) {
+    const excess = keys.length - MAX_CACHED_MEDIA;
+    await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never intercept Supabase API calls or map tiles in shell cache
+  // Cache-first for immutable compressed public photos stored in Supabase cc-media bucket
+  // (Saves Supabase egress bandwidth when multiple pins are tapped repeatedly)
+  if (url.hostname.includes('supabase.co') && url.pathname.includes('/storage/v1/object/public/cc-media/')) {
+    event.respondWith(
+      caches.open(MEDIA_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const res = await fetch(req);
+        if (res && res.status === 200) {
+          cache.put(req, res.clone()).then(trimMediaCache).catch(() => {});
+        }
+        return res;
+      })
+    );
+    return;
+  }
+
+  // Never intercept Supabase REST/Auth/Realtime API calls or map tiles in shell cache
   if (url.hostname.includes('supabase.co') || url.hostname.includes('cartocdn.com')) {
     return;
   }
 
+  // Network-first for same-origin app shell so Vercel updates apply immediately
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(req)

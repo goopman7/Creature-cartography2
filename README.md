@@ -1,3 +1,8 @@
+## What's New in v6.1 (Monetization & Performance Update)
+- **3 Free Daily Area Generations + Paid Credits / Pro Pass:** Server-enforced via Supabase (`triangulation_quotas` + atomic `consume_triangulation_run` RPC) with Google Play Billing (Digital Goods API) checkout for `triangulation_pack_10`, `triangulation_pack_30`, and `field_agent_pro_monthly`.
+- **Client-Side Photo Compression + Supabase Storage (`cc-media`):** Strips hidden EXIF/GPS camera metadata, shrinks uploads to ~120 KB JPEGs via `<canvas>`, uploads to public Supabase Storage with 1-year browser caching, and serves fast URLs to every user clicking a map pin.
+- **Performance Optimizations:** Coalesced Realtime refresh queue, O(1) category/agent/sighting lookup maps, Leaflet canvas rendering (`preferCanvas: true`), debounced search inputs, lazy image decoding, CSS `content-visibility: auto`, and Postgres query indexes.
+
 # Creature Cartography v6 — Mobile Polish, Side Menu, Journal Photos, Chat Media, Avatars & Safety
 
 ## What's New in v6

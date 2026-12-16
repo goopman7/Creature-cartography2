@@ -17,6 +17,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
+  <!-- Preconnect to critical origins for faster mobile boot -->
+  <link rel="preconnect" href="https://ldaombfmsflnssbgfhtd.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+
   <!-- Leaflet Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -118,7 +123,7 @@
       </div>
 
       <div class="lexicon-controls">
-        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary (e.g. Georgia Werewolf, Ghoul, Central State, Mothman, Fire, Iron)..." oninput="renderLexicon()" />
+        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary (e.g. Georgia Werewolf, Ghoul, Central State, Mothman, Fire, Iron)..." oninput="debouncedRenderLexicon()" />
         <div class="lexicon-filter-chips" id="lexiconFilterChips"></div>
       </div>
 
@@ -144,7 +149,7 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="renderLogsView()" />
+          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="debouncedRenderLogs()" />
           <select class="select" id="logsCategoryFilter" style="max-width:220px" onchange="renderLogsView()"></select>
         </div>
       </div>
@@ -171,7 +176,7 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="renderReportsView()" />
+          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="debouncedRenderReports()" />
           <select class="select" id="reportsCategoryFilter" style="max-width:220px" onchange="renderReportsView()"></select>
         </div>
       </div>
@@ -237,7 +242,7 @@
         </div>
         <div style="min-width:0">
           <div style="font-weight:800;font-size:14px">Field Menu</div>
-          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.0</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.1</div>
         </div>
       </div>
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>

@@ -35,3 +35,11 @@ Right now, notifications trigger live whenever the app or a background tab is op
 Once deployed to Vercel, paste these direct URLs into Google Play Console under **App content → Privacy policy** and **Data safety → Account deletion URL**:
 - **Privacy Policy URL:** `https://creature-cartography2.vercel.app/privacy.html`
 - **Account / Data Deletion URL:** `https://creature-cartography2.vercel.app/privacy.html#data-deletion`
+
+## Step 6: Configure Google Play Billing for Extra Triangulations (v6.1)
+1. In **PWABuilder → Android Options**, toggle **Google Play Billing** to **ON** so the Digital Goods API is enabled inside your TWA.
+2. In **Google Play Console → Monetize → Products**, create matching product IDs:
+   - **In-app product (consumable):** `triangulation_pack_10` — $1.99 (10 Extra Area Scans)
+   - **In-app product (consumable):** `triangulation_pack_30` — $4.99 (30 Extra Area Scans)
+   - **Subscription:** `field_agent_pro_monthly` — $4.99/month (Unlimited Daily Scans + Pro)
+3. Deploy a Supabase Edge Function (`verify-play-purchase`) that verifies incoming `purchaseToken` receipts against the Google Play Developer API and invokes `public.grant_triangulation_purchase(...)` using your Supabase service role key.

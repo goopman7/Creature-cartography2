@@ -138,7 +138,7 @@
         <img src="icons/icon-192.png" alt="Creature Cartography Icon" />
       </div>
       <div style="flex:1;min-width:220px">
-        <div class="policy-meta-pill" style="margin-bottom:8px">Effective Date: December 16, 2026 &bull; Version 6.0</div>
+        <div class="policy-meta-pill" style="margin-bottom:8px">Effective Date: December 16, 2026 &bull; Version 6.1</div>
         <h1 style="font-size:clamp(22px,3.6vw,30px);font-weight:850;margin-bottom:4px">Privacy Policy</h1>
         <p style="font-size:13.5px;color:var(--text-2);line-height:1.5">
           This Privacy Policy explains how <strong>Creature Cartography</strong> ("we," "our," or "the App," hosted at <code>creature-cartography2.vercel.app</code> and packaged for Android) collects, stores, uses, and protects your information.
@@ -174,6 +174,11 @@
             <td>Plotting pins and triangulating approximate activity zones on the map.</td>
           </tr>
           <tr>
+            <td><strong>Area Scan Quotas &amp; Purchases</strong></td>
+            <td>Daily free triangulation usage counts, purchased credit balances, Pro status, and Google Play purchase tokens (no credit card numbers are ever seen or stored by us).</td>
+            <td>Enforcing daily scan limits and restoring or fulfilling Google Play Billing purchases.</td>
+          </tr>
+          <tr>
             <td><strong>Device &amp; Alert Preferences</strong></td>
             <td>Notification preferences, optional browser/Android push subscription endpoints, and basic device diagnostics attached to voluntary bug reports.</td>
             <td>Delivering optional alerts and troubleshooting user-reported bugs.</td>
@@ -207,7 +212,8 @@
       <h2>4. Third-Party Infrastructure Providers</h2>
       <p>To operate reliably in real time, the App relies on the following trusted infrastructure providers:</p>
       <ul>
-        <li><strong>Supabase:</strong> Provides user authentication, PostgreSQL database storage, Row Level Security (RLS), and real-time synchronization.</li>
+        <li><strong>Supabase:</strong> Provides user authentication, PostgreSQL database storage, compressed public media storage (<code>cc-media</code>, with camera EXIF/GPS metadata automatically stripped on-device before upload), Row Level Security (RLS), and real-time synchronization.</li>
+        <li><strong>Google Play Billing:</strong> Processes optional in-app credit pack and subscription purchases securely inside the Android app.</li>
         <li><strong>Vercel:</strong> Hosts and delivers the web application over HTTPS/TLS.</li>
         <li><strong>CARTO &amp; OpenStreetMap:</strong> Serves dark cartographic map tiles when you browse the interactive map. Standard web requests to tile servers include your device IP address and browser user agent.</li>
       </ul>

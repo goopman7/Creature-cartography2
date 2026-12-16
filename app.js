@@ -107,6 +107,75 @@ let tutorialStep = 0;
 let realtimeChannel = null;
 const plateCache = {};
 const linkedLogCache = {};
+const DEMO_TRI_QUOTA_KEY = 'creature_cartography_v6_demo_tri_quota';
+const FREE_DAILY_TRI_LIMIT = CONFIG.FREE_DAILY_TRIANGULATIONS || 3;
+
+let triangulationQuota = {
+  freeLimit: FREE_DAILY_TRI_LIMIT,
+  freeRemaining: FREE_DAILY_TRI_LIMIT,
+  paidCredits: 0,
+  isPro: false,
+  loaded: false
+};
+
+// O(1) Lookup Caches & Coalesced Realtime Sync
+const CATEGORY_MAP = new Map(CATEGORIES.map(c => [c.id, c]));
+let agentMap = new Map();
+let sightingMap = new Map();
+let allSightingsCache = null;
+let agentStatsCache = new Map();
+let lexiconItemsCache = null;
+let isRunningTriangulation = false;
+let refreshDebounceTimer = null;
+let isRefreshingCloud = false;
+let queuedCloudRefresh = false;
+
+function debounce(fn, wait = 150) {
+  let t = null;
+  return function (...args) {
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(this, args), wait);
+  };
+}
+
+const debouncedRenderLexicon = debounce(() => renderLexicon(), 140);
+const debouncedRenderLogs = debounce(() => renderLogsView(), 140);
+const debouncedRenderReports = debounce(() => renderReportsView(), 140);
+
+function rebuildLookupCaches() {
+  agentMap = new Map();
+  SEED_AGENTS.forEach(a => agentMap.set(a.id, a));
+  (state.agents || []).forEach(a => agentMap.set(a.id, a));
+
+  const upvotedArchival = new Set(state.archivalUpvotedIds || []);
+  const archival = ARCHIVAL_SIGHTINGS.map(s => ({
+    ...s,
+    upvotes: s.upvotes + (upvotedArchival.has(s.id) ? 1 : 0)
+  }));
+  allSightingsCache = [...archival, ...(state.sightings || [])];
+  sightingMap = new Map(allSightingsCache.map(s => [s.id, s]));
+  agentStatsCache.clear();
+  lexiconItemsCache = null;
+}
+
+function scheduleSupabaseRefresh(delayMs = 380) {
+  if (!IS_LIVE) return;
+  if (isRefreshingCloud) { queuedCloudRefresh = true; return; }
+  clearTimeout(refreshDebounceTimer);
+  refreshDebounceTimer = setTimeout(async () => {
+    if (isRefreshingCloud) { queuedCloudRefresh = true; return; }
+    isRefreshingCloud = true;
+    try {
+      await refreshFromSupabase();
+    } finally {
+      isRefreshingCloud = false;
+      if (queuedCloudRefresh) {
+        queuedCloudRefresh = false;
+        scheduleSupabaseRefresh(250);
+      }
+    }
+  }, delayMs);
+}
 
 // ============================================================================
 // 1. BOOT, VIEW ROUTING & DATA SYNC (DEMO VS LIVE SUPABASE)
@@ -155,6 +224,7 @@ async function bootApp() {
     if (modeChip) { modeChip.textContent = 'Demo Mode'; modeChip.className = 'mode-chip demo'; }
     if (livePill) livePill.style.display = 'none';
     loadDemoState();
+    await loadTriangulationQuota();
     renderAllUI();
   }
   maybeShowFirstTimeTutorial();
@@ -490,6 +560,7 @@ async function refreshFromSupabase() {
       console.warn('Optional community tables sync skipped:', v5Err);
     }
 
+    await loadTriangulationQuota();
     renderAllUI();
   } catch (err) {
     console.error('Supabase sync error:', err);
@@ -530,10 +601,10 @@ function setupRealtime() {
         showToast(`📡 Live map updated: ${msg}`);
         pushAlertNotification('sightings', '📍 New Anomaly Sighting', msg, `/?view=map`);
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(350);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => scheduleSupabaseRefresh(350))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'party_messages' }, async (payload) => {
       const pid = (payload.new && payload.new.party_id) || (payload.old && payload.old.party_id);
       if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
@@ -559,20 +630,20 @@ function setupRealtime() {
         const sender = getAgent(payload.new.sender_id);
         pushAlertNotification('dms', `💬 DM from ${sender.handle}`, payload.new.body || 'New direct message', `/?dm=${sender.id}`);
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(350);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => scheduleSupabaseRefresh(350))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_items' }, (payload) => {
       const me = getMe();
       if (me && me.isAdmin && payload.eventType === 'INSERT' && payload.new && payload.new.user_id !== state.currentUserId) {
         const label = payload.new.kind === 'bug' ? '🐛 New Bug Report' : '💡 New Community Suggestion';
         pushAlertNotification('system', label, payload.new.title || 'New feedback item', '/');
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(350);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => scheduleSupabaseRefresh(350))
     .subscribe();
 }
 
@@ -637,25 +708,77 @@ function isPartyNameTaken(name, ignorePartyId = null) {
   return state.parties.some(p => p.id !== ignorePartyId && String(p.name || '').trim().toLowerCase() === norm);
 }
 
-function compressImageFile(file, maxW = 800, quality = 0.78) {
+function compressImageToBlob(file, maxW = 1200, quality = 0.76) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Invalid image file'));
+    };
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Image compression failed'));
+        },
+        'image/jpeg',
+        quality
+      );
+    };
+    img.src = objectUrl;
+  });
+}
+
+function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read file'));
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file'));
-      img.onload = () => {
-        const scale = Math.min(1, maxW / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not encode image'));
+    reader.readAsDataURL(blob);
   });
+}
+
+async function compressImageFile(file, maxW = 1200, quality = 0.76, folder = 'sightings') {
+  if (!file || !file.type || !file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid image file.');
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    throw new Error('Image exceeds 25 MB limit.');
+  }
+  const blob = await compressImageToBlob(file, maxW, quality);
+  const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+
+  if (IS_LIVE && state.currentUserId && sb && sb.storage) {
+    const bucket = CONFIG.MEDIA_BUCKET || 'cc-media';
+    const filePath = `${folder}/${state.currentUserId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error: uploadErr } = await sb.storage
+      .from(bucket)
+      .upload(filePath, blob, {
+        contentType: 'image/jpeg',
+        cacheControl: '31536000',
+        upsert: false
+      });
+
+    if (!uploadErr) {
+      const { data } = sb.storage.from(bucket).getPublicUrl(filePath);
+      if (data && data.publicUrl) {
+        showToast(`📷 Photo optimized (${sizeKb} KB) & synced to cloud.`);
+        return data.publicUrl;
+      }
+    } else {
+      console.warn('Storage upload fallback (run v6.1 SQL to create cc-media bucket):', uploadErr.message);
+    }
+  }
+
+  const compactBlob = blob.size > 220000 ? await compressImageToBlob(file, Math.min(maxW, 760), 0.7) : blob;
+  return await blobToDataUrl(compactBlob);
 }
 
 function openImageLightbox(src, caption = '') {
@@ -676,21 +799,17 @@ function openImageLightbox(src, caption = '') {
 // ============================================================================
 
 function getAllSightings(includeArchival = true) {
-  const archival = includeArchival
-    ? ARCHIVAL_SIGHTINGS.map(s => ({
-        ...s,
-        upvotes: s.upvotes + (state.archivalUpvotedIds.includes(s.id) ? 1 : 0)
-      }))
-    : [];
-  return [...archival, ...state.sightings];
+  if (!allSightingsCache) rebuildLookupCaches();
+  return includeArchival ? allSightingsCache : state.sightings;
 }
 
 function getSightingById(id) {
-  return getAllSightings(true).find(s => s.id === id) || null;
+  if (!sightingMap.size) rebuildLookupCaches();
+  return sightingMap.get(id) || null;
 }
 
 function getCategory(id) {
-  return CATEGORIES.find(c => c.id === id);
+  return CATEGORY_MAP.get(id);
 }
 
 function getSubCard(cat, subId) {
@@ -796,7 +915,8 @@ function getMe() {
 }
 
 function getAgent(id) {
-  return state.agents.find(a => a.id === id) || SEED_AGENTS.find(a => a.id === id) || {
+  if (!agentMap.size) rebuildLookupCaches();
+  return agentMap.get(id) || {
     id, handle: '@FieldAgent', name: 'Field Agent', initials: 'FA', color: '#475569', avatarPreset: 'compass',
     region: 'Unknown Sector', gear: '', bio: '', isPrivate: false, equippedTitle: 'night_owl',
     isAdmin: false, isBanned: false, baseUpvotes: 0, baseReports: 0, baseUncatReports: 0, baseLogs: 0, baseHours: 0
@@ -817,6 +937,7 @@ function requireSignedInActive() {
 }
 
 function getAgentStats(agentId) {
+  if (agentStatsCache.has(agentId)) return agentStatsCache.get(agentId);
   const agent = getAgent(agentId);
   const allSightings = getAllSightings(true);
   const userSightings = allSightings.filter(s => s.agentId === agentId);
@@ -843,7 +964,9 @@ function getAgentStats(agentId) {
   const nextRank = RANKS.find(r => r.level === rank.level + 1) || null;
   const stats = { upvotes, reports, uncatReports, logs, hours, partiesLed, rankLevel: rank.level, rank, nextRank };
   const unlockedTitles = TITLES.filter(t => t.check(stats));
-  return { ...stats, unlockedTitles };
+  const result = { ...stats, unlockedTitles };
+  agentStatsCache.set(agentId, result);
+  return result;
 }
 
 function getEquippedTitleName(agentId) {
@@ -879,8 +1002,9 @@ function getAdminAttentionCount() {
 }
 
 function renderAllUI() {
+  rebuildLookupCaches();
   renderHeaderUI();
-  renderHome();
+  if (activeView === 'home') renderHome();
   if (map) {
     populateMapCategorySelect();
     renderMapMarkers(false);
@@ -1010,6 +1134,10 @@ function renderSideMenu() {
 
     <div class="side-nav-group">
       <div class="side-nav-label">Settings, Help &amp; Legal</div>
+      <button class="side-nav-item" onclick="closeAllDrawers();openBuyCreditsModal()">
+        <span class="side-nav-item-left"><span class="side-nav-ico">⚡</span>Area Scan Credits &amp; Pro</span>
+        <span class="badge-pill" style="color:var(--gold)">${triangulationQuota.isPro ? 'Pro' : `${triangulationQuota.freeRemaining}/${FREE_DAILY_TRI_LIMIT} + ${triangulationQuota.paidCredits}`}</span>
+      </button>
       <button class="side-nav-item" onclick="closeAllDrawers();openSettingsModal()">
         <span class="side-nav-item-left"><span class="side-nav-ico">⚙️</span>App Settings &amp; Profile</span>
       </button>
@@ -1140,6 +1268,13 @@ async function handleAuthSubmit(e, mode) {
 async function signOutLive() {
   if (!IS_LIVE) return;
   await sb.auth.signOut();
+  triangulationQuota = {
+    freeLimit: FREE_DAILY_TRI_LIMIT,
+    freeRemaining: FREE_DAILY_TRI_LIMIT,
+    paidCredits: 0,
+    isPro: false,
+    loaded: false
+  };
   closeModal();
   showToast('Signed out.');
 }
@@ -1206,7 +1341,7 @@ function goHome() {
 
 function initMapIfNeeded() {
   if (map) { setTimeout(() => map.invalidateSize(), 80); return; }
-  map = L.map('map', { zoomControl: false, worldCopyJump: true }).setView([38.5, -94.0], 4);
+  map = L.map('map', { zoomControl: false, worldCopyJump: true, preferCanvas: true }).setView([38.5, -94.0], 4);
   const cartoKey = (CONFIG.CARTO_API_KEY || '').trim();
   const tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' + (cartoKey ? `?key=${encodeURIComponent(cartoKey)}` : '');
   L.tileLayer(tileUrl, {
@@ -1325,7 +1460,7 @@ function buildSightingPopupHTML(s) {
   return `
     <div class="cc-popup-card">
       <div class="cc-popup-hero">
-        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+        <img loading="lazy" decoding="async" src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
         <div class="cc-popup-hero-overlay">
           <div class="cc-popup-badges">
             <span class="cc-popup-cat-pill" style="--cat-color:${color}">${escapeHtml(label)}</span>
@@ -1698,7 +1833,7 @@ function renderDossier() {
       ${subCardsBlock}
       ${displayEntity.imageUrl ? `
         <div class="case-hero" style="height:145px">
-          <img src="${escapeAttr(displayEntity.imageUrl)}" alt="${escapeAttr(displayEntity.name)}" onerror="this.parentElement.style.display='none'" />
+          <img loading="lazy" decoding="async" src="${escapeAttr(displayEntity.imageUrl)}" alt="${escapeAttr(displayEntity.name)}" onerror="this.parentElement.style.display='none'" />
         </div>
         ${displayEntity.imageCaption ? `<div class="case-caption">${escapeHtml(displayEntity.imageCaption)}</div>` : ''}
       ` : ''}
@@ -1736,7 +1871,7 @@ function renderDossierSightingRow(s) {
 
   return `
     <div class="sighting-item" onclick="flyToSighting('${s.id}')">
-      <img class="sighting-thumb" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+      <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
       <div class="sighting-item-body">
         <div class="sighting-item-top">
           <div class="sighting-item-title">${escapeHtml(s.title)}</div>
@@ -1770,12 +1905,12 @@ function closeAllDrawers() {
 
 function registerLinkedLogCard(logRef) {
   if (!logRef) return '';
-  const key = 'll_' + (logRef.id || Date.now()) + '_' + Math.random().toString(36).slice(2, 6);
+  const key = 'll_' + String(logRef.id || logRef.title || 'log').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
   linkedLogCache[key] = logRef;
   const thumb = (Array.isArray(logRef.images) && logRef.images[0]) || logRef.imageUrl || '';
   return `
     <div class="linked-log-card" onclick="openLinkedLogPreview('${key}')">
-      ${thumb ? `<img class="linked-log-thumb" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
+      ${thumb ? `<img class="linked-log-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
       <div class="linked-log-info">
         <div class="linked-log-eyebrow">📓 Linked Field Log &bull; ${escapeHtml(logRef.hours || 0)}h</div>
         <div class="linked-log-title">${escapeHtml(logRef.title || 'Field Investigation Log')}</div>
@@ -1812,7 +1947,7 @@ function openLinkedLogPreview(cacheKey) {
         <div>
           <div class="mini-stat-lbl" style="margin-bottom:6px">Attached Journal Photos (${imgs.length})</div>
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         </div>
       ` : ''}
@@ -1824,7 +1959,7 @@ async function handlePartyChatPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingPartyPhotoDataUrl = await compressImageFile(file, 760, 0.76);
+    pendingPartyPhotoDataUrl = await compressImageFile(file, 960, 0.74, 'party-chat');
     renderPartiesDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -2111,7 +2246,7 @@ function renderPartiesDrawer() {
                 ` : `
                   ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
                 `}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
                 ${!isEditing ? `
@@ -2699,7 +2834,7 @@ async function handleDmPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingDmPhotoDataUrl = await compressImageFile(file, 760, 0.76);
+    pendingDmPhotoDataUrl = await compressImageFile(file, 960, 0.74, 'dms');
     renderDmDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -2775,7 +2910,7 @@ function renderDmDrawer(searchQuery = '') {
               <div class="chat-msg ${mine ? 'mine' : ''}">
                 <div class="chat-msg-head"><span class="agent-link" onclick="openAgentProfile('${sender.id}')">${escapeHtml(sender.handle)}</span><span style="color:var(--text-2)">• ${m.time}</span></div>
                 ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
               </div>
@@ -3491,7 +3626,7 @@ function renderLogsView() {
         <div class="record-card-notes">${escapeHtml(l.notes)}</div>
         ${imgs.length ? `
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         ` : ''}
         <div class="record-card-actions">
@@ -3513,7 +3648,7 @@ async function handleLogPhotoUpload(input) {
       break;
     }
     try {
-      const dataUrl = await compressImageFile(file, 760, 0.76);
+      const dataUrl = await compressImageFile(file, 960, 0.74, 'journal');
       pendingLogImages.push(dataUrl);
     } catch (e) {}
   }
@@ -3766,7 +3901,7 @@ function renderReportsView() {
     return `
       <article class="record-card">
         <div style="display:flex;gap:11px;align-items:flex-start">
-          <img class="sighting-thumb" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img class="sighting-thumb" loading="lazy" decoding="async" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div style="flex:1;min-width:0">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
               <span style="font-size:10.5px;font-weight:800;color:${color};text-transform:uppercase">${escapeHtml(label)}</span>
@@ -3807,7 +3942,7 @@ async function handleReportImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingReportImageDataUrl = await compressImageFile(file, 760, 0.78);
+    pendingReportImageDataUrl = await compressImageFile(file, 1200, 0.76, 'sightings');
     const preview = document.getElementById('repImgPreview');
     const box = document.getElementById('repImgPreviewBox');
     if (preview && box) { preview.src = pendingReportImageDataUrl; box.classList.add('show'); }
@@ -4164,7 +4299,155 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
   };
 }
 
-function openTriangulateModal(partyId = null, prefillTarget = null) {
+function loadDemoTriQuota() {
+  const today = todayIso();
+  try {
+    const raw = JSON.parse(localStorage.getItem(DEMO_TRI_QUOTA_KEY) || 'null');
+    if (raw) {
+      const used = raw.lastResetDate === today ? (raw.dailyFreeUsed || 0) : 0;
+      return {
+        freeLimit: FREE_DAILY_TRI_LIMIT,
+        freeRemaining: Math.max(0, FREE_DAILY_TRI_LIMIT - used),
+        dailyFreeUsed: used,
+        lastResetDate: today,
+        paidCredits: raw.paidCredits || 0,
+        isPro: Boolean(raw.isPro),
+        loaded: true
+      };
+    }
+  } catch (e) {}
+  return {
+    freeLimit: FREE_DAILY_TRI_LIMIT,
+    freeRemaining: FREE_DAILY_TRI_LIMIT,
+    dailyFreeUsed: 0,
+    lastResetDate: today,
+    paidCredits: 0,
+    isPro: false,
+    loaded: true
+  };
+}
+
+function saveDemoTriQuota(q) {
+  try {
+    localStorage.setItem(DEMO_TRI_QUOTA_KEY, JSON.stringify({
+      dailyFreeUsed: q.dailyFreeUsed,
+      lastResetDate: q.lastResetDate || todayIso(),
+      paidCredits: q.paidCredits || 0,
+      isPro: Boolean(q.isPro)
+    }));
+  } catch (e) {}
+}
+
+async function loadTriangulationQuota() {
+  if (!IS_LIVE) {
+    triangulationQuota = loadDemoTriQuota();
+    return triangulationQuota;
+  }
+  if (!state.currentUserId) {
+    triangulationQuota = {
+      freeLimit: FREE_DAILY_TRI_LIMIT,
+      freeRemaining: FREE_DAILY_TRI_LIMIT,
+      paidCredits: 0,
+      isPro: false,
+      loaded: true
+    };
+    return triangulationQuota;
+  }
+  try {
+    const { data, error } = await sb.rpc('get_triangulation_quota');
+    if (!error && data) {
+      triangulationQuota = {
+        freeLimit: data.free_limit || FREE_DAILY_TRI_LIMIT,
+        freeRemaining: Number(data.free_remaining ?? FREE_DAILY_TRI_LIMIT),
+        paidCredits: Number(data.paid_credits ?? 0),
+        isPro: Boolean(data.is_pro),
+        loaded: true
+      };
+      return triangulationQuota;
+    }
+  } catch (e) {}
+  triangulationQuota = loadDemoTriQuota();
+  return triangulationQuota;
+}
+
+async function consumeTriangulationQuota() {
+  if (!requireSignedInActive()) {
+    return { allowed: false, reason: 'login_required' };
+  }
+
+  if (IS_LIVE) {
+    const { data, error } = await sb.rpc('consume_triangulation_run');
+    if (!error && data) {
+      triangulationQuota = {
+        freeLimit: data.free_limit || FREE_DAILY_TRI_LIMIT,
+        freeRemaining: Number(data.free_remaining ?? 0),
+        paidCredits: Number(data.paid_credits ?? 0),
+        isPro: Boolean(data.is_pro),
+        loaded: true
+      };
+      return data;
+    }
+    console.warn('Quota RPC fallback (run v6.1 supabase-schema.sql):', error && error.message);
+  }
+
+  const q = loadDemoTriQuota();
+  if (q.isPro) {
+    triangulationQuota = q;
+    return { allowed: true, source: 'pro', free_remaining: q.freeRemaining, paid_credits: q.paidCredits, is_pro: true };
+  }
+  if (q.dailyFreeUsed < FREE_DAILY_TRI_LIMIT) {
+    q.dailyFreeUsed += 1;
+    q.freeRemaining = Math.max(0, FREE_DAILY_TRI_LIMIT - q.dailyFreeUsed);
+    saveDemoTriQuota(q);
+    triangulationQuota = q;
+    return { allowed: true, source: 'free', free_remaining: q.freeRemaining, paid_credits: q.paidCredits, is_pro: false };
+  }
+  if (q.paidCredits > 0) {
+    q.paidCredits -= 1;
+    saveDemoTriQuota(q);
+    triangulationQuota = q;
+    return { allowed: true, source: 'paid_credit', free_remaining: 0, paid_credits: q.paidCredits, is_pro: false };
+  }
+  triangulationQuota = q;
+  return { allowed: false, reason: 'limit_reached', free_remaining: 0, paid_credits: 0, is_pro: false };
+}
+
+function renderTriQuotaBannerHtml(partyId = '') {
+  const me = getMe();
+  if (!me) {
+    return `
+      <div class="quota-banner">
+        <div>
+          <div style="font-weight:800;font-size:12.5px">🔐 Sign in to Triangulate</div>
+          <div style="font-size:11px;color:var(--text-2)">Every Field Agent gets ${FREE_DAILY_TRI_LIMIT} free area generations per day.</div>
+        </div>
+        <button class="btn btn-xs btn-gold" onclick="openAuthModal('signin')">Sign In</button>
+      </div>
+    `;
+  }
+  if (triangulationQuota.isPro) {
+    return `
+      <div class="quota-banner pro">
+        <div style="font-weight:800;font-size:12.5px;color:#fde68a">👑 Field Agent Pro — Unlimited Daily Area Generations</div>
+        <span class="quota-pill pro">Unlimited</span>
+      </div>
+    `;
+  }
+  const freeLeft = triangulationQuota.freeRemaining;
+  const credits = triangulationQuota.paidCredits;
+  return `
+    <div class="quota-banner">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="quota-pill ${freeLeft === 0 ? 'empty' : ''}">🎯 Free Today: ${freeLeft} / ${FREE_DAILY_TRI_LIMIT}</span>
+        <span class="quota-pill">⚡ Paid Credits: ${credits}</span>
+      </div>
+      <button class="btn btn-xs btn-gold" onclick="openBuyCreditsModal('${escapeAttr(partyId)}')">+ Get More</button>
+    </div>
+  `;
+}
+
+async function openTriangulateModal(partyId = null, prefillTarget = null) {
+  await loadTriangulationQuota();
   const party = partyId ? state.parties.find(p => p.id === partyId) : null;
   const defaultTarget = prefillTarget || (party ? party.category : (currentCategory !== 'all' ? currentCategory : 'dogman'));
   const anchorLat = party ? party.lat : 34.5653;
@@ -4174,22 +4457,23 @@ function openTriangulateModal(partyId = null, prefillTarget = null) {
   openModal(`
     <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.22), rgba(19,28,40,0.95))">
       <div>
-        <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Location</div>
-        <div style="font-size:12px;color:var(--text-2)">${party ? `Hunting Party: ${escapeHtml(party.name)} (${escapeHtml(party.region)})` : 'Weighted spherical centroid from corroborated sightings'}</div>
+        <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Area</div>
+        <div style="font-size:12px;color:var(--text-2)">${party ? `Hunting Party: ${escapeHtml(party.name)} (${escapeHtml(party.region)})` : `${FREE_DAILY_TRI_LIMIT} free generations/day • Extra runs via credits or Pro`}</div>
       </div>
       <button class="btn btn-sm" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
+      <div id="triQuotaBannerWrap">${renderTriQuotaBannerHtml(partyId || '')}</div>
       <div class="grid-2">
         <div class="field">
           <label>Target Entity / Class</label>
-          <select class="select" id="triTargetSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+          <select class="select" id="triTargetSelect" onchange="updateTriangulatePreview()">
             ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
           <label>Search Radius</label>
-          <select class="select" id="triScopeSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+          <select class="select" id="triScopeSelect" onchange="updateTriangulatePreview()">
             <option value="200">Local Sector (200 mi)</option>
             <option value="500" selected>Regional Corridor (500 mi)</option>
             <option value="1200">Continental (1,200 mi)</option>
@@ -4198,27 +4482,79 @@ function openTriangulateModal(partyId = null, prefillTarget = null) {
         </div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);cursor:pointer">
-        <input type="checkbox" id="triIncludeArchival" checked onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})" style="accent-color:var(--gold)" />
+        <input type="checkbox" id="triIncludeArchival" checked onchange="updateTriangulatePreview()" style="accent-color:var(--gold)" />
         Include Preloaded Historical &amp; Modern Archival Sightings
       </label>
+
+      <div class="tri-preview-bar">
+        <div id="triPreviewCount" style="font-size:12px;color:var(--text-1)"></div>
+        <button class="btn btn-gold" id="triGenerateBtn" onclick="runPaidTriangulation('${escapeAttr(partyId || '')}', ${anchorLat}, ${anchorLng})">
+          🎯 Generate Approximate Area
+        </button>
+      </div>
+
       <div id="triResultsArea"></div>
     </div>
   `);
-  recalculateTriangulateModal(partyId || '', anchorLat, anchorLng);
+  updateTriangulatePreview();
 }
 
-function recalculateTriangulateModal(partyId, anchorLat, anchorLng) {
+function updateTriangulatePreview() {
+  const targetKey = document.getElementById('triTargetSelect')?.value;
+  const includeArchival = Boolean(document.getElementById('triIncludeArchival')?.checked);
+  const count = getSightingsMatchingTarget(targetKey, includeArchival).length;
+  const previewEl = document.getElementById('triPreviewCount');
+  const btn = document.getElementById('triGenerateBtn');
+
+  if (previewEl) {
+    previewEl.innerHTML = count > 0
+      ? `<strong>${count}</strong> matching sighting${count === 1 ? '' : 's'} ready. Selecting options does not use a scan.`
+      : `<span style="color:#fca5a5">No sightings found for this target yet.</span>`;
+  }
+  if (btn) {
+    btn.disabled = count === 0;
+    if (triangulationQuota.isPro) btn.textContent = '🎯 Generate Area (Pro Unlimited)';
+    else if (triangulationQuota.freeRemaining > 0) btn.textContent = `🎯 Generate Area (Uses 1 Free • ${triangulationQuota.freeRemaining} left)`;
+    else if (triangulationQuota.paidCredits > 0) btn.textContent = `🎯 Generate Area (Uses 1 Credit • ${triangulationQuota.paidCredits} left)`;
+    else btn.textContent = '🔒 Daily Limit Reached — Unlock More Scans';
+  }
+}
+
+async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
+  if (isRunningTriangulation) return;
   const targetKey = document.getElementById('triTargetSelect').value;
   const scopeMiles = parseInt(document.getElementById('triScopeSelect').value, 10) || 0;
   const includeArchival = document.getElementById('triIncludeArchival').checked;
-  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival);
-  lastComputedTriangulation = res;
 
-  const area = document.getElementById('triResultsArea');
-  if (!res) {
-    area.innerHTML = `<div class="lore-box" style="text-align:center;color:#fca5a5">No sightings found for this target yet.</div>`;
+  if (getSightingsMatchingTarget(targetKey, includeArchival).length === 0) {
+    showToast('No sightings match that filter yet — no scan was used.');
     return;
   }
+
+  isRunningTriangulation = true;
+  const genBtn = document.getElementById('triGenerateBtn');
+  if (genBtn) { genBtn.disabled = true; genBtn.textContent = '⏳ Calculating Area...'; }
+  let quotaResult;
+  try {
+    quotaResult = await consumeTriangulationQuota();
+  } finally {
+    isRunningTriangulation = false;
+  }
+  const bannerWrap = document.getElementById('triQuotaBannerWrap');
+  if (bannerWrap) bannerWrap.innerHTML = renderTriQuotaBannerHtml(partyId || '');
+  updateTriangulatePreview();
+
+  if (!quotaResult.allowed) {
+    if (quotaResult.reason === 'limit_reached') {
+      openBuyCreditsModal(partyId || '');
+    }
+    return;
+  }
+
+  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival);
+  lastComputedTriangulation = res;
+  const area = document.getElementById('triResultsArea');
+  if (!res || !area) return;
 
   area.innerHTML = `
     <div class="tri-summary-box">
@@ -4234,7 +4570,7 @@ function recalculateTriangulateModal(partyId, anchorLat, anchorLng) {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
         <button class="btn btn-primary" style="flex:1" onclick="applyTriangulationToMap()">🗺️ Plot Zone on Live Map</button>
-        ${partyId ? `<button class="btn btn-gold" style="flex:1" onclick="broadcastTriangulationToParty('${partyId}')">📡 Post to Party Thread</button>` : ''}
+        ${partyId ? `<button class="btn btn-gold" style="flex:1" onclick="broadcastTriangulationToParty('${escapeAttr(partyId)}')">📡 Post to Party Thread</button>` : ''}
       </div>
     </div>
     <div style="margin-top:12px">
@@ -4252,6 +4588,116 @@ function recalculateTriangulateModal(partyId, anchorLat, anchorLng) {
       </div>
     </div>
   `;
+}
+
+function openBuyCreditsModal(returnPartyId = '') {
+  if (!requireSignedInActive()) return;
+  const products = CONFIG.BILLING_PRODUCTS || [];
+  const isPlayTwa = typeof window.getDigitalGoodsService === 'function';
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.28), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">⚡ Unlock Extra Area Generations</div>
+        <div style="font-size:12px;color:var(--text-2)">You get ${FREE_DAILY_TRI_LIMIT} free scans every day • Add credits or go Pro for more</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      ${renderTriQuotaBannerHtml(returnPartyId)}
+      <div class="paywall-grid">
+        ${products.map(p => `
+          <div class="paywall-card ${p.isPro ? 'featured' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+              <div style="font-weight:850;font-size:14px">${escapeHtml(p.name)}</div>
+              ${p.badge ? `<span class="paywall-badge">${escapeHtml(p.badge)}</span>` : ''}
+            </div>
+            <div class="paywall-price">${escapeHtml(p.price)}</div>
+            <div style="font-size:12px;color:var(--text-2);line-height:1.45;flex:1">${escapeHtml(p.desc)}</div>
+            <button class="btn ${p.isPro ? 'btn-gold' : 'btn-primary'}" onclick="purchaseTriangulationSku('${escapeAttr(p.sku)}', '${escapeAttr(returnPartyId)}')">
+              ${isPlayTwa ? 'Buy via Google Play' : (!IS_LIVE ? 'Simulate Purchase (Demo)' : 'Unlock Now')}
+            </button>
+          </div>
+        `).join('')}
+      </div>
+      <div style="font-size:11px;color:var(--text-2);text-align:center;line-height:1.45">
+        ${isPlayTwa
+          ? 'Payments are securely processed through Google Play Billing. Free daily scans automatically reset at 00:00 UTC.'
+          : 'Google Play Billing activates automatically inside the installed Android app. Your 3 free scans also reset daily at 00:00 UTC.'}
+      </div>
+    </div>
+  `);
+}
+
+async function purchaseTriangulationSku(sku, returnPartyId = '') {
+  const product = (CONFIG.BILLING_PRODUCTS || []).find(p => p.sku === sku);
+  if (!product) return;
+
+  if (!IS_LIVE) {
+    const q = loadDemoTriQuota();
+    if (product.isPro) q.isPro = true;
+    else q.paidCredits += (product.credits || 10);
+    saveDemoTriQuota(q);
+    triangulationQuota = q;
+    showToast(`✅ Demo unlocked: ${product.name}!`, true);
+    openTriangulateModal(returnPartyId || null);
+    return;
+  }
+
+  if (typeof window.getDigitalGoodsService === 'function') {
+    try {
+      const service = await window.getDigitalGoodsService('https://play.google.com/billing');
+      const request = new PaymentRequest(
+        [{ supportedMethods: 'https://play.google.com/billing', data: { sku } }],
+        { total: { label: product.name, amount: { currency: 'USD', value: '0.00' } } }
+      );
+      const response = await request.show();
+      const { purchaseToken } = response.details;
+
+      if (!CONFIG.BILLING_VERIFY_URL) {
+        await response.complete('fail');
+        showToast('⚠️ Configure BILLING_VERIFY_URL in config.js to verify Play receipts.');
+        return;
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      const verifyRes = await fetch(CONFIG.BILLING_VERIFY_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session ? session.access_token : ''}`
+        },
+        body: JSON.stringify({ sku, purchaseToken, type: product.type })
+      });
+
+      if (!verifyRes.ok) {
+        await response.complete('fail');
+        showToast('❌ Could not verify purchase with server. You will not be charged.');
+        return;
+      }
+
+      if (product.type === 'consumable' && typeof service.consume === 'function') {
+        await service.consume(purchaseToken);
+      }
+      await response.complete('success');
+      await loadTriangulationQuota();
+      showToast(`✅ Unlocked ${product.name}!`, true);
+      openTriangulateModal(returnPartyId || null);
+      return;
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        showToast('❌ Purchase cancelled or unavailable: ' + err.message);
+      }
+      return;
+    }
+  }
+
+  if (CONFIG.WEB_CHECKOUT_URL) {
+    const sep = CONFIG.WEB_CHECKOUT_URL.includes('?') ? '&' : '?';
+    window.open(`${CONFIG.WEB_CHECKOUT_URL}${sep}client_reference_id=${encodeURIComponent(state.currentUserId)}&sku=${encodeURIComponent(sku)}`, '_blank', 'noopener');
+    return;
+  }
+  showToast('📱 Open Creature Cartography from the Google Play Store app on Android to purchase extra scans.');
 }
 
 function applyTriangulationToMap() {
@@ -4363,7 +4809,7 @@ function openSightingCaseModal(sightingId) {
     </div>
     <div class="modal-body">
       <div class="case-hero">
-        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+        <img loading="lazy" decoding="async" src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
       </div>
       ${s.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(s.imageCaption)}</div>` : ''}
       <div class="stat-bars">
@@ -4386,6 +4832,7 @@ function openSightingCaseModal(sightingId) {
 }
 
 function getAllLexiconItems() {
+  if (lexiconItemsCache) return lexiconItemsCache;
   const items = [];
   CATEGORIES.forEach(c => {
     items.push({
@@ -4419,6 +4866,7 @@ function getAllLexiconItems() {
   (state.communityLexicon || []).filter(l => l.status === 'approved').forEach(cl => {
     items.push({ ...cl, id: `comm_${cl.id}`, rawId: cl.id, triKey: cl.category === 'uncatalogued' ? `text:${cl.matchQuery || cl.name}` : cl.category });
   });
+  lexiconItemsCache = items;
   return items;
 }
 
@@ -4466,7 +4914,7 @@ function renderLexicon() {
     return `
       <article class="lex-card" style="--entity-color:${it.color}" onclick="openLexiconDetail('${it.id}')">
         <div class="lex-card-media">
-          <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div class="lex-card-media-overlay">
             <span class="cc-popup-cat-pill" style="--cat-color:${it.color};align-self:flex-start">${escapeHtml(it.group)}</span>
             <span style="font-size:10.5px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">Threat: ${escapeHtml(it.threat)}</span>
@@ -4508,7 +4956,7 @@ function openLexiconDetail(itemId) {
     </div>
     <div class="modal-body">
       <div class="case-hero">
-        <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+        <img loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
       </div>
       ${it.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(it.imageCaption)}</div>` : ''}
       <div class="stat-bars">
@@ -4529,7 +4977,7 @@ function openLexiconDetail(itemId) {
           <div style="display:flex;flex-direction:column;gap:7px">
             ${related.slice(0, 8).map(r => `
               <div class="sighting-item" onclick="closeModal();flyToSighting('${r.id}')">
-                <img class="sighting-thumb" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
+                <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
                 <div class="sighting-item-body">
                   <div class="sighting-item-title">${escapeHtml(r.title)}</div>
                   <div class="sighting-item-meta">📍 ${escapeHtml(r.location)} &bull; ${escapeHtml(r.date)}</div>
@@ -5107,7 +5555,11 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.0 — Side Menu, Separate Logs/Reports, Chat/Journal Photos, Avatars &amp; Terms</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.1 — Compressed Cloud Photos, 3/Day Triangulation Quotas &amp; Speed Boost</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">On-device EXIF-stripping photo compression uploaded to Supabase Storage with device media caching, 3 free daily area triangulations + Play Billing credit packs &amp; Pro pass, coalesced Realtime sync, O(1) lookup caches, canvas map vectors, and Postgres indexes.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.0 — Side Menu, Separate Logs/Reports, Chat/Journal Photos, Avatars &amp; Terms</strong><span class="status-chip shipped">Shipped</span></div>
         <div style="font-size:12px;color:var(--text-2)">Custom globe app icon, slim single-row mobile header, unified map toolbar, slide-out Side Menu, separate Field Journal (with multi-photos & chat linking) vs. Sighting Reports archive, chat/DM photos, unique names, 12 themed avatars, first-time tutorial, Pin Reporting & Terms of Use.</div>
       </div>
       <div class="roadmap-item">
@@ -5263,7 +5715,7 @@ async function handleLexiconImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingLexiconImageDataUrl = await compressImageFile(file, 760, 0.78);
+    pendingLexiconImageDataUrl = await compressImageFile(file, 1200, 0.76, 'lexicon');
     const prev = document.getElementById('lexImgPreview');
     const box = document.getElementById('lexImgPreviewBox');
     if (prev && box) { prev.src = pendingLexiconImageDataUrl; box.classList.add('show'); }

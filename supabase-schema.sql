@@ -875,3 +875,256 @@ alter table public.direct_messages add column if not exists log_ref jsonb;
 alter table public.sighting_flags alter column sighting_id drop not null;
 alter table public.sighting_flags add column if not exists archival_sighting_id text;
 alter table public.sighting_flags add column if not exists reason_category text not null default 'Other';
+
+-- ============================================================================
+-- v6.1 ADDITIONS: 3/DAY TRIANGULATION QUOTAS, STORAGE BUCKET & SPEED INDEXES
+-- ============================================================================
+
+-- 21. TRIANGULATION DAILY QUOTAS & PAID CREDITS
+create table if not exists public.triangulation_quotas (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  daily_free_used integer not null default 0,
+  last_reset_date date not null default current_date,
+  paid_credits integer not null default 0,
+  is_pro boolean not null default false,
+  pro_expires_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.purchase_receipts (
+  purchase_token text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  product_id text not null,
+  platform text not null default 'google_play',
+  credits_granted integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table public.triangulation_quotas enable row level security;
+alter table public.purchase_receipts enable row level security;
+
+drop policy if exists "Users read own triangulation quota" on public.triangulation_quotas;
+create policy "Users read own triangulation quota" on public.triangulation_quotas
+  for select using (auth.uid() = user_id or public.is_admin());
+
+drop policy if exists "Users read own receipts" on public.purchase_receipts;
+create policy "Users read own receipts" on public.purchase_receipts
+  for select using (auth.uid() = user_id or public.is_admin());
+
+-- Read-only quota check (auto-accounts for UTC daily reset without consuming a run)
+create or replace function public.get_triangulation_quota()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.triangulation_quotas%rowtype;
+  v_used integer := 0;
+  v_pro boolean := false;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'logged_in', false, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false
+    );
+  end if;
+
+  select * into v_row from public.triangulation_quotas where user_id = v_uid;
+  if not found then
+    return jsonb_build_object(
+      'logged_in', true, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false
+    );
+  end if;
+
+  v_used := case when v_row.last_reset_date < current_date then 0 else v_row.daily_free_used end;
+  v_pro := v_row.is_pro and (v_row.pro_expires_at is null or v_row.pro_expires_at > now());
+
+  return jsonb_build_object(
+    'logged_in', true,
+    'free_limit', 3,
+    'free_remaining', greatest(0, 3 - v_used),
+    'paid_credits', greatest(0, v_row.paid_credits),
+    'is_pro', v_pro
+  );
+end;
+$$;
+
+-- Atomic server-side quota enforcement (prevents double-tap & client tampering)
+create or replace function public.consume_triangulation_run()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.triangulation_quotas%rowtype;
+  v_pro boolean := false;
+begin
+  if v_uid is null then
+    return jsonb_build_object('allowed', false, 'reason', 'login_required', 'free_limit', 3, 'free_remaining', 0, 'paid_credits', 0, 'is_pro', false);
+  end if;
+
+  if not public.is_not_banned() then
+    return jsonb_build_object('allowed', false, 'reason', 'banned', 'free_limit', 3, 'free_remaining', 0, 'paid_credits', 0, 'is_pro', false);
+  end if;
+
+  insert into public.triangulation_quotas (user_id)
+  values (v_uid)
+  on conflict (user_id) do nothing;
+
+  select * into v_row
+  from public.triangulation_quotas
+  where user_id = v_uid
+  for update;
+
+  if v_row.last_reset_date < current_date then
+    v_row.daily_free_used := 0;
+    v_row.last_reset_date := current_date;
+  end if;
+
+  v_pro := v_row.is_pro and (v_row.pro_expires_at is null or v_row.pro_expires_at > now());
+
+  if v_pro then
+    update public.triangulation_quotas
+    set daily_free_used = v_row.daily_free_used,
+        last_reset_date = v_row.last_reset_date,
+        updated_at = now()
+    where user_id = v_uid;
+
+    return jsonb_build_object(
+      'allowed', true, 'source', 'pro', 'free_limit', 3,
+      'free_remaining', greatest(0, 3 - v_row.daily_free_used),
+      'paid_credits', v_row.paid_credits, 'is_pro', true
+    );
+  end if;
+
+  if v_row.daily_free_used < 3 then
+    v_row.daily_free_used := v_row.daily_free_used + 1;
+    update public.triangulation_quotas
+    set daily_free_used = v_row.daily_free_used,
+        last_reset_date = v_row.last_reset_date,
+        updated_at = now()
+    where user_id = v_uid;
+
+    return jsonb_build_object(
+      'allowed', true, 'source', 'free', 'free_limit', 3,
+      'free_remaining', greatest(0, 3 - v_row.daily_free_used),
+      'paid_credits', v_row.paid_credits, 'is_pro', false
+    );
+  end if;
+
+  if v_row.paid_credits > 0 then
+    v_row.paid_credits := v_row.paid_credits - 1;
+    update public.triangulation_quotas
+    set daily_free_used = v_row.daily_free_used,
+        last_reset_date = v_row.last_reset_date,
+        paid_credits = v_row.paid_credits,
+        updated_at = now()
+    where user_id = v_uid;
+
+    return jsonb_build_object(
+      'allowed', true, 'source', 'paid_credit', 'free_limit', 3,
+      'free_remaining', 0, 'paid_credits', v_row.paid_credits, 'is_pro', false
+    );
+  end if;
+
+  update public.triangulation_quotas
+  set daily_free_used = v_row.daily_free_used,
+      last_reset_date = v_row.last_reset_date,
+      updated_at = now()
+  where user_id = v_uid;
+
+  return jsonb_build_object(
+    'allowed', false, 'reason', 'limit_reached', 'free_limit', 3,
+    'free_remaining', 0, 'paid_credits', 0, 'is_pro', false
+  );
+end;
+$$;
+
+-- Backend-only purchase fulfillment (called by Edge Function using service_role key)
+create or replace function public.grant_triangulation_purchase(
+  p_user_id uuid,
+  p_product_id text,
+  p_purchase_token text,
+  p_credits integer default 0,
+  p_is_pro boolean default false,
+  p_pro_days integer default 32
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.purchase_receipts where purchase_token = p_purchase_token) then
+    return jsonb_build_object('status', 'duplicate');
+  end if;
+
+  insert into public.purchase_receipts (purchase_token, user_id, product_id, credits_granted)
+  values (p_purchase_token, p_user_id, p_product_id, greatest(0, p_credits));
+
+  insert into public.triangulation_quotas (user_id, paid_credits, is_pro, pro_expires_at)
+  values (
+    p_user_id,
+    greatest(0, p_credits),
+    p_is_pro,
+    case when p_is_pro then now() + make_interval(days => p_pro_days) else null end
+  )
+  on conflict (user_id) do update set
+    paid_credits = public.triangulation_quotas.paid_credits + greatest(0, p_credits),
+    is_pro = case when p_is_pro then true else public.triangulation_quotas.is_pro end,
+    pro_expires_at = case
+      when p_is_pro then greatest(coalesce(public.triangulation_quotas.pro_expires_at, now()), now()) + make_interval(days => p_pro_days)
+      else public.triangulation_quotas.pro_expires_at
+    end,
+    updated_at = now();
+
+  return jsonb_build_object('status', 'granted');
+end;
+$$;
+
+grant execute on function public.get_triangulation_quota() to anon, authenticated;
+grant execute on function public.consume_triangulation_run() to authenticated;
+revoke execute on function public.grant_triangulation_purchase(uuid, text, text, integer, boolean, integer) from public, anon, authenticated;
+grant execute on function public.grant_triangulation_purchase(uuid, text, text, integer, boolean, integer) to service_role;
+
+-- 22. PUBLIC COMPRESSED PHOTO STORAGE BUCKET ('cc-media')
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('cc-media', 'cc-media', true, 2097152, array['image/jpeg', 'image/webp', 'image/png'])
+on conflict (id) do update set
+  public = true,
+  file_size_limit = 2097152,
+  allowed_mime_types = array['image/jpeg', 'image/webp', 'image/png'];
+
+drop policy if exists "Public read cc-media" on storage.objects;
+create policy "Public read cc-media" on storage.objects
+  for select using (bucket_id = 'cc-media');
+
+drop policy if exists "Active users upload own cc-media" on storage.objects;
+create policy "Active users upload own cc-media" on storage.objects
+  for insert with check (
+    bucket_id = 'cc-media'
+    and auth.uid() is not null
+    and public.is_not_banned()
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+
+drop policy if exists "Users delete own cc-media" on storage.objects;
+create policy "Users delete own cc-media" on storage.objects
+  for delete using (
+    bucket_id = 'cc-media'
+    and ((storage.foldername(name))[2] = auth.uid()::text or public.is_admin())
+  );
+
+-- 23. QUERY PERFORMANCE INDEXES
+create index if not exists idx_sightings_category on public.sightings (category);
+create index if not exists idx_sightings_agent_id on public.sightings (agent_id);
+create index if not exists idx_sightings_created_at on public.sightings (created_at desc);
+create index if not exists idx_party_messages_party_created on public.party_messages (party_id, created_at asc);
+create index if not exists idx_direct_messages_pair on public.direct_messages (sender_id, recipient_id, created_at asc);
+create index if not exists idx_direct_messages_unread on public.direct_messages (recipient_id) where is_read = false;
+create index if not exists idx_field_logs_agent_created on public.field_logs (agent_id, created_at asc);
+create index if not exists idx_party_members_agent_status on public.party_members (agent_id, status);
+create index if not exists idx_community_lexicon_status on public.community_lexicon (status);
