@@ -1,10 +1,11 @@
 /* ============================================================================
  * CREATURE CARTOGRAPHY v6 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
  * ============================================================================ */
-const CACHE_NAME = 'creature-cartography-v6-shell-3';
+const CACHE_NAME = 'creature-cartography-v6-shell-4';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/privacy.html',
   '/styles.css',
   '/config.js',
   '/data.js',

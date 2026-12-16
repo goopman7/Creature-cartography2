@@ -30,3 +30,8 @@ Right now, notifications trigger live whenever the app or a background tab is op
 1. Generate a free VAPID key pair (`npx web-push generate-vapid-keys`).
 2. Paste the public VAPID key into `VAPID_PUBLIC_KEY` in `config.js`.
 3. Add a lightweight Supabase Edge Function triggered by Database Webhooks on `sightings`, `party_messages`, and `direct_messages` to push payloads to saved rows in `push_subscriptions`.
+
+## Step 5: Privacy Policy & Data Safety URLs (Required by Google Play Console)
+Once deployed to Vercel, paste these direct URLs into Google Play Console under **App content → Privacy policy** and **Data safety → Account deletion URL**:
+- **Privacy Policy URL:** `https://creature-cartography2.vercel.app/privacy.html`
+- **Account / Data Deletion URL:** `https://creature-cartography2.vercel.app/privacy.html#data-deletion`

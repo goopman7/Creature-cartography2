@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090e16" />
+  <title>Privacy Policy &amp; Data Safety — Creature Cartography</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .policy-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .policy-header-card {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(13, 19, 28, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .policy-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1.5px solid rgba(245, 158, 11, 0.6);
+      flex-shrink: 0;
+    }
+    .policy-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .policy-card {
+      background: rgba(13, 19, 28, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .policy-card.highlight {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.06);
+    }
+    .policy-card h2 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-0);
+      letter-spacing: -0.01em;
+    }
+    .policy-card.highlight h2 { color: #fca5a5; }
+    .policy-card p, .policy-card li {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--text-1);
+    }
+    .policy-card ul {
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .policy-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      margin-top: 4px;
+    }
+    .policy-table th, .policy-table td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .policy-table th {
+      color: #7dd3fc;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      background: rgba(19, 28, 40, 0.8);
+    }
+    .policy-table td { color: var(--text-1); }
+    .policy-back-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .policy-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    @media (max-width: 600px) {
+      .policy-card { padding: 15px; }
+      .policy-table th, .policy-table td { padding: 7px 6px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body class="topo-bg">
+  <header class="top-header">
+    <div class="header-left">
+      <a href="/" class="brand" style="text-decoration:none;color:inherit">
+        <div class="brand-mark brand-mark-img">
+          <img src="icons/icon-192.png" alt="Creature Cartography" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Creature Cartography</div>
+          <div class="brand-sub"><span>Privacy Policy &amp; Data Safety</span></div>
+        </div>
+      </a>
+    </div>
+    <div class="header-actions">
+      <a href="/" class="btn btn-primary btn-report-top" style="text-decoration:none">← Open App</a>
+    </div>
+  </header>
+
+  <main class="policy-wrap">
+    <div class="policy-header-card">
+      <div class="policy-logo">
+        <img src="icons/icon-192.png" alt="Creature Cartography Icon" />
+      </div>
+      <div style="flex:1;min-width:220px">
+        <div class="policy-meta-pill" style="margin-bottom:8px">Effective Date: December 16, 2026 &bull; Version 6.0</div>
+        <h1 style="font-size:clamp(22px,3.6vw,30px);font-weight:850;margin-bottom:4px">Privacy Policy</h1>
+        <p style="font-size:13.5px;color:var(--text-2);line-height:1.5">
+          This Privacy Policy explains how <strong>Creature Cartography</strong> ("we," "our," or "the App," hosted at <code>creature-cartography2.vercel.app</code> and packaged for Android) collects, stores, uses, and protects your information.
+        </p>
+      </div>
+    </div>
+
+    <section class="policy-card">
+      <h2>1. Information We Collect</h2>
+      <p>We collect only the information needed to operate the interactive sighting atlas, personal field journal, hunting parties, and messaging features:</p>
+      <table class="policy-table">
+        <thead>
+          <tr>
+            <th>Data Category</th>
+            <th>Examples</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Account &amp; Profile Info</strong></td>
+            <td>Email address, unique agent handle, unique display name, optional bio, region, gear list, and selected avatar preset.</td>
+            <td>Authentication, account management, unique identification, and profile display.</td>
+          </tr>
+          <tr>
+            <td><strong>User-Generated Content</strong></td>
+            <td>Public sighting reports, private field journal logs, attached photos, hunting party messages, 1-on-1 direct messages, bug reports, suggestions, and community lore proposals.</td>
+            <td>Core app functionality, community collaboration, and cloud sync across devices.</td>
+          </tr>
+          <tr>
+            <td><strong>User-Submitted Coordinates</strong></td>
+            <td>Latitude and longitude coordinates manually entered or dropped on the map for sightings, hunting parties, or waypoints.</td>
+            <td>Plotting pins and triangulating approximate activity zones on the map.</td>
+          </tr>
+          <tr>
+            <td><strong>Device &amp; Alert Preferences</strong></td>
+            <td>Notification preferences, optional browser/Android push subscription endpoints, and basic device diagnostics attached to voluntary bug reports.</td>
+            <td>Delivering optional alerts and troubleshooting user-reported bugs.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="margin-top:4px"><strong>No Background GPS Tracking:</strong> Creature Cartography does <strong>not</strong> silently collect or track your continuous real-time GPS location in the background. Coordinates are only stored when you explicitly submit a sighting pin, party staging point, or chat waypoint.</p>
+    </section>
+
+    <section class="policy-card">
+      <h2>2. Public vs. Private Data Visibility</h2>
+      <ul>
+        <li><strong>Public Content:</strong> Sighting reports, sighting photos, upvotes, community suggestions, approved bestiary entries, and public hunting party listings are visible to other users of the atlas.</li>
+        <li><strong>Private Account Setting:</strong> If you enable <strong>Private Account</strong> in Settings or your Profile, other users must request and receive your approval before viewing your full profile dossier.</li>
+        <li><strong>Private Field Journal (Old Logs):</strong> Your personal Field Journal entries and attached journal photos are private to your account by default and are only visible to others if you explicitly tap <strong>Link in Chat</strong> to share a snapshot into a Hunting Party thread or Direct Message.</li>
+        <li><strong>Direct Messages &amp; Invite-Only Parties:</strong> 1-on-1 DMs are accessible only to the sender, recipient, and administrators for safety enforcement. Invite-only party threads are restricted to approved members, party leaders, and administrators.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>3. How We Use Information &amp; No Sale of Personal Data</h2>
+      <ul>
+        <li>To authenticate your Field Agent account and synchronize your map sightings, journal entries, photos, and messages across web and Android.</li>
+        <li>To enforce community safety rules, investigate reported pins (doxxing, trespassing, copyright infringement, spam, or harassment), and moderate abuse.</li>
+        <li>To send optional in-app or device push notifications that you explicitly enable.</li>
+        <li><strong>We do not sell, rent, or trade your personal information</strong> to third-party data brokers or advertisers, and the App does not run third-party ad tracking SDKs.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>4. Third-Party Infrastructure Providers</h2>
+      <p>To operate reliably in real time, the App relies on the following trusted infrastructure providers:</p>
+      <ul>
+        <li><strong>Supabase:</strong> Provides user authentication, PostgreSQL database storage, Row Level Security (RLS), and real-time synchronization.</li>
+        <li><strong>Vercel:</strong> Hosts and delivers the web application over HTTPS/TLS.</li>
+        <li><strong>CARTO &amp; OpenStreetMap:</strong> Serves dark cartographic map tiles when you browse the interactive map. Standard web requests to tile servers include your device IP address and browser user agent.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card highlight">
+      <h2>5. Anti-Doxxing, Anti-Trespassing &amp; Copyright Enforcement</h2>
+      <ul>
+        <li><strong>Zero-Tolerance Anti-Doxxing:</strong> Posting private residential addresses, home GPS coordinates, phone numbers, personal contact info, or identifying photos of private individuals/residences is strictly prohibited and will result in immediate removal and account suspension.</li>
+        <li><strong>Zero-Tolerance Anti-Trespassing:</strong> Do not trespass on private property, condemned buildings, restricted islands, or closed parks, and do not submit pins encouraging illegal entry.</li>
+        <li><strong>Copyright &amp; Takedowns:</strong> Only upload photos and text you own or have permission to share. All original Creature Cartography branding, custom globe icon artwork, code, and written dossiers are protected by copyright (&copy; 2026 Creature Cartography). Use the in-app <strong>Report Pin</strong> button to flag infringing or unsafe pins.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card" id="data-deletion">
+      <h2>6. Data Retention, User Controls &amp; Account Deletion</h2>
+      <p>You stay in control of your data at all times:</p>
+      <ul>
+        <li><strong>In-App Deletion:</strong> You can delete your own Field Journal logs, sighting reports, party messages, and hunting parties you created directly inside the App at any time.</li>
+        <li><strong>Full Account &amp; Data Deletion:</strong> To request permanent deletion of your Creature Cartography account and all associated database records (profile, email, logs, sightings, and messages), submit a deletion request through the in-app <strong>Help &amp; Bugs</strong> menu (choose <em>Accounts / Avatars</em>) or contact the developer via the support email listed on the Google Play Store listing. Verified deletion requests are completed within <strong>30 days</strong>, and all user-owned rows cascade-delete from our Supabase database.</li>
+        <li><strong>Local Browser / Device Data:</strong> Demo-mode entries, tutorial status, and notification preferences stored in your browser's local storage can be cleared anytime through your browser or Android app storage settings.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>7. Security &amp; Children's Privacy</h2>
+      <ul>
+        <li><strong>Security:</strong> All data transmitted between your device, Vercel, and Supabase is encrypted in transit via HTTPS/TLS. Database access is protected by Supabase Row Level Security (RLS) policies and authenticated sessions.</li>
+        <li><strong>Children's Privacy (Under 13):</strong> Creature Cartography is not directed to children under the age of 13, and we do not knowingly collect personal information from children under 13. If you believe a child under 13 has created an account, please contact us so we can promptly delete the account and associated data.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>8. Changes to This Policy &amp; Contact</h2>
+      <p>We may update this Privacy Policy as Creature Cartography evolves. Material updates will be reflected by updating the Effective Date at the top of this page.</p>
+      <p>For privacy questions, copyright takedown requests, safety reports, or account deletion inquiries, please reach out through the in-app <strong>☰ Field Menu → Help, Bugs &amp; Suggestions</strong> console or the developer contact email listed on the Creature Cartography Google Play Store page.</p>
+      <div class="policy-back-bar" style="padding-top:8px;border-top:1px solid var(--border)">
+        <span style="font-size:12px;color:var(--text-2)">&copy; 2026 Creature Cartography. All Rights Reserved.</span>
+        <a href="/" class="btn btn-sm btn-primary" style="text-decoration:none">← Return to Creature Cartography</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

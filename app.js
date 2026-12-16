@@ -1022,6 +1022,9 @@ function renderSideMenu() {
       <button class="side-nav-item" onclick="closeAllDrawers();openTermsModal()">
         <span class="side-nav-item-left"><span class="side-nav-ico">⚖️</span>Terms, Copyright &amp; Safety</span>
       </button>
+      <a class="side-nav-item" href="privacy.html" target="_blank" rel="noopener" style="text-decoration:none" onclick="closeAllDrawers()">
+        <span class="side-nav-item-left"><span class="side-nav-ico">🔒</span>Privacy Policy</span>
+      </a>
       ${deferredInstallPrompt ? `
         <button class="side-nav-item" style="color:#fde68a" onclick="closeAllDrawers();promptInstallApp()">
           <span class="side-nav-item-left"><span class="side-nav-ico">📲</span>Install Phone App</span>
@@ -4930,7 +4933,10 @@ function openSettingsModal() {
         <button class="btn" style="flex:1" onclick="openTutorialModal(0)">🎓 Replay Tutorial</button>
         <button class="btn" style="flex:1" onclick="openHelpHubModal('guide')">❓ Help &amp; Bugs</button>
       </div>
-      <button class="btn" onclick="openTermsModal()">⚖️ Terms of Use, Copyright &amp; Anti-Doxxing Policy</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="flex:1" onclick="openTermsModal()">⚖️ Terms &amp; Safety</button>
+        <a class="btn" style="flex:1;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 Privacy Policy</a>
+      </div>
       ${(me && IS_LIVE) ? `<button class="btn btn-danger" onclick="signOutLive()">Sign Out</button>` : ''}
     </div>
   `);
@@ -4976,7 +4982,8 @@ function openTermsModal() {
         <p>Every map pin, Full Case dossier, and report listing includes a <strong>🚩 Report Pin</strong> button. Administrators actively review reports for doxxing, trespassing, copyright infringement, spam, and harassment, and reserve the right to remove content or ban accounts at any time.</p>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <a class="btn btn-sm" href="privacy.html" target="_blank" rel="noopener" style="text-decoration:none">🔒 Full Privacy Policy</a>
         <button class="btn btn-primary" onclick="closeModal()">I Understand</button>
       </div>
     </div>
