@@ -782,7 +782,7 @@ function goHome() {
 function initMapIfNeeded() {
   if (map) { setTimeout(() => map.invalidateSize(), 60); return; }
   map = L.map('map', { zoomControl: false, worldCopyJump: true }).setView([38.5, -94.0], 4);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5qzq_1_46cf20b6ba4c61152c0dc217', {
     attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
   }).addTo(map);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
