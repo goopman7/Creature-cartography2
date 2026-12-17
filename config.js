@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v6.1 — CONFIGURATION
+ * CREATURE CARTOGRAPHY v6.3 — CONFIGURATION
  * ============================================================================
  * Connected to your Live Supabase Cloud project & CARTO Basemaps Dark Atlas.
  * Leave SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY blank only if you want
@@ -8,7 +8,7 @@
  */
 window.CC_CONFIG = {
   APP_NAME: 'Creature Cartography',
-  APP_VERSION: '6.2.0',
+  APP_VERSION: '6.3.0',
   COPYRIGHT_YEAR: '2026',
   SUPABASE_URL: 'https://ldaombfmsflnssbgfhtd.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_tGGUlTDuru71uX5mbcZMrg_LXKi0Hsi',
@@ -16,6 +16,32 @@ window.CC_CONFIG = {
   // Optional: Add a Web Push VAPID public key later when enabling background Edge Function push
   VAPID_PUBLIC_KEY: '',
   ALLOW_GUEST_BROWSING: true,
+
+  // v6.3 Automatic "What's New" Release Notes (bump APP_VERSION & add top entry on every update!)
+  RELEASE_NOTES: [
+    {
+      version: '6.3.0',
+      date: '2026-12-16',
+      title: 'Launch-Ready Update: Share Links, Safety Controls & What\'s New',
+      highlights: [
+        '✨ Automatic "What\'s New" popup so you always see new features after an update.',
+        '🔗 Share Pin & Share Lore buttons — drop direct links to any sighting or Bestiary entry.',
+        '🚫 1-on-1 User Blocking & User Reporting inside DMs and Agent Profiles for safer chats.',
+        '🔑 Forgot Password recovery & in-app Delete Account controls inside Settings.',
+        '🎯 Precision Local Triangulation (10 / 25 / 50 mi) & 6 Pro Hunting Party Thread Skins.'
+      ]
+    },
+    {
+      version: '6.2.0',
+      date: '2026-12-16',
+      title: 'Precision Triangulation & Pro Party Thread Skins',
+      highlights: [
+        '🎯 Tighter 10 mi, 25 mi, 50 mi, and 100 mi search intervals anchored to your map view.',
+        '🎨 6 custom Pro Hunting Party Thread Skins visible to every member in your squad.',
+        '📷 Up to 8 photos per Field Journal log for Field Agent Pro supporters.'
+      ]
+    }
+  ],
 
   // v6.1 Compressed Cloud Media Storage & Triangulation Monetization
   MEDIA_BUCKET: 'cc-media',

@@ -1386,3 +1386,41 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * v6.3 — WHAT'S NEW MODAL, BLOCKED LIST & ACCOUNT DELETION CONTROLS
+ * ============================================================================ */
+
+.whats-new-hero {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(245, 158, 11, 0.16), rgba(19, 28, 40, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.whats-new-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-1);
+  line-height: 1.48;
+}
+.whats-new-list li {
+  background: rgba(7, 11, 16, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+.danger-zone-box {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  border-radius: 12px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

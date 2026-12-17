@@ -1180,3 +1180,76 @@ drop trigger if exists trg_enforce_party_skin_entitlement on public.hunting_part
 create trigger trg_enforce_party_skin_entitlement
   before insert or update on public.hunting_parties
   for each row execute function public.enforce_party_skin_entitlement();
+
+-- ============================================================================
+-- v6.3 ADDITIONS: USER BLOCKING, USER REPORTING & IN-APP ACCOUNT DELETION
+-- ============================================================================
+
+-- 24. 1-ON-1 USER BLOCKING (Google Play UGC Compliance)
+create table if not exists public.blocked_users (
+  blocker_id uuid not null references public.profiles(id) on delete cascade,
+  blocked_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+
+alter table public.blocked_users enable row level security;
+
+drop policy if exists "Users manage own blocked list" on public.blocked_users;
+create policy "Users manage own blocked list" on public.blocked_users
+  for all using (auth.uid() = blocker_id) with check (auth.uid() = blocker_id);
+
+create index if not exists idx_blocked_users_blocker on public.blocked_users (blocker_id);
+create index if not exists idx_blocked_users_blocked on public.blocked_users (blocked_id);
+
+create or replace function public.is_dm_blocked(p_sender uuid, p_recipient uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.blocked_users
+    where (blocker_id = p_recipient and blocked_id = p_sender)
+       or (blocker_id = p_sender and blocked_id = p_recipient)
+  );
+$$;
+
+-- Prevent DMs between blocked users at the database policy level
+drop policy if exists "Active users send DMs" on public.direct_messages;
+create policy "Active users send DMs" on public.direct_messages
+  for insert with check (
+    auth.uid() = sender_id
+    and public.is_not_banned()
+    and not public.is_dm_blocked(sender_id, recipient_id)
+  );
+
+-- Allow sighting_flags to also track direct user / DM abuse reports
+alter table public.sighting_flags
+  add column if not exists reported_user_id uuid references public.profiles(id) on delete set null;
+
+-- 25. IN-APP SELF-SERVICE ACCOUNT DELETION (Google Play Account Deletion Policy)
+create or replace function public.delete_my_account()
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required';
+  end if;
+
+  -- Deleting auth.users cascades cleanly to profiles, sightings, field_logs,
+  -- party_members, party_messages, direct_messages, triangulation_quotas, etc.
+  delete from auth.users where id = v_uid;
+  return true;
+end;
+$$;
+
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

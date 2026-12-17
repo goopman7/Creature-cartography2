@@ -162,6 +162,7 @@ window.CC_DATA = {
   "Copyright Infringement / Stolen Media",
   "Spam / Hoax / Map Misuse",
   "Harassment / Threats / Inappropriate Content",
+  "Child Safety / CSAE Violation (Urgent)",
   "Inaccurate Coordinates or Historical Error"
 ],
 

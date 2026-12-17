@@ -32,6 +32,8 @@ const CONFIG = window.CC_CONFIG || {};
 const STORAGE_KEY = 'creature_cartography_v2_demo';
 const ARCHIVAL_UPVOTES_KEY = 'creature_cartography_v2_archival_upvotes';
 const TUTORIAL_SEEN_KEY = 'creature_cartography_v6_tutorial_seen';
+const LAST_SEEN_VERSION_KEY = 'creature_cartography_last_seen_version';
+const DEMO_BLOCKED_KEY = 'creature_cartography_v6_demo_blocked';
 const NOTIF_PREFS_KEY = 'creature_cartography_v4_notif_prefs';
 const NOTIF_LOG_KEY = 'creature_cartography_v4_notifs';
 
@@ -59,6 +61,7 @@ let state = {
   communityLexicon: [],
   upvotedIds: [],
   archivalUpvotedIds: loadArchivalUpvotes(),
+  blockedUserIds: loadDemoBlockedIds(),
   accessGrants: {},
   incomingAccessReqs: [],
   unlockedRankLevel: 2,
@@ -155,7 +158,9 @@ function rebuildLookupCaches() {
     ...s,
     upvotes: s.upvotes + (upvotedArchival.has(s.id) ? 1 : 0)
   }));
-  allSightingsCache = [...archival, ...(state.sightings || [])];
+  const blockedSet = new Set(state.blockedUserIds || []);
+  const visibleLive = (state.sightings || []).filter(s => !blockedSet.has(s.agentId));
+  allSightingsCache = [...archival, ...visibleLive];
   sightingMap = new Map(allSightingsCache.map(s => [s.id, s]));
   agentStatsCache.clear();
   lexiconItemsCache = null;
@@ -196,6 +201,23 @@ function loadArchivalUpvotes() {
 function saveArchivalUpvotes() {
   try { localStorage.setItem(ARCHIVAL_UPVOTES_KEY, JSON.stringify(state.archivalUpvotedIds)); } catch (e) {}
 }
+function loadDemoBlockedIds() {
+  try {
+    const raw = localStorage.getItem(DEMO_BLOCKED_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDemoBlockedIds() {
+  try { localStorage.setItem(DEMO_BLOCKED_KEY, JSON.stringify(state.blockedUserIds || [])); } catch (e) {}
+}
+
+function isUserBlocked(agentId) {
+  return Boolean(agentId && (state.blockedUserIds || []).includes(agentId));
+}
+
 
 function switchView(viewName) {
   closeAllDrawers();
@@ -230,6 +252,7 @@ async function bootApp() {
     await loadTriangulationQuota();
     renderAllUI();
   }
+  handleDeepLinksPostBoot();
   maybeShowFirstTimeTutorial();
 }
 
@@ -294,8 +317,13 @@ async function initSupabaseMode() {
   const { data: { session } } = await sb.auth.getSession();
   state.currentUserId = session ? session.user.id : null;
 
-  sb.auth.onAuthStateChange(async (_event, newSession) => {
+  sb.auth.onAuthStateChange(async (event, newSession) => {
     state.currentUserId = newSession ? newSession.user.id : null;
+    if (event === 'PASSWORD_RECOVERY') {
+      await refreshFromSupabase();
+      openResetPasswordModal();
+      return;
+    }
     await refreshFromSupabase();
     setupRealtime();
   });
@@ -437,13 +465,15 @@ async function refreshFromSupabase() {
     }
 
     if (state.currentUserId) {
-      const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }] = await Promise.all([
+      const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }, { data: blockedRows }] = await Promise.all([
         sb.from('field_logs').select('*').eq('agent_id', state.currentUserId).order('created_at', { ascending: true }),
         sb.from('direct_messages').select('*').or(`sender_id.eq.${state.currentUserId},recipient_id.eq.${state.currentUserId}`).order('created_at', { ascending: true }),
         sb.from('profile_access_requests').select('*').eq('requester_id', state.currentUserId),
         sb.from('profile_access_requests').select('*').eq('target_agent_id', state.currentUserId).eq('status', 'pending'),
-        sb.from('sighting_flags').select('*').order('created_at', { ascending: false })
+        sb.from('sighting_flags').select('*').order('created_at', { ascending: false }),
+        sb.from('blocked_users').select('blocked_id').eq('blocker_id', state.currentUserId)
       ]);
+      state.blockedUserIds = (blockedRows || []).map(b => b.blocked_id);
 
       state.logs = (logs || []).map(l => {
         const imgs = Array.isArray(l.images) && l.images.length ? l.images : (l.image_url ? [l.image_url] : []);
@@ -495,6 +525,7 @@ async function refreshFromSupabase() {
       state.dms = {};
       state.flags = [];
       state.incomingAccessReqs = [];
+      state.blockedUserIds = [];
     }
 
     // Live Feedback, Suggestion Voting & Community Lexicon
@@ -1215,6 +1246,9 @@ function renderSideMenu() {
       <button class="side-nav-item" onclick="closeAllDrawers();openSettingsModal()">
         <span class="side-nav-item-left"><span class="side-nav-ico">⚙️</span>App Settings &amp; Profile</span>
       </button>
+      <button class="side-nav-item" onclick="closeAllDrawers();openWhatsNewModal(true)">
+        <span class="side-nav-item-left"><span class="side-nav-ico">✨</span>What's New (v${escapeHtml(CONFIG.APP_VERSION || '6.3.0')})</span>
+      </button>
       <button class="side-nav-item" onclick="closeAllDrawers();openTutorialModal(0)">
         <span class="side-nav-item-left"><span class="side-nav-ico">🎓</span>Quick Start Tutorial</span>
       </button>
@@ -1304,6 +1338,7 @@ function openAuthModal(mode = 'signin') {
           </label>
         ` : ''}
         <button type="submit" class="btn btn-primary">${mode === 'signin' ? 'Sign In to Atlas' : 'Register Field Agent'}</button>
+        ${mode === 'signin' ? `<div style="text-align:center"><button type="button" class="link-btn" style="font-size:12px" onclick="openForgotPasswordModal()">Forgot your password?</button></div>` : ''}
       </form>
     </div>
   `);
@@ -1337,6 +1372,74 @@ async function handleAuthSubmit(e, mode) {
     closeModal();
     showToast('✅ Signed in to Creature Cartography!', true);
   }
+}
+
+
+function openForgotPasswordModal() {
+  if (!IS_LIVE) {
+    showToast('Password reset applies to Live Cloud accounts.');
+    return;
+  }
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <div style="font-weight:800;font-size:16px">🔑 Reset Your Password</div>
+        <div style="font-size:12px;color:var(--text-2)">We'll email you a secure password recovery link</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitForgotPassword(event)" style="display:flex;flex-direction:column;gap:11px">
+        <div class="field"><label>Account Email</label><input class="input" id="resetEmailInput" type="email" required placeholder="agent@example.com" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn" onclick="openAuthModal('signin')">← Back to Sign In</button>
+          <button type="submit" class="btn btn-primary">Send Reset Link</button>
+        </div>
+      </form>
+    </div>
+  `);
+}
+
+async function submitForgotPassword(e) {
+  e.preventDefault();
+  const email = document.getElementById('resetEmailInput').value.trim();
+  if (!email) return;
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin
+  });
+  if (error) { showToast('❌ ' + error.message); return; }
+  closeModal();
+  showToast('📧 Password reset link sent! Check your email inbox.', true);
+}
+
+function openResetPasswordModal() {
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <div style="font-weight:800;font-size:16px">🔐 Set a New Password</div>
+        <div style="font-size:12px;color:var(--text-2)">Choose a new password for your Field Agent account</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitNewPassword(event)" style="display:flex;flex-direction:column;gap:11px">
+        <div class="field"><label>New Password (min 6 chars)</label><input class="input" id="newPassInput" type="password" minlength="6" required placeholder="••••••••" /></div>
+        <div class="field"><label>Confirm New Password</label><input class="input" id="confirmPassInput" type="password" minlength="6" required placeholder="••••••••" /></div>
+        <button type="submit" class="btn btn-primary">Save New Password</button>
+      </form>
+    </div>
+  `);
+}
+
+async function submitNewPassword(e) {
+  e.preventDefault();
+  const p1 = document.getElementById('newPassInput').value;
+  const p2 = document.getElementById('confirmPassInput').value;
+  if (p1 !== p2) { showToast('❌ Passwords do not match.'); return; }
+  const { error } = await sb.auth.updateUser({ password: p1 });
+  if (error) { showToast('❌ ' + error.message); return; }
+  closeModal();
+  showToast('✅ Password updated! You are signed in.', true);
 }
 
 async function signOutLive() {
@@ -1561,6 +1664,7 @@ function buildSightingPopupHTML(s) {
         <div class="popup-actions">
           <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}')">▲ ${s.upvotes}</button>
           <button class="btn btn-xs btn-primary" onclick="openSightingCaseModal('${s.id}')">📖 Full Case</button>
+          <button class="btn btn-xs" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share</button>
           ${!s.isArchival ? `<button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">Profile</button>` : ''}
           ${(!s.isArchival && (!me || agent.id !== me.id)) ? `<button class="btn btn-xs btn-primary" onclick="openDmWith('${agent.id}')">💬 DM</button>` : ''}
           <button class="btn btn-xs btn-danger" title="Report pin for doxxing, trespassing, copyright, or spam" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
@@ -2298,7 +2402,7 @@ function renderPartiesDrawer() {
             <div style="text-align:center;color:var(--text-2);padding:20px 10px;font-size:12.5px">
               No transmissions yet. Share a photo, link a Field Log, triangulate a target, or drop a briefing below.
             </div>
-          ` : (party.messages || []).map(m => {
+          ` : (party.messages || []).filter(m => !isUserBlocked(m.agentId)).map(m => {
             const a = getAgent(m.agentId);
             const mine = m.agentId === myId;
             const senderRole = (party.memberRoles && party.memberRoles[m.agentId]) || (m.agentId === party.leaderId ? 'Leader' : 'Scout');
@@ -2983,7 +3087,11 @@ function renderDmDrawer(searchQuery = '') {
     container.innerHTML = `
       <div class="thread-toolbar">
         <button class="btn btn-xs" onclick="activeDmAgentId=null;renderDmDrawer()">← Inbox</button>
-        <button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">View Dossier</button>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">Dossier</button>
+          <button class="btn btn-xs btn-danger" onclick="openUserReportModal('${agent.id}')">🚩 Report</button>
+          <button class="btn btn-xs ${isUserBlocked(agent.id) ? 'btn-primary' : 'btn-danger'}" onclick="toggleBlockUser('${agent.id}')">${isUserBlocked(agent.id) ? '✅ Unblock' : '🚫 Block'}</button>
+        </div>
       </div>
       <div class="drawer-body">
         <div class="chat-messages" id="dmChatList">
@@ -3002,6 +3110,12 @@ function renderDmDrawer(searchQuery = '') {
           }).join('')}
         </div>
       </div>
+      ${isUserBlocked(agent.id) ? `
+        <div class="chat-composer" style="align-items:center;text-align:center">
+          <div style="font-size:12px;color:#fca5a5">🚫 You have blocked ${escapeHtml(agent.handle)}. Unblock to send or receive DMs.</div>
+          <button class="btn btn-xs btn-primary" onclick="toggleBlockUser('${agent.id}')">✅ Unblock ${escapeHtml(agent.handle)}</button>
+        </div>
+      ` : `
       <div class="chat-composer">
         ${pendingBarHtml}
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3017,6 +3131,7 @@ function renderDmDrawer(searchQuery = '') {
           <button class="btn btn-primary" onclick="sendDmMessage('${agent.id}')">Send</button>
         </div>
       </div>
+      `}
     `;
     const list = document.getElementById('dmChatList');
     if (list) list.scrollTop = list.scrollHeight;
@@ -3025,7 +3140,7 @@ function renderDmDrawer(searchQuery = '') {
 
   titleEl.textContent = '💬 Direct Messages';
   subEl.textContent = 'Search any Field Agent to open a private thread';
-  const others = state.agents.filter(a => a.id !== myId && a.id !== 'cc_archives');
+  const others = state.agents.filter(a => a.id !== myId && a.id !== 'cc_archives' && !isUserBlocked(a.id));
   const filtered = searchQuery ? others.filter(a => (a.handle + ' ' + a.name + ' ' + a.region).toLowerCase().includes(searchQuery.toLowerCase())) : others;
 
   container.innerHTML = `
@@ -3051,6 +3166,7 @@ function renderDmDrawer(searchQuery = '') {
 
 async function sendDmMessage(agentId, coords = null) {
   if (!requireSignedInActive()) return;
+  if (isUserBlocked(agentId)) { showToast('🚫 Unblock this user before sending messages.'); return; }
   const input = document.getElementById('dmInput');
   const rawText = input ? input.value.trim() : '';
   const hasPhoto = Boolean(pendingDmPhotoDataUrl);
@@ -3216,9 +3332,11 @@ function openAgentProfile(agentId) {
           ${IS_LIVE ? `<button class="btn btn-danger" onclick="signOutLive()">Sign Out</button>` : ''}
         </div>
       ` : `
-        <div style="display:flex;gap:8px">
-          ${agent.id !== 'cc_archives' ? `<button class="btn btn-primary" style="flex:1" onclick="openDmWith('${agent.id}')">💬 Direct Message</button>` : ''}
-          ${(isAdminViewer && agent.id !== 'cc_archives') ? `<button class="btn btn-danger" onclick="toggleBanAgent('${agent.id}')">${agent.isBanned ? 'Unban Agent' : '⛔ Ban Agent'}</button>` : ''}
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          ${(agent.id !== 'cc_archives' && !isUserBlocked(agent.id)) ? `<button class="btn btn-primary" style="flex:1" onclick="openDmWith('${agent.id}')">💬 Direct Message</button>` : ''}
+          ${agent.id !== 'cc_archives' ? `<button class="btn btn-sm ${isUserBlocked(agent.id) ? 'btn-primary' : 'btn-danger'}" onclick="toggleBlockUser('${agent.id}', true)">${isUserBlocked(agent.id) ? '✅ Unblock' : '🚫 Block'}</button>` : ''}
+          ${agent.id !== 'cc_archives' ? `<button class="btn btn-sm btn-danger" onclick="openUserReportModal('${agent.id}')">🚩 Report User</button>` : ''}
+          ${(isAdminViewer && agent.id !== 'cc_archives') ? `<button class="btn btn-sm btn-danger" onclick="toggleBanAgent('${agent.id}')">${agent.isBanned ? 'Unban Agent' : '⛔ Ban'}</button>` : ''}
         </div>
       `}
 
@@ -3441,7 +3559,7 @@ function openAdminModal() {
           <div class="party-card" style="border-color:rgba(239,68,68,0.45)">
             <div class="party-head">
               <div>
-                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : 'Removed Sighting'}</div>
+                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : (String(f.sightingId || '').startsWith('user:') ? 'Reported User (' + escapeHtml(getAgent(String(f.sightingId).slice(5)).handle) + ')' : 'Removed Sighting')}</div>
                 <div class="party-meta">Reported by ${escapeHtml(rep.handle)} on ${f.date}</div>
               </div>
               <span class="badge-pill" style="color:#fca5a5">${escapeHtml(f.reasonCategory || 'Review')}</span>
@@ -4008,6 +4126,7 @@ function renderReportsView() {
         <div class="record-card-actions">
           <button class="btn btn-xs btn-primary" onclick="flyToSighting('${s.id}')">🗺️ Pin on Map</button>
           <button class="btn btn-xs" onclick="openSightingCaseModal('${s.id}')">📖 Full Case</button>
+          <button class="btn btn-xs" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share</button>
           <button class="btn btn-xs btn-danger" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
           ${canDelete ? `<button class="btn btn-xs btn-danger" onclick="deleteSighting('${s.id}')">🗑️ Delete</button>` : ''}
         </div>
@@ -4994,6 +5113,7 @@ function openSightingCaseModal(sightingId) {
         <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}');openSightingCaseModal('${s.id}')">▲ Corroborate (${s.upvotes})</button>
         <button class="btn btn-sm btn-primary" onclick="closeModal();flyToSighting('${s.id}')">🗺️ Pin on Map</button>
         <button class="btn btn-sm btn-gold" onclick="openTriangulateModal(null, '${escapeAttr(triTarget)}')">🎯 Triangulate</button>
+        <button class="btn btn-sm" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share Pin</button>
         <button class="btn btn-sm btn-danger" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
         ${!s.isArchival ? `<button class="btn btn-sm" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</button>` : ''}
       </div>
@@ -5140,6 +5260,7 @@ function openLexiconDetail(itemId) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" style="flex:1" onclick="closeModal();openMapView('${it.category}', null, ${it.subType ? `'${it.subType}'` : 'null'})">🗺️ View on Map (${related.length})</button>
         <button class="btn btn-gold" style="flex:1" onclick="openTriangulateModal(null, '${escapeAttr(it.triKey)}')">🎯 Triangulate</button>
+        <button class="btn" onclick="shareDeepLink('lore','${escapeAttr(it.id)}','${escapeAttr(it.name)}','${escapeAttr(it.region)}')">🔗 Share</button>
       </div>
       ${related.length ? `
         <div>
@@ -5399,14 +5520,187 @@ function initPWAAndDeepLinks() {
     if (document.getElementById('sideMenuDrawer').classList.contains('open')) renderSideMenu();
   });
 
+  // Deep links execute after bootApp() loads data via handleDeepLinksPostBoot()
+}
+
+function handleDeepLinksPostBoot() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
   const action = params.get('action');
-  if (view === 'map') setTimeout(() => openMapView('all'), 250);
-  else if (view === 'lexicon') setTimeout(() => openLexiconView(), 250);
-  else if (view === 'logs') setTimeout(() => openLogsView(), 250);
-  else if (view === 'reports') setTimeout(() => openReportsView('mine'), 250);
-  else if (action === 'report') setTimeout(() => openReportModal(), 450);
+  const sightingId = params.get('sighting');
+  const loreId = params.get('lore');
+  const partyId = params.get('party');
+  const dmId = params.get('dm');
+
+  if (sightingId) {
+    const s = getSightingById(sightingId);
+    if (s) {
+      setTimeout(() => {
+        flyToSighting(s.id);
+        setTimeout(() => openSightingCaseModal(s.id), 650);
+      }, 220);
+      return;
+    }
+  }
+  if (loreId) {
+    setTimeout(() => {
+      openLexiconView();
+      openLexiconDetail(loreId);
+    }, 220);
+    return;
+  }
+  if (partyId) { setTimeout(() => openPartiesDrawer(partyId), 260); return; }
+  if (dmId) { setTimeout(() => openDmDrawer(dmId), 260); return; }
+  if (view === 'map') setTimeout(() => openMapView('all'), 200);
+  else if (view === 'lexicon') setTimeout(() => openLexiconView(), 200);
+  else if (view === 'logs') setTimeout(() => openLogsView(), 200);
+  else if (view === 'reports') setTimeout(() => openReportsView('mine'), 200);
+  else if (action === 'report') setTimeout(() => openReportModal(), 360);
+}
+
+async function shareDeepLink(kind, id, title = '', subtitle = '') {
+  const param = kind === 'lore' ? 'lore' : 'sighting';
+  const shareUrl = `${window.location.origin}/?${param}=${encodeURIComponent(id)}`;
+  const shareTitle = `${title || 'Creature Cartography'} — Creature Cartography`;
+  const shareText = subtitle
+    ? `Check out "${title}" (${subtitle}) on Creature Cartography:`
+    : `Check out "${title}" on Creature Cartography:`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  copyText(shareUrl);
+  showToast('🔗 Direct share link copied to clipboard!', true);
+}
+
+async function toggleBlockUser(agentId, reopenProfile = false) {
+  if (!requireSignedInActive()) return;
+  if (!agentId || agentId === state.currentUserId || agentId === 'cc_archives') return;
+  const target = getAgent(agentId);
+  const currentlyBlocked = isUserBlocked(agentId);
+
+  if (!currentlyBlocked) {
+    if (!confirm(`Block ${target.handle}? Their DMs, party messages, and map sightings will be hidden from you, and they won't be able to DM you.`)) {
+      return;
+    }
+  }
+
+  if (IS_LIVE) {
+    if (currentlyBlocked) {
+      const { error } = await sb.from('blocked_users').delete().eq('blocker_id', state.currentUserId).eq('blocked_id', agentId);
+      if (error) { showToast('❌ Could not unblock user: ' + error.message); return; }
+    } else {
+      const { error } = await sb.from('blocked_users').insert({ blocker_id: state.currentUserId, blocked_id: agentId });
+      if (error) { showToast('⚠️ Run v6.3 supabase-schema.sql in Supabase to save blocked users.'); return; }
+    }
+    await refreshFromSupabase();
+  } else {
+    if (currentlyBlocked) {
+      state.blockedUserIds = (state.blockedUserIds || []).filter(id => id !== agentId);
+    } else {
+      state.blockedUserIds = Array.from(new Set([...(state.blockedUserIds || []), agentId]));
+    }
+    saveDemoBlockedIds();
+    renderAllUI();
+  }
+
+  showToast(currentlyBlocked ? `✅ Unblocked ${target.handle}.` : `🚫 Blocked ${target.handle}. Their messages & pins are now hidden.`, !currentlyBlocked);
+  if (reopenProfile && document.getElementById('modalBackdrop').classList.contains('open')) {
+    openAgentProfile(agentId);
+  }
+}
+
+function openUserReportModal(agentId) {
+  if (!requireSignedInActive()) return;
+  const target = getAgent(agentId);
+  const reasons = PIN_REPORT_REASONS.length ? PIN_REPORT_REASONS : [
+    'Harassment / Threats / Inappropriate Content',
+    'Child Safety / CSAE Violation (Urgent)',
+    'Doxxing / Private Residence or Personal Info',
+    'Spam / Hoax / Map Misuse',
+    'Copyright Infringement / Stolen Media'
+  ];
+
+  openModal(`
+    <div class="modal-head" style="background:rgba(239,68,68,0.16)">
+      <div>
+        <div style="font-weight:800;font-size:16px">🚩 Report Field Agent</div>
+        <div style="font-size:12px;color:var(--text-2)">${escapeHtml(target.handle)} (${escapeHtml(target.name)})</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="terms-section critical">
+        <h4>Safety, Anti-Harassment &amp; Child Safety Enforcement</h4>
+        <p>Reports of harassment, doxxing, trespassing encouragement, or Child Safety (CSAE) violations are reviewed urgently. You can also <strong>🚫 Block</strong> this user immediately.</p>
+      </div>
+      <form onsubmit="submitUserReport(event, '${escapeAttr(agentId)}')" style="display:flex;flex-direction:column;gap:11px">
+        <div class="field">
+          <label>Violation Category</label>
+          <select class="select" id="userReportCategory" required>
+            ${reasons.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Details for Moderation Review</label>
+          <textarea class="textarea" id="userReportDetails" required placeholder="Describe the message or behavior you are reporting..."></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" onclick="toggleBlockUser('${escapeAttr(agentId)}')">🚫 Also Block User</button>
+          <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#b91c1c)">🚩 Submit User Report</button>
+        </div>
+      </form>
+    </div>
+  `);
+}
+
+async function submitUserReport(e, targetAgentId) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const target = getAgent(targetAgentId);
+  const category = document.getElementById('userReportCategory').value;
+  const details = document.getElementById('userReportDetails').value.trim();
+  const fullReason = `[USER REPORT: ${target.handle}] [${category}] ${details}`;
+
+  if (IS_LIVE) {
+    const insertRow = {
+      sighting_id: null,
+      archival_sighting_id: `user:${targetAgentId}`,
+      reported_user_id: targetAgentId,
+      reporter_id: state.currentUserId,
+      reason_category: category,
+      reason: fullReason
+    };
+    let { error } = await sb.from('sighting_flags').insert(insertRow);
+    if (error) {
+      delete insertRow.reported_user_id;
+      const retry = await sb.from('sighting_flags').insert(insertRow);
+      error = retry.error;
+    }
+    if (error) {
+      showToast('⚠️ Run v6.3 supabase-schema.sql to enable user reports.');
+      return;
+    }
+    await refreshFromSupabase();
+  } else {
+    state.flags.unshift({
+      id: 'f_' + Date.now(),
+      sightingId: `user:${targetAgentId}`,
+      reasonCategory: category,
+      reporterId: state.currentUserId,
+      reason: fullReason,
+      date: todayIso()
+    });
+    saveDemoState();
+    renderHeaderUI();
+  }
+  closeModal();
+  showToast('🚩 Report submitted to Admin Moderation Queue. Thank you.', true);
 }
 
 // ============================================================================
@@ -5416,17 +5710,84 @@ function initPWAAndDeepLinks() {
 function maybeShowFirstTimeTutorial() {
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('view') || params.get('action')) return;
+    if (params.get('view') || params.get('action') || params.get('sighting') || params.get('lore')) return;
+    const currentVer = CONFIG.APP_VERSION || '6.3.0';
     if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) {
       setTimeout(() => openTutorialModal(0), 450);
+      return;
+    }
+    const lastSeenVer = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (lastSeenVer !== currentVer) {
+      setTimeout(() => openWhatsNewModal(false), 500);
     }
   } catch (e) {}
 }
 
 function finishTutorial() {
-  try { localStorage.setItem(TUTORIAL_SEEN_KEY, '1'); } catch (e) {}
+  try {
+    localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, CONFIG.APP_VERSION || '6.3.0');
+  } catch (e) {}
   closeModal();
   showToast('🧭 Welcome to Creature Cartography! Open ☰ Menu anytime for tools & settings.', true);
+}
+
+function dismissWhatsNew() {
+  try { localStorage.setItem(LAST_SEEN_VERSION_KEY, CONFIG.APP_VERSION || '6.3.0'); } catch (e) {}
+  closeModal();
+}
+
+function openWhatsNewModal(manualOpen = false) {
+  const currentVer = CONFIG.APP_VERSION || '6.3.0';
+  const notes = Array.isArray(CONFIG.RELEASE_NOTES) && CONFIG.RELEASE_NOTES.length
+    ? CONFIG.RELEASE_NOTES
+    : [{
+        version: currentVer,
+        date: todayIso(),
+        title: `Creature Cartography v${currentVer} Update`,
+        highlights: ['Bug fixes, performance optimizations, and new atlas tools.']
+      }];
+  const latest = notes[0];
+  const older = notes.slice(1, 3);
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(14,165,233,0.22), rgba(245,158,11,0.18), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">✨ What's New in v${escapeHtml(latest.version)}</div>
+        <div style="font-size:11.5px;color:var(--text-2)">${manualOpen ? 'Release Notes & Recent Upgrades' : 'Updated automatically — no re-download needed'}</div>
+      </div>
+      <button class="btn btn-sm" onclick="dismissWhatsNew()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="whats-new-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="font-weight:850;font-size:14.5px;color:#fff">${escapeHtml(latest.title)}</div>
+          <span class="status-chip shipped">v${escapeHtml(latest.version)}</span>
+        </div>
+        <ul class="whats-new-list">
+          ${(latest.highlights || []).map(h => `<li>${escapeHtml(h)}</li>`).join('')}
+        </ul>
+      </div>
+      ${older.length ? `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="mini-stat-lbl">Previous Updates</div>
+          ${older.map(rel => `
+            <div class="roadmap-item">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong style="font-size:12.5px">v${escapeHtml(rel.version)} — ${escapeHtml(rel.title)}</strong>
+                <span style="font-size:10.5px;color:var(--text-2)">${escapeHtml(rel.date || '')}</span>
+              </div>
+              <div style="font-size:11.8px;color:var(--text-2)">${(rel.highlights || []).map(escapeHtml).join(' • ')}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="dismissWhatsNew();openHelpHubModal('suggest')">💡 Suggest Next Feature</button>
+        <button class="btn btn-primary" onclick="dismissWhatsNew()">Awesome, Let's Go 🚀</button>
+      </div>
+    </div>
+  `);
 }
 
 function openTutorialModal(step = 0) {
@@ -5555,9 +5916,104 @@ function openSettingsModal() {
         <button class="btn" style="flex:1" onclick="openTermsModal()">⚖️ Terms &amp; Safety</button>
         <a class="btn" style="flex:1;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 Privacy Policy</a>
       </div>
-      ${(me && IS_LIVE) ? `<button class="btn btn-danger" onclick="signOutLive()">Sign Out</button>` : ''}
+      ${(state.blockedUserIds || []).length ? `
+        <div class="mini-stat">
+          <div class="mini-stat-lbl" style="margin-bottom:6px">🚫 Blocked Agents (${state.blockedUserIds.length})</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${state.blockedUserIds.map(bid => {
+              const b = getAgent(bid);
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px">
+                  <span>${escapeHtml(b.handle)} (${escapeHtml(b.name)})</span>
+                  <button class="btn btn-xs btn-primary" onclick="toggleBlockUser('${escapeAttr(bid)}');openSettingsModal()">Unblock</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${me ? `
+        <div class="danger-zone-box">
+          <div style="font-size:12px;font-weight:800;color:#fca5a5">Account Controls</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${IS_LIVE ? `<button class="btn btn-sm" style="flex:1" onclick="signOutLive()">Sign Out</button>` : ''}
+            <button class="btn btn-sm btn-danger" style="flex:1" onclick="openDeleteAccountModal()">🗑️ Delete Account &amp; Data</button>
+          </div>
+        </div>
+      ` : ''}
     </div>
   `);
+}
+
+function openDeleteAccountModal() {
+  const me = getMe();
+  if (!me) return;
+  openModal(`
+    <div class="modal-head" style="background:rgba(239,68,68,0.2)">
+      <div>
+        <div style="font-weight:850;font-size:16px;color:#fecaca">🗑️ Delete Account &amp; All Data</div>
+        <div style="font-size:12px;color:var(--text-2)">Permanent, irreversible action for ${escapeHtml(me.handle)}</div>
+      </div>
+      <button class="btn btn-sm" onclick="openSettingsModal()">← Back</button>
+    </div>
+    <div class="modal-body">
+      <div class="terms-section critical">
+        <h4>What Gets Permanently Deleted</h4>
+        <ul>
+          <li>Your Field Agent profile, handle, email authentication record, and avatar.</li>
+          <li>All private Field Journal logs, sighting reports, upvotes, messages, and hunting parties you lead.</li>
+          <li>Any remaining paid area scan credits (note: active Google Play subscriptions must also be cancelled in Google Play Store → Subscriptions).</li>
+        </ul>
+      </div>
+      <form onsubmit="confirmDeleteMyAccount(event)" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field">
+          <label>Type <strong>DELETE</strong> below to confirm permanent removal</label>
+          <input class="input" id="deleteAccountConfirmInput" required autocomplete="off" placeholder="Type DELETE" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn" onclick="openSettingsModal()">Cancel</button>
+          <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#991b1b)">Permanently Delete My Account</button>
+        </div>
+      </form>
+    </div>
+  `);
+}
+
+async function confirmDeleteMyAccount(e) {
+  e.preventDefault();
+  const val = (document.getElementById('deleteAccountConfirmInput')?.value || '').trim().toUpperCase();
+  if (val !== 'DELETE') {
+    showToast('❌ Please type DELETE in all caps to confirm.');
+    return;
+  }
+
+  if (IS_LIVE) {
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) {
+      showToast('⚠️ Could not complete automatic deletion (run v6.3 supabase-schema.sql): ' + error.message);
+      return;
+    }
+    try { await sb.auth.signOut(); } catch (err) {}
+    state.currentUserId = null;
+    closeModal();
+    await refreshFromSupabase();
+    showToast('🗑️ Your account and associated data have been permanently deleted.');
+    goHome();
+    return;
+  }
+
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ARCHIVAL_UPVOTES_KEY);
+    localStorage.removeItem(DEMO_TRI_QUOTA_KEY);
+    localStorage.removeItem(DEMO_BLOCKED_KEY);
+  } catch (err) {}
+  closeModal();
+  loadDemoState();
+  await loadTriangulationQuota();
+  renderAllUI();
+  showToast('🗑️ Local demo account data cleared.');
 }
 
 function openTermsModal() {
@@ -5595,9 +6051,14 @@ function openTermsModal() {
         </ul>
       </div>
 
+      <div class="terms-section critical">
+        <h4>🚸 Child Safety &amp; Zero-Tolerance CSAE Policy</h4>
+        <p><strong>Creature Cartography</strong> strictly prohibits Child Sexual Abuse and Exploitation (CSAE) and Child Sexual Abuse Material (CSAM). Any violation results in immediate permanent termination and reporting to NCMEC and law enforcement. Users must be at least 13 years old.</p>
+      </div>
+
       <div class="terms-section">
-        <h4>🚩 Reporting Pins &amp; Enforcement</h4>
-        <p>Every map pin, Full Case dossier, and report listing includes a <strong>🚩 Report Pin</strong> button. Administrators actively review reports for doxxing, trespassing, copyright infringement, spam, and harassment, and reserve the right to remove content or ban accounts at any time.</p>
+        <h4>🚩 Reporting Pins, Blocking Users &amp; Enforcement</h4>
+        <p>Every map pin, Full Case dossier, and report listing includes a <strong>🚩 Report Pin</strong> button, and every user profile and DM thread includes <strong>🚩 Report User</strong> and <strong>🚫 Block</strong> controls. Administrators actively review reports and reserve the right to remove content or ban accounts at any time.</p>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -5725,7 +6186,11 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.2 — Precision Local Triangulation Intervals &amp; Pro Hunting Party Thread Skins</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.3 — Auto What's New Popup, User Blocking, Share Links, Password Reset &amp; Account Deletion</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Added automatic What's New update notifications, shareable deep links (?sighting &amp; ?lore), Open Graph social cards, 1-on-1 User Blocking &amp; User Reporting, Forgot Password recovery, in-app Delete Account, CSAE Child Safety standards, and Google Play Billing verification Edge Function.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.2 — Precision Local Triangulation Intervals &amp; Pro Hunting Party Thread Skins</strong><span class="status-chip shipped">Shipped</span></div>
         <div style="font-size:12px;color:var(--text-2)">Added tighter 10 mi / 25 mi / 50 mi / 100 mi triangulation search intervals and max-spread precision caps anchored to your map view (no more multi-state circles), plus 6 unlockable Pro Hunting Party thread skins visible to the entire squad and up to 8 journal photos per entry.</div>
       </div>
       <div class="roadmap-item">
