@@ -13,6 +13,7 @@
 
 const {
   PARTY_ROLES,
+  PARTY_THREAD_SKINS = [],
   AVATAR_PRESETS = [],
   PIN_REPORT_REASONS = [],
   CATEGORIES,
@@ -102,6 +103,8 @@ let pendingDmLogRef = null;
 let pendingLogImages = [];
 let editingLogId = null;
 let selectedAuthAvatarPreset = 'compass';
+let selectedNewPartySkin = 'default';
+let selectedEditPartySkin = 'default';
 let selectedEditAvatarPreset = 'compass';
 let tutorialStep = 0;
 let realtimeChannel = null;
@@ -411,6 +414,7 @@ async function refreshFromSupabase() {
         inviteOnly: Boolean(p.invite_only),
         inviteCode: p.invite_code || '',
         pinnedTopic: p.pinned_topic || '',
+        threadSkin: p.thread_skin || 'default',
         members: mList,
         memberRoles: rMap,
         pendingRequests: pendingByParty[p.id] || [],
@@ -650,6 +654,76 @@ function setupRealtime() {
 // ============================================================================
 // 2. AVATARS, UNIQUE NAME VALIDATION & IMAGE COMPRESSION HELPERS
 // ============================================================================
+
+function getPartySkinObj(skinId) {
+  return PARTY_THREAD_SKINS.find(s => s.id === skinId) || PARTY_THREAD_SKINS[0] || {
+    id: 'default', name: 'Atlas Slate', isPro: false, accent: '#38bdf8',
+    swatch: 'linear-gradient(135deg,#0d131c,#1b2738)', desc: 'Classic dark cartography theme.'
+  };
+}
+
+function canUseProPerks() {
+  const me = getMe();
+  return Boolean(triangulationQuota.isPro || (me && me.isAdmin));
+}
+
+function applyPartyDrawerSkin(skinId) {
+  const drawer = document.getElementById('partiesDrawer');
+  if (!drawer) return;
+  Array.from(drawer.classList).forEach(cls => {
+    if (cls.startsWith('party-skin-')) drawer.classList.remove(cls);
+  });
+  if (skinId && skinId !== 'default') {
+    drawer.classList.add('party-skin-' + skinId);
+  }
+}
+
+function renderPartySkinPickerHtml(selectedId, onSelectFnName) {
+  const unlocked = canUseProPerks();
+  return `
+    <div class="skin-picker-grid">
+      ${PARTY_THREAD_SKINS.map(sk => {
+        const isLocked = sk.isPro && !unlocked;
+        const isSel = selectedId === sk.id;
+        return `
+          <button type="button" class="skin-option ${isSel ? 'selected' : ''} ${isLocked ? 'locked' : ''}" onclick="${onSelectFnName}('${sk.id}')">
+            <div class="skin-swatch" style="background:${sk.swatch}"></div>
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:5px">
+                <span style="font-weight:800;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(sk.name)}</span>
+                <span class="skin-tag ${sk.isPro ? 'pro' : 'free'}">${sk.isPro ? (unlocked ? '👑 Pro' : '🔒 Pro') : 'Free'}</span>
+              </div>
+              <div style="font-size:10.5px;color:var(--text-2);margin-top:2px;line-height:1.3">${escapeHtml(sk.desc)}</div>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+    ${!unlocked ? `<div style="font-size:11px;color:var(--text-2);margin-top:5px">All squad members see your thread's active skin. <button type="button" class="link-btn" onclick="openBuyCreditsModal()">See Field Agent Pro perks</button></div>` : ''}
+  `;
+}
+
+function selectNewPartySkin(skinId) {
+  const sk = getPartySkinObj(skinId);
+  if (sk.isPro && !canUseProPerks()) {
+    showToast(`👑 "${sk.name}" is a Field Agent Pro thread skin. Upgrade anytime—no streaks or lock-in.`, true);
+    return;
+  }
+  selectedNewPartySkin = sk.id;
+  const wrap = document.getElementById('newPartySkinWrap');
+  if (wrap) wrap.innerHTML = renderPartySkinPickerHtml(selectedNewPartySkin, 'selectNewPartySkin');
+}
+
+function selectEditPartySkin(skinId) {
+  const sk = getPartySkinObj(skinId);
+  if (sk.isPro && !canUseProPerks()) {
+    showToast(`👑 "${sk.name}" is a Field Agent Pro thread skin. Upgrade anytime to customize your squad thread.`, true);
+    return;
+  }
+  selectedEditPartySkin = sk.id;
+  const wrap = document.getElementById('editPartySkinWrap');
+  if (wrap) wrap.innerHTML = renderPartySkinPickerHtml(selectedEditPartySkin, 'selectEditPartySkin');
+}
 
 function getAvatarPresetObj(presetId) {
   if (!presetId || presetId === 'initials') return null;
@@ -1075,7 +1149,7 @@ function renderSideMenu() {
         ${renderAvatarHtml(me, 42)}
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(me.name)}</div>
-          <div style="font-size:11.5px;color:#7dd3fc;font-weight:700">${escapeHtml(me.handle)}</div>
+          <div style="font-size:11.5px;color:#7dd3fc;font-weight:700">${escapeHtml(me.handle)} ${triangulationQuota.isPro ? '<span class="skin-tag pro" style="margin-left:4px">👑 Pro</span>' : ''}</div>
           <div style="font-size:10.5px;color:var(--gold);font-weight:700">${myStats.rank.badge} ${myStats.rank.name} &bull; ${myStats.hours}h</div>
         </div>
         <span style="color:var(--text-2);font-size:14px">→</span>
@@ -1898,6 +1972,7 @@ function closeAllDrawers() {
   const sd = document.getElementById('sideMenuDrawer');
   if (sd) sd.classList.remove('open');
   document.getElementById('partiesDrawer').classList.remove('open');
+  applyPartyDrawerSkin('default');
   document.getElementById('dmDrawer').classList.remove('open');
   const nd = document.getElementById('notifDrawer');
   if (nd) nd.classList.remove('open');
@@ -2082,6 +2157,8 @@ function renderPartiesDrawer() {
     const isAdmin = Boolean(me && me.isAdmin);
     const canManage = isLeader || isAdmin;
 
+    const activeSkinObj = getPartySkinObj(party.threadSkin || 'default');
+    applyPartyDrawerSkin(activeSkinObj.id);
     titleEl.textContent = `🧭 ${party.name}`;
     subEl.textContent = `${party.region} • ${party.members.length} Agent${party.members.length === 1 ? '' : 's'} ${party.inviteOnly ? '• 🔒 ' + (party.inviteCode || 'Invite Only') : '• 🌐 Public'}`;
     formBtn.style.display = 'none';
@@ -2285,6 +2362,7 @@ function renderPartiesDrawer() {
     return;
   }
 
+  applyPartyDrawerSkin('default');
   titleEl.textContent = '🧭 Hunting Parties';
   subEl.textContent = 'Join public expeditions or manage your own squad thread';
   formBtn.style.display = 'inline-flex';
@@ -2310,7 +2388,7 @@ function renderPartiesDrawer() {
                 <div class="party-title">${escapeHtml(p.name)} ${isLeader ? '<span class="creator-badge" style="margin-left:4px">★ Yours</span>' : ''}</div>
                 <div class="party-meta">📍 ${escapeHtml(p.region)} &bull; Leader: <span class="agent-link" onclick="openAgentProfile('${leader.id}')">${escapeHtml(leader.handle)}</span></div>
               </div>
-              <span class="badge-pill" style="color:${p.inviteOnly ? '#fbbf24' : '#4ade80'}">${p.inviteOnly ? '🔒 Invite Only' : '🌐 Public'}</span>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${p.threadSkin && p.threadSkin !== 'default' ? `<span class="badge-pill" style="border-color:${getPartySkinObj(p.threadSkin).accent};color:${getPartySkinObj(p.threadSkin).accent}">🎨 ${escapeHtml(getPartySkinObj(p.threadSkin).name)}</span>` : ''}<span class="badge-pill" style="color:${p.inviteOnly ? '#fbbf24' : '#4ade80'}">${p.inviteOnly ? '🔒 Invite Only' : '🌐 Public'}</span></div>
             </div>
             <div style="font-size:12px;color:var(--text-1)">${escapeHtml(p.desc)}</div>
             <div class="party-meta"><span style="color:${cat ? cat.color : '#fbbf24'};font-weight:700">Target: ${cat ? cat.name : 'Uncatalogued'}</span> &bull; ${p.members.length} Agent${p.members.length === 1 ? '' : 's'}${isLeader && (p.bannedMembers || []).length ? ` &bull; <span style="color:#fca5a5">${p.bannedMembers.length} Banned</span>` : ''}</div>
@@ -2623,6 +2701,7 @@ function openEditPartyModal(partyId) {
   const party = state.parties.find(p => p.id === partyId);
   if (!party) return;
   const code = party.inviteCode || generateInviteCode();
+  selectedEditPartySkin = party.threadSkin || 'default';
 
   openModal(`
     <div class="modal-head">
@@ -2645,6 +2724,10 @@ function openEditPartyModal(partyId) {
         </div>
         <div class="field"><label>Pinned Thread Briefing</label><input class="input" id="editPartyPin" value="${escapeAttr(party.pinnedTopic || '')}" placeholder="e.g., Sweep starts 11:00 PM at North Overlook..." /></div>
         <div class="field"><label>Expedition Description</label><textarea class="textarea" id="editPartyDesc" required>${escapeHtml(party.desc)}</textarea></div>
+        <div class="field">
+          <label>🎨 Hunting Party Thread Skin</label>
+          <div id="editPartySkinWrap">${renderPartySkinPickerHtml(selectedEditPartySkin, 'selectEditPartySkin')}</div>
+        </div>
         <div class="switch-row">
           <div><div style="font-size:13px;font-weight:700">🔒 Invite-Only Party</div><div style="font-size:11px;color:var(--text-2)">Require invite code or leader approval</div></div>
           <input type="checkbox" id="editPartyInviteOnly" ${party.inviteOnly ? 'checked' : ''} onchange="document.getElementById('editInviteCodeBox').style.display=this.checked?'flex':'none'" style="width:20px;height:20px;accent-color:var(--accent)" />
@@ -2685,7 +2768,8 @@ async function submitEditParty(e, partyId) {
     pinned_topic: document.getElementById('editPartyPin').value.trim(),
     description: document.getElementById('editPartyDesc').value.trim(),
     invite_only: inviteOnly,
-    invite_code: inviteCode
+    invite_code: inviteCode,
+    thread_skin: selectedEditPartySkin || 'default'
   };
 
   if (IS_LIVE) {
@@ -2701,7 +2785,7 @@ async function submitEditParty(e, partyId) {
     if (p) {
       p.name = updates.name; p.category = updates.category; p.region = updates.region;
       p.lat = updates.lat; p.lng = updates.lng; p.pinnedTopic = updates.pinned_topic;
-      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = updates.invite_code;
+      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = updates.invite_code; p.threadSkin = updates.thread_skin;
     }
     saveDemoState();
     renderAllUI();
@@ -3639,12 +3723,17 @@ function renderLogsView() {
   }).join('');
 }
 
+function getMaxLogPhotos() {
+  return canUseProPerks() ? 8 : 4;
+}
+
 async function handleLogPhotoUpload(input) {
   const files = Array.from(input.files || []);
   if (!files.length) return;
+  const maxPhotos = getMaxLogPhotos();
   for (const file of files) {
-    if (pendingLogImages.length >= 4) {
-      showToast('📷 Max 4 photos per journal entry.');
+    if (pendingLogImages.length >= maxPhotos) {
+      showToast(`📷 Max ${maxPhotos} photos per journal entry${!canUseProPerks() ? ' (Pro allows up to 8)' : ''}.`);
       break;
     }
     try {
@@ -3665,7 +3754,7 @@ function renderPendingLogPhotosPreview() {
   const wrap = document.getElementById('logPhotosPreviewWrap');
   if (!wrap) return;
   if (!pendingLogImages.length) {
-    wrap.innerHTML = '<div style="font-size:11.5px;color:var(--text-2)">No photos attached yet (up to 4 photos saved to your journal).</div>';
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--text-2)">No photos attached yet (up to ${getMaxLogPhotos()} photos saved to your journal).</div>`;
     return;
   }
   wrap.innerHTML = `
@@ -3707,7 +3796,7 @@ function openLogEditorModal(logId = null) {
         </div>
         <div class="field"><label>Field Notes</label><textarea class="textarea" id="logNotes" required placeholder="Audio, thermal readings, tracks, EMF spikes, weather, equipment notes...">${existing ? escapeHtml(existing.notes) : ''}</textarea></div>
         <div class="field">
-          <label>Attach Photos to Journal (Optional, up to 4)</label>
+          <label>Attach Photos to Journal (Optional, up to ${getMaxLogPhotos()})</label>
           <input class="input" type="file" accept="image/*" multiple onchange="handleLogPhotoUpload(this)" style="padding:7px" />
           <div id="logPhotosPreviewWrap" style="margin-top:6px"></div>
         </div>
@@ -4058,6 +4147,7 @@ async function submitSighting(e) {
 function openCreatePartyModal() {
   if (!requireSignedInActive()) return;
   const code = generateInviteCode();
+  selectedNewPartySkin = 'default';
   openModal(`
     <div class="modal-head">
       <div><div style="font-weight:800;font-size:16px">🧭 Form Hunting Party</div><div style="font-size:12px;color:var(--text-2)">Thread name must be unique across Creature Cartography</div></div>
@@ -4084,6 +4174,10 @@ function openCreatePartyModal() {
           <button type="button" class="btn btn-sm" onclick="copyText(document.getElementById('partyCodeDisplay').textContent)">📋 Copy</button>
         </div>
         <div class="field"><label>Expedition Brief</label><textarea class="textarea" id="partyDesc" required placeholder="Gear, schedule, and target anomalies..."></textarea></div>
+        <div class="field">
+          <label>🎨 Hunting Party Thread Skin</label>
+          <div id="newPartySkinWrap">${renderPartySkinPickerHtml(selectedNewPartySkin, 'selectNewPartySkin')}</div>
+        </div>
         <button type="submit" class="btn btn-primary">Create Hunting Party</button>
       </form>
     </div>
@@ -4107,7 +4201,8 @@ async function submitNewParty(e) {
     lat: parseFloat(document.getElementById('partyLat').value),
     lng: parseFloat(document.getElementById('partyLng').value),
     pinnedTopic: document.getElementById('partyPin').value.trim(),
-    desc: document.getElementById('partyDesc').value.trim()
+    desc: document.getElementById('partyDesc').value.trim(),
+    threadSkin: selectedNewPartySkin || 'default'
   };
 
   let createdId = null;
@@ -4118,6 +4213,7 @@ async function submitNewParty(e) {
       invite_only: inviteOnly, invite_code: inviteCode, description: payload.desc
     };
     if (payload.pinnedTopic) insertRow.pinned_topic = payload.pinnedTopic;
+    if (payload.threadSkin && payload.threadSkin !== 'default') insertRow.thread_skin = payload.threadSkin;
 
     const { data, error } = await sb.from('hunting_parties').insert(insertRow).select().single();
     if (error) {
@@ -4227,7 +4323,7 @@ function getTriangulationTargetLabel(targetKey) {
   return cat ? cat.name : targetKey;
 }
 
-function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival = true) {
+function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival = true, maxZoneMiles = 0) {
   const matching = getSightingsMatchingTarget(targetKey, includeArchival);
   if (!matching.length) return null;
 
@@ -4235,17 +4331,33 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
   let expandedNotice = '';
 
   if (scopeMiles > 0 && anchorLat != null && anchorLng != null) {
-    const local = matching.filter(s => haversineMiles(anchorLat, anchorLng, s.lat, s.lng) <= scopeMiles);
+    const withDist = matching
+      .map(s => ({ ...s, _distAnchor: haversineMiles(anchorLat, anchorLng, s.lat, s.lng) }))
+      .sort((a, b) => a._distAnchor - b._distAnchor);
+
+    const local = withDist.filter(s => s._distAnchor <= scopeMiles);
+
     if (local.length >= 2) {
       working = local;
     } else if (local.length === 1) {
-      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
-      working = sorted.slice(0, Math.min(4, sorted.length));
-      expandedNotice = `Only 1 report within ${scopeMiles} mi — auto-expanded to ${working.length} nearest sightings.`;
+      // Keep it tight around the single local report instead of stretching across multiple states
+      const nearest = local[0];
+      const clusterRadius = Math.max(scopeMiles, 35);
+      const tightCluster = withDist.filter(s => haversineMiles(nearest.lat, nearest.lng, s.lat, s.lng) <= clusterRadius);
+      working = tightCluster.slice(0, Math.min(4, tightCluster.length));
+      if (working.length === 1) {
+        expandedNotice = `Focused tightly on the 1 verified sighting within ${scopeMiles} mi (no cross-state pull).`;
+      } else {
+        expandedNotice = `Paired with ${working.length - 1} nearby sighting${working.length > 2 ? 's' : ''} within ${clusterRadius} mi of that local point.`;
+      }
     } else {
-      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
-      working = sorted.slice(0, Math.min(5, sorted.length));
-      expandedNotice = `No reports within ${scopeMiles} mi — triangulating ${working.length} closest sightings.`;
+      // 0 reports in local radius: focus on the nearest real local cluster rather than averaging distant states
+      const nearest = withDist[0];
+      const hotspotRadius = Math.min(Math.max(scopeMiles, 45), 90);
+      const hotspotCluster = withDist.filter(s => haversineMiles(nearest.lat, nearest.lng, s.lat, s.lng) <= hotspotRadius);
+      working = hotspotCluster.slice(0, Math.min(4, hotspotCluster.length));
+      const awayMi = Math.round(nearest._distAnchor);
+      expandedNotice = `No sightings within ${scopeMiles} mi — locked onto nearest local hotspot (${awayMi} mi away, tight ${hotspotRadius} mi cluster).`;
     }
   }
 
@@ -4280,13 +4392,23 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
     weightedSqDist += p.weight * d * d;
   });
 
-  const rmsMiles = weightedPoints.length > 1 ? Math.sqrt(weightedSqDist / totalW) : 12;
-  const outerRadiusMiles = Math.max(8, Math.min(450, Math.round(rmsMiles * 1.15 * 10) / 10));
-  const coreRadiusMiles = Math.max(3.5, Math.round(outerRadiusMiles * 0.42 * 10) / 10);
+  // Compute tight natural spread, then respect user's selected interval & precision cap
+  const defaultSingleRadius = scopeMiles > 0 ? Math.max(3, Math.min(12, Math.round(scopeMiles * 0.3 * 10) / 10)) : 12;
+  const rmsMiles = weightedPoints.length > 1 ? Math.sqrt(weightedSqDist / totalW) : defaultSingleRadius;
+  const effectiveCap = maxZoneMiles > 0
+    ? maxZoneMiles
+    : (scopeMiles > 0 ? Math.min(scopeMiles, 180) : 220);
 
-  let confidence = 'Low (Single Sighting)';
-  if (weightedPoints.length >= 4 && outerRadiusMiles <= 120) confidence = 'High (Tight Cluster)';
-  else if (weightedPoints.length >= 3 && outerRadiusMiles <= 250) confidence = 'Moderate–High';
+  let outerRadiusMiles = Math.max(2.5, Math.min(effectiveCap, Math.round(rmsMiles * 1.05 * 10) / 10));
+  if (weightedPoints.length === 1 && maxZoneMiles > 0) {
+    outerRadiusMiles = Math.max(2.5, Math.min(maxZoneMiles, defaultSingleRadius));
+  }
+  const coreRadiusMiles = Math.max(1.0, Math.round(outerRadiusMiles * 0.4 * 10) / 10);
+
+  let confidence = 'Local Single-Point Focus';
+  if (weightedPoints.length >= 4 && outerRadiusMiles <= 35) confidence = 'Very High (Tight Local Cluster)';
+  else if (weightedPoints.length >= 3 && outerRadiusMiles <= 85) confidence = 'High (Local Corridor)';
+  else if (weightedPoints.length >= 2 && outerRadiusMiles <= 160) confidence = 'Moderate–High';
   else if (weightedPoints.length >= 2) confidence = 'Moderate (Wide Corridor)';
 
   weightedPoints.sort((a, b) => a.distFromCenter - b.distFromCenter);
@@ -4295,7 +4417,7 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
     targetKey, targetLabel: getTriangulationTargetLabel(targetKey),
     lat: estLat, lng: estLng, outerRadiusMiles, coreRadiusMiles,
     outerRadiusKm: Math.round(outerRadiusMiles * 1.60934 * 10) / 10,
-    confidence, usedScope: scopeMiles, expandedNotice, points: weightedPoints
+    confidence, usedScope: scopeMiles, maxZoneMiles, expandedNotice, points: weightedPoints
   };
 }
 
@@ -4450,39 +4572,66 @@ async function openTriangulateModal(partyId = null, prefillTarget = null) {
   await loadTriangulationQuota();
   const party = partyId ? state.parties.find(p => p.id === partyId) : null;
   const defaultTarget = prefillTarget || (party ? party.category : (currentCategory !== 'all' ? currentCategory : 'dogman'));
-  const anchorLat = party ? party.lat : 34.5653;
-  const anchorLng = party ? party.lng : -83.5450;
+
+  // Anchor to Hunting Party staging coords, or current Map viewport center if map is open
+  let anchorLat = 34.5653;
+  let anchorLng = -83.5450;
+  let anchorLabel = 'Default Sector';
+  if (party) {
+    anchorLat = party.lat;
+    anchorLng = party.lng;
+    anchorLabel = party.region || party.name;
+  } else if (map) {
+    const c = map.getCenter();
+    anchorLat = Number(c.lat.toFixed(4));
+    anchorLng = Number(c.lng.toFixed(4));
+    anchorLabel = `Current Map View (${anchorLat}, ${anchorLng})`;
+  }
+
   const options = getTriangulationTargetOptions();
 
   openModal(`
     <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.22), rgba(19,28,40,0.95))">
       <div>
         <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Area</div>
-        <div style="font-size:12px;color:var(--text-2)">${party ? `Hunting Party: ${escapeHtml(party.name)} (${escapeHtml(party.region)})` : `${FREE_DAILY_TRI_LIMIT} free generations/day • Extra runs via credits or Pro`}</div>
+        <div style="font-size:12px;color:var(--text-2)">Anchor: ${escapeHtml(anchorLabel)} &bull; ${FREE_DAILY_TRI_LIMIT} free scans/day</div>
       </div>
       <button class="btn btn-sm" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
       <div id="triQuotaBannerWrap">${renderTriQuotaBannerHtml(partyId || '')}</div>
+      <div class="field">
+        <label>Target Entity / Class</label>
+        <select class="select" id="triTargetSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
+          ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+        </select>
+      </div>
       <div class="grid-2">
         <div class="field">
-          <label>Target Entity / Class</label>
-          <select class="select" id="triTargetSelect" onchange="updateTriangulatePreview()">
-            ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+          <label>Search Interval (Radius)</label>
+          <select class="select" id="triScopeSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
+            <option value="10">Trailhead / Town (10 mi)</option>
+            <option value="25">County / Valley (25 mi)</option>
+            <option value="50" selected>Local Basin (50 mi)</option>
+            <option value="100">Multi-County (100 mi)</option>
+            <option value="200">State Sector (200 mi)</option>
+            <option value="500">Regional (500 mi)</option>
+            <option value="0">All Global Sightings</option>
           </select>
         </div>
         <div class="field">
-          <label>Search Radius</label>
-          <select class="select" id="triScopeSelect" onchange="updateTriangulatePreview()">
-            <option value="200">Local Sector (200 mi)</option>
-            <option value="500" selected>Regional Corridor (500 mi)</option>
-            <option value="1200">Continental (1,200 mi)</option>
-            <option value="0">All Global Sightings</option>
+          <label>Max Zone Spread (Precision)</label>
+          <select class="select" id="triPrecisionSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
+            <option value="0" selected>Auto (Tight Local)</option>
+            <option value="10">Ultra-Tight (±10 mi max)</option>
+            <option value="25">County Sweep (±25 mi max)</option>
+            <option value="50">Local Corridor (±50 mi max)</option>
+            <option value="100">Wide Sector (±100 mi max)</option>
           </select>
         </div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);cursor:pointer">
-        <input type="checkbox" id="triIncludeArchival" checked onchange="updateTriangulatePreview()" style="accent-color:var(--gold)" />
+        <input type="checkbox" id="triIncludeArchival" checked onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})" style="accent-color:var(--gold)" />
         Include Preloaded Historical &amp; Modern Archival Sightings
       </label>
 
@@ -4496,20 +4645,32 @@ async function openTriangulateModal(partyId = null, prefillTarget = null) {
       <div id="triResultsArea"></div>
     </div>
   `);
-  updateTriangulatePreview();
+  updateTriangulatePreview(anchorLat, anchorLng);
 }
 
-function updateTriangulatePreview() {
+function updateTriangulatePreview(anchorLat = null, anchorLng = null) {
   const targetKey = document.getElementById('triTargetSelect')?.value;
+  const scopeMiles = parseInt(document.getElementById('triScopeSelect')?.value || '50', 10) || 0;
   const includeArchival = Boolean(document.getElementById('triIncludeArchival')?.checked);
-  const count = getSightingsMatchingTarget(targetKey, includeArchival).length;
+  const matching = getSightingsMatchingTarget(targetKey, includeArchival);
+  const count = matching.length;
+  const localCount = (scopeMiles > 0 && anchorLat != null && anchorLng != null)
+    ? matching.filter(s => haversineMiles(anchorLat, anchorLng, s.lat, s.lng) <= scopeMiles).length
+    : count;
+
   const previewEl = document.getElementById('triPreviewCount');
   const btn = document.getElementById('triGenerateBtn');
 
   if (previewEl) {
-    previewEl.innerHTML = count > 0
-      ? `<strong>${count}</strong> matching sighting${count === 1 ? '' : 's'} ready. Selecting options does not use a scan.`
-      : `<span style="color:#fca5a5">No sightings found for this target yet.</span>`;
+    if (count === 0) {
+      previewEl.innerHTML = `<span style="color:#fca5a5">No sightings found for this target yet.</span>`;
+    } else if (scopeMiles > 0) {
+      previewEl.innerHTML = localCount > 0
+        ? `<strong>${localCount}</strong> local sighting${localCount === 1 ? '' : 's'} within <strong>${scopeMiles} mi</strong> (${count} total). Adjusting filters is free.`
+        : `<strong>0</strong> within ${scopeMiles} mi — will lock tightly to the nearest local hotspot (${count} total).`;
+    } else {
+      previewEl.innerHTML = `<strong>${count}</strong> global sighting${count === 1 ? '' : 's'} ready. Adjusting filters is free.`;
+    }
   }
   if (btn) {
     btn.disabled = count === 0;
@@ -4524,6 +4685,7 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
   if (isRunningTriangulation) return;
   const targetKey = document.getElementById('triTargetSelect').value;
   const scopeMiles = parseInt(document.getElementById('triScopeSelect').value, 10) || 0;
+  const maxZoneMiles = parseInt(document.getElementById('triPrecisionSelect')?.value || '0', 10) || 0;
   const includeArchival = document.getElementById('triIncludeArchival').checked;
 
   if (getSightingsMatchingTarget(targetKey, includeArchival).length === 0) {
@@ -4542,7 +4704,7 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
   }
   const bannerWrap = document.getElementById('triQuotaBannerWrap');
   if (bannerWrap) bannerWrap.innerHTML = renderTriQuotaBannerHtml(partyId || '');
-  updateTriangulatePreview();
+  updateTriangulatePreview(anchorLat, anchorLng);
 
   if (!quotaResult.allowed) {
     if (quotaResult.reason === 'limit_reached') {
@@ -4551,7 +4713,7 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
     return;
   }
 
-  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival);
+  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival, maxZoneMiles);
   lastComputedTriangulation = res;
   const area = document.getElementById('triResultsArea');
   if (!res || !area) return;
@@ -4565,8 +4727,8 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
       ${res.expandedNotice ? `<div style="font-size:11.5px;color:#fcd34d">ℹ️ ${escapeHtml(res.expandedNotice)}</div>` : ''}
       <div class="tri-metrics-grid">
         <div class="tri-metric"><div class="tri-metric-val">${res.lat}, ${res.lng}</div><div class="tri-metric-lbl">Est. Centroid</div></div>
-        <div class="tri-metric"><div class="tri-metric-val">±${res.outerRadiusMiles} mi</div><div class="tri-metric-lbl">Probable Range</div></div>
-        <div class="tri-metric"><div class="tri-metric-val">${res.points.length} Reports</div><div class="tri-metric-lbl">Core: ${res.coreRadiusMiles} mi</div></div>
+        <div class="tri-metric"><div class="tri-metric-val">±${res.outerRadiusMiles} mi</div><div class="tri-metric-lbl">Search Zone</div></div>
+        <div class="tri-metric"><div class="tri-metric-val">${res.points.length} Report${res.points.length === 1 ? '' : 's'}</div><div class="tri-metric-lbl">Hot Core: ${res.coreRadiusMiles} mi</div></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
         <button class="btn btn-primary" style="flex:1" onclick="applyTriangulationToMap()">🗺️ Plot Zone on Live Map</button>
@@ -4598,13 +4760,21 @@ function openBuyCreditsModal(returnPartyId = '') {
   openModal(`
     <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.28), rgba(19,28,40,0.96))">
       <div>
-        <div style="font-weight:850;font-size:16px">⚡ Unlock Extra Area Generations</div>
-        <div style="font-size:12px;color:var(--text-2)">You get ${FREE_DAILY_TRI_LIMIT} free scans every day • Add credits or go Pro for more</div>
+        <div style="font-weight:850;font-size:16px">⚡ Area Scan Credits &amp; Field Agent Pro</div>
+        <div style="font-size:12px;color:var(--text-2)">Core atlas stays free forever (${FREE_DAILY_TRI_LIMIT} scans/day) • Upgrade for Pro customization &amp; unlimited scans</div>
       </div>
       <button class="btn btn-sm" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
       ${renderTriQuotaBannerHtml(returnPartyId)}
+
+      <div class="pro-perks-strip">
+        <div><span>🎯</span><span>Unlimited daily area triangulations</span></div>
+        <div><span>🎨</span><span>6 exclusive Hunting Party thread skins</span></div>
+        <div><span>📷</span><span>Up to 8 photos per Field Journal log</span></div>
+        <div><span>👑</span><span>Pro badge &amp; squad-visible thread themes</span></div>
+      </div>
+
       <div class="paywall-grid">
         ${products.map(p => `
           <div class="paywall-card ${p.isPro ? 'featured' : ''}">
@@ -4622,8 +4792,8 @@ function openBuyCreditsModal(returnPartyId = '') {
       </div>
       <div style="font-size:11px;color:var(--text-2);text-align:center;line-height:1.45">
         ${isPlayTwa
-          ? 'Payments are securely processed through Google Play Billing. Free daily scans automatically reset at 00:00 UTC.'
-          : 'Google Play Billing activates automatically inside the installed Android app. Your 3 free scans also reset daily at 00:00 UTC.'}
+          ? 'No timers, no loot boxes, cancel Pro anytime in Google Play. Your 3 free daily scans reset automatically at 00:00 UTC.'
+          : 'No timers, no dark patterns—just optional upgrades to support the atlas. Free daily scans reset automatically at 00:00 UTC.'}
       </div>
     </div>
   `);
@@ -4745,7 +4915,7 @@ function plotTriangulationOnMap(tri) {
 
   const clearBtn = document.getElementById('clearTriBtn');
   if (clearBtn) clearBtn.style.display = 'inline-flex';
-  map.fitBounds(outerCircle.getBounds(), { padding: [50, 50], maxZoom: 9 });
+  map.fitBounds(outerCircle.getBounds(), { padding: [50, 50], maxZoom: 12 });
   showToast(`🎯 Triangulated ${tri.targetLabel} zone (±${tri.outerRadiusMiles} mi)`, true);
 }
 
@@ -5555,7 +5725,11 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.1 — Compressed Cloud Photos, 3/Day Triangulation Quotas &amp; Speed Boost</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.2 — Precision Local Triangulation Intervals &amp; Pro Hunting Party Thread Skins</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Added tighter 10 mi / 25 mi / 50 mi / 100 mi triangulation search intervals and max-spread precision caps anchored to your map view (no more multi-state circles), plus 6 unlockable Pro Hunting Party thread skins visible to the entire squad and up to 8 journal photos per entry.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.1 — Compressed Cloud Photos, 3/Day Triangulation Quotas &amp; Speed Boost</strong><span class="status-chip shipped">Shipped</span></div>
         <div style="font-size:12px;color:var(--text-2)">On-device EXIF-stripping photo compression uploaded to Supabase Storage with device media caching, 3 free daily area triangulations + Play Billing credit packs &amp; Pro pass, coalesced Realtime sync, O(1) lookup caches, canvas map vectors, and Postgres indexes.</div>
       </div>
       <div class="roadmap-item">

@@ -1128,3 +1128,55 @@ create index if not exists idx_direct_messages_unread on public.direct_messages 
 create index if not exists idx_field_logs_agent_created on public.field_logs (agent_id, created_at asc);
 create index if not exists idx_party_members_agent_status on public.party_members (agent_id, status);
 create index if not exists idx_community_lexicon_status on public.community_lexicon (status);
+
+-- ============================================================================
+-- v6.2 ADDITIONS: HUNTING PARTY THREAD SKINS (PRO CUSTOMIZATION)
+-- ============================================================================
+
+alter table public.hunting_parties
+  add column if not exists thread_skin text not null default 'default';
+
+create or replace function public.is_active_pro()
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.triangulation_quotas
+    where user_id = auth.uid()
+      and is_pro = true
+      and (pro_expires_at is null or pro_expires_at > now())
+  );
+$$;
+
+-- Enforce that non-Pro / non-Admin accounts default back to 'default' skin cleanly
+create or replace function public.enforce_party_skin_entitlement()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.thread_skin is null or trim(new.thread_skin) = '' then
+    new.thread_skin := 'default';
+  end if;
+
+  if new.thread_skin <> 'default' and auth.uid() is not null then
+    if not (public.is_active_pro() or public.is_admin()) then
+      -- Preserve an already-equipped Pro skin on non-skin edits if desired, otherwise coerce to default
+      if tg_op = 'INSERT' or old.thread_skin is distinct from new.thread_skin then
+        new.thread_skin := 'default';
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_party_skin_entitlement on public.hunting_parties;
+create trigger trg_enforce_party_skin_entitlement
+  before insert or update on public.hunting_parties
+  for each row execute function public.enforce_party_skin_entitlement();

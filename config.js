@@ -8,7 +8,7 @@
  */
 window.CC_CONFIG = {
   APP_NAME: 'Creature Cartography',
-  APP_VERSION: '6.1.0',
+  APP_VERSION: '6.2.0',
   COPYRIGHT_YEAR: '2026',
   SUPABASE_URL: 'https://ldaombfmsflnssbgfhtd.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_tGGUlTDuru71uX5mbcZMrg_LXKi0Hsi',
@@ -52,7 +52,7 @@ window.CC_CONFIG = {
       isPro: true,
       type: 'subscription',
       badge: 'Unlimited',
-      desc: 'Unlimited daily triangulations, priority cloud media & Pro badge.'
+      desc: 'Unlimited area scans, 6 custom Hunting Party thread skins (visible to your squad), 8 photos/log & Pro flair.'
     }
   ]
 };

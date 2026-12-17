@@ -10,6 +10,65 @@
 window.CC_DATA = {
   PARTY_ROLES: ['Leader', 'Scout', 'Tracker', 'Archivist', 'Comms', 'Guard', 'Recon'],
 
+  PARTY_THREAD_SKINS: [
+    {
+      id: 'default',
+      name: 'Atlas Slate',
+      isPro: false,
+      accent: '#38bdf8',
+      swatch: 'linear-gradient(135deg, #0d131c 0%, #1b2738 65%, #0284c7 100%)',
+      desc: 'Classic dark cartography theme.'
+    },
+    {
+      id: 'crimson_moth',
+      name: 'Crimson Watch',
+      isPro: true,
+      accent: '#ef4444',
+      swatch: 'linear-gradient(135deg, #16090c 0%, #2d1117 65%, #dc2626 100%)',
+      desc: 'Obsidian signal deck with crimson eye-shine glow.'
+    },
+    {
+      id: 'pinewood_nvg',
+      name: 'Night Vision Recon',
+      isPro: true,
+      accent: '#22c55e',
+      swatch: 'linear-gradient(135deg, #07150d 0%, #0f2919 65%, #16a34a 100%)',
+      desc: 'Tactical phosphor-green NVG tactical grid.'
+    },
+    {
+      id: 'appalachian_amber',
+      name: 'Lantern & Brass',
+      isPro: true,
+      accent: '#f59e0b',
+      swatch: 'linear-gradient(135deg, #171107 0%, #2c1e0c 65%, #d97706 100%)',
+      desc: 'Warm field-lantern brass & archival ledger accents.'
+    },
+    {
+      id: 'spectral_violet',
+      name: 'Spectral Mist',
+      isPro: true,
+      accent: '#a855f7',
+      swatch: 'linear-gradient(135deg, #12091f 0%, #24123b 65%, #9333ea 100%)',
+      desc: 'Ultraviolet ghost-box haze & ethereal borders.'
+    },
+    {
+      id: 'thermal_flir',
+      name: 'FLIR Thermal',
+      isPro: true,
+      accent: '#fb7185',
+      swatch: 'linear-gradient(135deg, #120826 0%, #4c1147 55%, #f59e0b 100%)',
+      desc: 'High-contrast thermal heat-signature palette.'
+    },
+    {
+      id: 'deep_abyss',
+      name: 'Abyssal Sonar',
+      isPro: true,
+      accent: '#06b6d4',
+      swatch: 'linear-gradient(135deg, #04111d 0%, #0b2538 65%, #0891b2 100%)',
+      desc: 'Deep trench navy with cyan sonar-ring pings.'
+    }
+  ],
+
   AVATAR_PRESETS: [
   {
     "id": "compass",
