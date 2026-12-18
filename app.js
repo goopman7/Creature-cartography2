@@ -13,7 +13,6 @@
 
 const {
   PARTY_ROLES,
-  PARTY_THREAD_SKINS = [],
   AVATAR_PRESETS = [],
   PIN_REPORT_REASONS = [],
   CATEGORIES,
@@ -32,8 +31,6 @@ const CONFIG = window.CC_CONFIG || {};
 const STORAGE_KEY = 'creature_cartography_v2_demo';
 const ARCHIVAL_UPVOTES_KEY = 'creature_cartography_v2_archival_upvotes';
 const TUTORIAL_SEEN_KEY = 'creature_cartography_v6_tutorial_seen';
-const LAST_SEEN_VERSION_KEY = 'creature_cartography_last_seen_version';
-const DEMO_BLOCKED_KEY = 'creature_cartography_v6_demo_blocked';
 const NOTIF_PREFS_KEY = 'creature_cartography_v4_notif_prefs';
 const NOTIF_LOG_KEY = 'creature_cartography_v4_notifs';
 
@@ -61,7 +58,6 @@ let state = {
   communityLexicon: [],
   upvotedIds: [],
   archivalUpvotedIds: loadArchivalUpvotes(),
-  blockedUserIds: loadDemoBlockedIds(),
   accessGrants: {},
   incomingAccessReqs: [],
   unlockedRankLevel: 2,
@@ -106,84 +102,11 @@ let pendingDmLogRef = null;
 let pendingLogImages = [];
 let editingLogId = null;
 let selectedAuthAvatarPreset = 'compass';
-let selectedNewPartySkin = 'default';
-let selectedEditPartySkin = 'default';
 let selectedEditAvatarPreset = 'compass';
 let tutorialStep = 0;
 let realtimeChannel = null;
 const plateCache = {};
 const linkedLogCache = {};
-const DEMO_TRI_QUOTA_KEY = 'creature_cartography_v6_demo_tri_quota';
-const FREE_DAILY_TRI_LIMIT = CONFIG.FREE_DAILY_TRIANGULATIONS || 3;
-
-let triangulationQuota = {
-  freeLimit: FREE_DAILY_TRI_LIMIT,
-  freeRemaining: FREE_DAILY_TRI_LIMIT,
-  paidCredits: 0,
-  isPro: false,
-  loaded: false
-};
-
-// O(1) Lookup Caches & Coalesced Realtime Sync
-const CATEGORY_MAP = new Map(CATEGORIES.map(c => [c.id, c]));
-let agentMap = new Map();
-let sightingMap = new Map();
-let allSightingsCache = null;
-let agentStatsCache = new Map();
-let lexiconItemsCache = null;
-let isRunningTriangulation = false;
-let refreshDebounceTimer = null;
-let isRefreshingCloud = false;
-let queuedCloudRefresh = false;
-
-function debounce(fn, wait = 150) {
-  let t = null;
-  return function (...args) {
-    clearTimeout(t);
-    t = setTimeout(() => fn.apply(this, args), wait);
-  };
-}
-
-const debouncedRenderLexicon = debounce(() => renderLexicon(), 140);
-const debouncedRenderLogs = debounce(() => renderLogsView(), 140);
-const debouncedRenderReports = debounce(() => renderReportsView(), 140);
-
-function rebuildLookupCaches() {
-  agentMap = new Map();
-  SEED_AGENTS.forEach(a => agentMap.set(a.id, a));
-  (state.agents || []).forEach(a => agentMap.set(a.id, a));
-
-  const upvotedArchival = new Set(state.archivalUpvotedIds || []);
-  const archival = ARCHIVAL_SIGHTINGS.map(s => ({
-    ...s,
-    upvotes: s.upvotes + (upvotedArchival.has(s.id) ? 1 : 0)
-  }));
-  const blockedSet = new Set(state.blockedUserIds || []);
-  const visibleLive = (state.sightings || []).filter(s => !blockedSet.has(s.agentId));
-  allSightingsCache = [...archival, ...visibleLive];
-  sightingMap = new Map(allSightingsCache.map(s => [s.id, s]));
-  agentStatsCache.clear();
-  lexiconItemsCache = null;
-}
-
-function scheduleSupabaseRefresh(delayMs = 380) {
-  if (!IS_LIVE) return;
-  if (isRefreshingCloud) { queuedCloudRefresh = true; return; }
-  clearTimeout(refreshDebounceTimer);
-  refreshDebounceTimer = setTimeout(async () => {
-    if (isRefreshingCloud) { queuedCloudRefresh = true; return; }
-    isRefreshingCloud = true;
-    try {
-      await refreshFromSupabase();
-    } finally {
-      isRefreshingCloud = false;
-      if (queuedCloudRefresh) {
-        queuedCloudRefresh = false;
-        scheduleSupabaseRefresh(250);
-      }
-    }
-  }, delayMs);
-}
 
 // ============================================================================
 // 1. BOOT, VIEW ROUTING & DATA SYNC (DEMO VS LIVE SUPABASE)
@@ -201,23 +124,6 @@ function loadArchivalUpvotes() {
 function saveArchivalUpvotes() {
   try { localStorage.setItem(ARCHIVAL_UPVOTES_KEY, JSON.stringify(state.archivalUpvotedIds)); } catch (e) {}
 }
-function loadDemoBlockedIds() {
-  try {
-    const raw = localStorage.getItem(DEMO_BLOCKED_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function saveDemoBlockedIds() {
-  try { localStorage.setItem(DEMO_BLOCKED_KEY, JSON.stringify(state.blockedUserIds || [])); } catch (e) {}
-}
-
-function isUserBlocked(agentId) {
-  return Boolean(agentId && (state.blockedUserIds || []).includes(agentId));
-}
-
 
 function switchView(viewName) {
   closeAllDrawers();
@@ -249,10 +155,8 @@ async function bootApp() {
     if (modeChip) { modeChip.textContent = 'Demo Mode'; modeChip.className = 'mode-chip demo'; }
     if (livePill) livePill.style.display = 'none';
     loadDemoState();
-    await loadTriangulationQuota();
     renderAllUI();
   }
-  handleDeepLinksPostBoot();
   maybeShowFirstTimeTutorial();
 }
 
@@ -317,13 +221,8 @@ async function initSupabaseMode() {
   const { data: { session } } = await sb.auth.getSession();
   state.currentUserId = session ? session.user.id : null;
 
-  sb.auth.onAuthStateChange(async (event, newSession) => {
+  sb.auth.onAuthStateChange(async (_event, newSession) => {
     state.currentUserId = newSession ? newSession.user.id : null;
-    if (event === 'PASSWORD_RECOVERY') {
-      await refreshFromSupabase();
-      openResetPasswordModal();
-      return;
-    }
     await refreshFromSupabase();
     setupRealtime();
   });
@@ -442,7 +341,6 @@ async function refreshFromSupabase() {
         inviteOnly: Boolean(p.invite_only),
         inviteCode: p.invite_code || '',
         pinnedTopic: p.pinned_topic || '',
-        threadSkin: p.thread_skin || 'default',
         members: mList,
         memberRoles: rMap,
         pendingRequests: pendingByParty[p.id] || [],
@@ -465,15 +363,13 @@ async function refreshFromSupabase() {
     }
 
     if (state.currentUserId) {
-      const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }, { data: blockedRows }] = await Promise.all([
+      const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }] = await Promise.all([
         sb.from('field_logs').select('*').eq('agent_id', state.currentUserId).order('created_at', { ascending: true }),
         sb.from('direct_messages').select('*').or(`sender_id.eq.${state.currentUserId},recipient_id.eq.${state.currentUserId}`).order('created_at', { ascending: true }),
         sb.from('profile_access_requests').select('*').eq('requester_id', state.currentUserId),
         sb.from('profile_access_requests').select('*').eq('target_agent_id', state.currentUserId).eq('status', 'pending'),
-        sb.from('sighting_flags').select('*').order('created_at', { ascending: false }),
-        sb.from('blocked_users').select('blocked_id').eq('blocker_id', state.currentUserId)
+        sb.from('sighting_flags').select('*').order('created_at', { ascending: false })
       ]);
-      state.blockedUserIds = (blockedRows || []).map(b => b.blocked_id);
 
       state.logs = (logs || []).map(l => {
         const imgs = Array.isArray(l.images) && l.images.length ? l.images : (l.image_url ? [l.image_url] : []);
@@ -525,7 +421,6 @@ async function refreshFromSupabase() {
       state.dms = {};
       state.flags = [];
       state.incomingAccessReqs = [];
-      state.blockedUserIds = [];
     }
 
     // Live Feedback, Suggestion Voting & Community Lexicon
@@ -595,7 +490,6 @@ async function refreshFromSupabase() {
       console.warn('Optional community tables sync skipped:', v5Err);
     }
 
-    await loadTriangulationQuota();
     renderAllUI();
   } catch (err) {
     console.error('Supabase sync error:', err);
@@ -636,10 +530,10 @@ function setupRealtime() {
         showToast(`📡 Live map updated: ${msg}`);
         pushAlertNotification('sightings', '📍 New Anomaly Sighting', msg, `/?view=map`);
       }
-      scheduleSupabaseRefresh(350);
+      refreshFromSupabase();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => scheduleSupabaseRefresh(350))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => refreshFromSupabase())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'party_messages' }, async (payload) => {
       const pid = (payload.new && payload.new.party_id) || (payload.old && payload.old.party_id);
       if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
@@ -665,96 +559,26 @@ function setupRealtime() {
         const sender = getAgent(payload.new.sender_id);
         pushAlertNotification('dms', `💬 DM from ${sender.handle}`, payload.new.body || 'New direct message', `/?dm=${sender.id}`);
       }
-      scheduleSupabaseRefresh(350);
+      refreshFromSupabase();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => scheduleSupabaseRefresh(350))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => refreshFromSupabase())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_items' }, (payload) => {
       const me = getMe();
       if (me && me.isAdmin && payload.eventType === 'INSERT' && payload.new && payload.new.user_id !== state.currentUserId) {
         const label = payload.new.kind === 'bug' ? '🐛 New Bug Report' : '💡 New Community Suggestion';
         pushAlertNotification('system', label, payload.new.title || 'New feedback item', '/');
       }
-      scheduleSupabaseRefresh(350);
+      refreshFromSupabase();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => scheduleSupabaseRefresh(350))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => refreshFromSupabase())
     .subscribe();
 }
 
 // ============================================================================
 // 2. AVATARS, UNIQUE NAME VALIDATION & IMAGE COMPRESSION HELPERS
 // ============================================================================
-
-function getPartySkinObj(skinId) {
-  return PARTY_THREAD_SKINS.find(s => s.id === skinId) || PARTY_THREAD_SKINS[0] || {
-    id: 'default', name: 'Atlas Slate', isPro: false, accent: '#38bdf8',
-    swatch: 'linear-gradient(135deg,#0d131c,#1b2738)', desc: 'Classic dark cartography theme.'
-  };
-}
-
-function canUseProPerks() {
-  const me = getMe();
-  return Boolean(triangulationQuota.isPro || (me && me.isAdmin));
-}
-
-function applyPartyDrawerSkin(skinId) {
-  const drawer = document.getElementById('partiesDrawer');
-  if (!drawer) return;
-  Array.from(drawer.classList).forEach(cls => {
-    if (cls.startsWith('party-skin-')) drawer.classList.remove(cls);
-  });
-  if (skinId && skinId !== 'default') {
-    drawer.classList.add('party-skin-' + skinId);
-  }
-}
-
-function renderPartySkinPickerHtml(selectedId, onSelectFnName) {
-  const unlocked = canUseProPerks();
-  return `
-    <div class="skin-picker-grid">
-      ${PARTY_THREAD_SKINS.map(sk => {
-        const isLocked = sk.isPro && !unlocked;
-        const isSel = selectedId === sk.id;
-        return `
-          <button type="button" class="skin-option ${isSel ? 'selected' : ''} ${isLocked ? 'locked' : ''}" onclick="${onSelectFnName}('${sk.id}')">
-            <div class="skin-swatch" style="background:${sk.swatch}"></div>
-            <div style="min-width:0;flex:1">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:5px">
-                <span style="font-weight:800;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(sk.name)}</span>
-                <span class="skin-tag ${sk.isPro ? 'pro' : 'free'}">${sk.isPro ? (unlocked ? '👑 Pro' : '🔒 Pro') : 'Free'}</span>
-              </div>
-              <div style="font-size:10.5px;color:var(--text-2);margin-top:2px;line-height:1.3">${escapeHtml(sk.desc)}</div>
-            </div>
-          </button>
-        `;
-      }).join('')}
-    </div>
-    ${!unlocked ? `<div style="font-size:11px;color:var(--text-2);margin-top:5px">All squad members see your thread's active skin. <button type="button" class="link-btn" onclick="openBuyCreditsModal()">See Field Agent Pro perks</button></div>` : ''}
-  `;
-}
-
-function selectNewPartySkin(skinId) {
-  const sk = getPartySkinObj(skinId);
-  if (sk.isPro && !canUseProPerks()) {
-    showToast(`👑 "${sk.name}" is a Field Agent Pro thread skin. Upgrade anytime—no streaks or lock-in.`, true);
-    return;
-  }
-  selectedNewPartySkin = sk.id;
-  const wrap = document.getElementById('newPartySkinWrap');
-  if (wrap) wrap.innerHTML = renderPartySkinPickerHtml(selectedNewPartySkin, 'selectNewPartySkin');
-}
-
-function selectEditPartySkin(skinId) {
-  const sk = getPartySkinObj(skinId);
-  if (sk.isPro && !canUseProPerks()) {
-    showToast(`👑 "${sk.name}" is a Field Agent Pro thread skin. Upgrade anytime to customize your squad thread.`, true);
-    return;
-  }
-  selectedEditPartySkin = sk.id;
-  const wrap = document.getElementById('editPartySkinWrap');
-  if (wrap) wrap.innerHTML = renderPartySkinPickerHtml(selectedEditPartySkin, 'selectEditPartySkin');
-}
 
 function getAvatarPresetObj(presetId) {
   if (!presetId || presetId === 'initials') return null;
@@ -813,77 +637,25 @@ function isPartyNameTaken(name, ignorePartyId = null) {
   return state.parties.some(p => p.id !== ignorePartyId && String(p.name || '').trim().toLowerCase() === norm);
 }
 
-function compressImageToBlob(file, maxW = 1200, quality = 0.76) {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('Invalid image file'));
-    };
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      const scale = Math.min(1, maxW / img.width);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error('Image compression failed'));
-        },
-        'image/jpeg',
-        quality
-      );
-    };
-    img.src = objectUrl;
-  });
-}
-
-function blobToDataUrl(blob) {
+function compressImageFile(file, maxW = 800, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Could not encode image'));
-    reader.readAsDataURL(blob);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
   });
-}
-
-async function compressImageFile(file, maxW = 1200, quality = 0.76, folder = 'sightings') {
-  if (!file || !file.type || !file.type.startsWith('image/')) {
-    throw new Error('Please choose a valid image file.');
-  }
-  if (file.size > 25 * 1024 * 1024) {
-    throw new Error('Image exceeds 25 MB limit.');
-  }
-  const blob = await compressImageToBlob(file, maxW, quality);
-  const sizeKb = Math.max(1, Math.round(blob.size / 1024));
-
-  if (IS_LIVE && state.currentUserId && sb && sb.storage) {
-    const bucket = CONFIG.MEDIA_BUCKET || 'cc-media';
-    const filePath = `${folder}/${state.currentUserId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-    const { error: uploadErr } = await sb.storage
-      .from(bucket)
-      .upload(filePath, blob, {
-        contentType: 'image/jpeg',
-        cacheControl: '31536000',
-        upsert: false
-      });
-
-    if (!uploadErr) {
-      const { data } = sb.storage.from(bucket).getPublicUrl(filePath);
-      if (data && data.publicUrl) {
-        showToast(`📷 Photo optimized (${sizeKb} KB) & synced to cloud.`);
-        return data.publicUrl;
-      }
-    } else {
-      console.warn('Storage upload fallback (run v6.1 SQL to create cc-media bucket):', uploadErr.message);
-    }
-  }
-
-  const compactBlob = blob.size > 220000 ? await compressImageToBlob(file, Math.min(maxW, 760), 0.7) : blob;
-  return await blobToDataUrl(compactBlob);
 }
 
 function openImageLightbox(src, caption = '') {
@@ -904,17 +676,21 @@ function openImageLightbox(src, caption = '') {
 // ============================================================================
 
 function getAllSightings(includeArchival = true) {
-  if (!allSightingsCache) rebuildLookupCaches();
-  return includeArchival ? allSightingsCache : state.sightings;
+  const archival = includeArchival
+    ? ARCHIVAL_SIGHTINGS.map(s => ({
+        ...s,
+        upvotes: s.upvotes + (state.archivalUpvotedIds.includes(s.id) ? 1 : 0)
+      }))
+    : [];
+  return [...archival, ...state.sightings];
 }
 
 function getSightingById(id) {
-  if (!sightingMap.size) rebuildLookupCaches();
-  return sightingMap.get(id) || null;
+  return getAllSightings(true).find(s => s.id === id) || null;
 }
 
 function getCategory(id) {
-  return CATEGORY_MAP.get(id);
+  return CATEGORIES.find(c => c.id === id);
 }
 
 function getSubCard(cat, subId) {
@@ -1020,8 +796,7 @@ function getMe() {
 }
 
 function getAgent(id) {
-  if (!agentMap.size) rebuildLookupCaches();
-  return agentMap.get(id) || {
+  return state.agents.find(a => a.id === id) || SEED_AGENTS.find(a => a.id === id) || {
     id, handle: '@FieldAgent', name: 'Field Agent', initials: 'FA', color: '#475569', avatarPreset: 'compass',
     region: 'Unknown Sector', gear: '', bio: '', isPrivate: false, equippedTitle: 'night_owl',
     isAdmin: false, isBanned: false, baseUpvotes: 0, baseReports: 0, baseUncatReports: 0, baseLogs: 0, baseHours: 0
@@ -1042,7 +817,6 @@ function requireSignedInActive() {
 }
 
 function getAgentStats(agentId) {
-  if (agentStatsCache.has(agentId)) return agentStatsCache.get(agentId);
   const agent = getAgent(agentId);
   const allSightings = getAllSightings(true);
   const userSightings = allSightings.filter(s => s.agentId === agentId);
@@ -1069,9 +843,7 @@ function getAgentStats(agentId) {
   const nextRank = RANKS.find(r => r.level === rank.level + 1) || null;
   const stats = { upvotes, reports, uncatReports, logs, hours, partiesLed, rankLevel: rank.level, rank, nextRank };
   const unlockedTitles = TITLES.filter(t => t.check(stats));
-  const result = { ...stats, unlockedTitles };
-  agentStatsCache.set(agentId, result);
-  return result;
+  return { ...stats, unlockedTitles };
 }
 
 function getEquippedTitleName(agentId) {
@@ -1107,9 +879,8 @@ function getAdminAttentionCount() {
 }
 
 function renderAllUI() {
-  rebuildLookupCaches();
   renderHeaderUI();
-  if (activeView === 'home') renderHome();
+  renderHome();
   if (map) {
     populateMapCategorySelect();
     renderMapMarkers(false);
@@ -1180,7 +951,7 @@ function renderSideMenu() {
         ${renderAvatarHtml(me, 42)}
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(me.name)}</div>
-          <div style="font-size:11.5px;color:#7dd3fc;font-weight:700">${escapeHtml(me.handle)} ${triangulationQuota.isPro ? '<span class="skin-tag pro" style="margin-left:4px">👑 Pro</span>' : ''}</div>
+          <div style="font-size:11.5px;color:#7dd3fc;font-weight:700">${escapeHtml(me.handle)}</div>
           <div style="font-size:10.5px;color:var(--gold);font-weight:700">${myStats.rank.badge} ${myStats.rank.name} &bull; ${myStats.hours}h</div>
         </div>
         <span style="color:var(--text-2);font-size:14px">→</span>
@@ -1239,15 +1010,8 @@ function renderSideMenu() {
 
     <div class="side-nav-group">
       <div class="side-nav-label">Settings, Help &amp; Legal</div>
-      <button class="side-nav-item" onclick="closeAllDrawers();openBuyCreditsModal()">
-        <span class="side-nav-item-left"><span class="side-nav-ico">⚡</span>Area Scan Credits &amp; Pro</span>
-        <span class="badge-pill" style="color:var(--gold)">${triangulationQuota.isPro ? 'Pro' : `${triangulationQuota.freeRemaining}/${FREE_DAILY_TRI_LIMIT} + ${triangulationQuota.paidCredits}`}</span>
-      </button>
       <button class="side-nav-item" onclick="closeAllDrawers();openSettingsModal()">
         <span class="side-nav-item-left"><span class="side-nav-ico">⚙️</span>App Settings &amp; Profile</span>
-      </button>
-      <button class="side-nav-item" onclick="closeAllDrawers();openWhatsNewModal(true)">
-        <span class="side-nav-item-left"><span class="side-nav-ico">✨</span>What's New (v${escapeHtml(CONFIG.APP_VERSION || '6.3.0')})</span>
       </button>
       <button class="side-nav-item" onclick="closeAllDrawers();openTutorialModal(0)">
         <span class="side-nav-item-left"><span class="side-nav-ico">🎓</span>Quick Start Tutorial</span>
@@ -1258,9 +1022,6 @@ function renderSideMenu() {
       <button class="side-nav-item" onclick="closeAllDrawers();openTermsModal()">
         <span class="side-nav-item-left"><span class="side-nav-ico">⚖️</span>Terms, Copyright &amp; Safety</span>
       </button>
-      <a class="side-nav-item" href="privacy.html" target="_blank" rel="noopener" style="text-decoration:none" onclick="closeAllDrawers()">
-        <span class="side-nav-item-left"><span class="side-nav-ico">🔒</span>Privacy Policy</span>
-      </a>
       ${deferredInstallPrompt ? `
         <button class="side-nav-item" style="color:#fde68a" onclick="closeAllDrawers();promptInstallApp()">
           <span class="side-nav-item-left"><span class="side-nav-ico">📲</span>Install Phone App</span>
@@ -1338,7 +1099,6 @@ function openAuthModal(mode = 'signin') {
           </label>
         ` : ''}
         <button type="submit" class="btn btn-primary">${mode === 'signin' ? 'Sign In to Atlas' : 'Register Field Agent'}</button>
-        ${mode === 'signin' ? `<div style="text-align:center"><button type="button" class="link-btn" style="font-size:12px" onclick="openForgotPasswordModal()">Forgot your password?</button></div>` : ''}
       </form>
     </div>
   `);
@@ -1374,84 +1134,9 @@ async function handleAuthSubmit(e, mode) {
   }
 }
 
-
-function openForgotPasswordModal() {
-  if (!IS_LIVE) {
-    showToast('Password reset applies to Live Cloud accounts.');
-    return;
-  }
-  openModal(`
-    <div class="modal-head">
-      <div>
-        <div style="font-weight:800;font-size:16px">🔑 Reset Your Password</div>
-        <div style="font-size:12px;color:var(--text-2)">We'll email you a secure password recovery link</div>
-      </div>
-      <button class="btn btn-sm" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <form onsubmit="submitForgotPassword(event)" style="display:flex;flex-direction:column;gap:11px">
-        <div class="field"><label>Account Email</label><input class="input" id="resetEmailInput" type="email" required placeholder="agent@example.com" /></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end">
-          <button type="button" class="btn" onclick="openAuthModal('signin')">← Back to Sign In</button>
-          <button type="submit" class="btn btn-primary">Send Reset Link</button>
-        </div>
-      </form>
-    </div>
-  `);
-}
-
-async function submitForgotPassword(e) {
-  e.preventDefault();
-  const email = document.getElementById('resetEmailInput').value.trim();
-  if (!email) return;
-  const { error } = await sb.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin
-  });
-  if (error) { showToast('❌ ' + error.message); return; }
-  closeModal();
-  showToast('📧 Password reset link sent! Check your email inbox.', true);
-}
-
-function openResetPasswordModal() {
-  openModal(`
-    <div class="modal-head">
-      <div>
-        <div style="font-weight:800;font-size:16px">🔐 Set a New Password</div>
-        <div style="font-size:12px;color:var(--text-2)">Choose a new password for your Field Agent account</div>
-      </div>
-      <button class="btn btn-sm" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <form onsubmit="submitNewPassword(event)" style="display:flex;flex-direction:column;gap:11px">
-        <div class="field"><label>New Password (min 6 chars)</label><input class="input" id="newPassInput" type="password" minlength="6" required placeholder="••••••••" /></div>
-        <div class="field"><label>Confirm New Password</label><input class="input" id="confirmPassInput" type="password" minlength="6" required placeholder="••••••••" /></div>
-        <button type="submit" class="btn btn-primary">Save New Password</button>
-      </form>
-    </div>
-  `);
-}
-
-async function submitNewPassword(e) {
-  e.preventDefault();
-  const p1 = document.getElementById('newPassInput').value;
-  const p2 = document.getElementById('confirmPassInput').value;
-  if (p1 !== p2) { showToast('❌ Passwords do not match.'); return; }
-  const { error } = await sb.auth.updateUser({ password: p1 });
-  if (error) { showToast('❌ ' + error.message); return; }
-  closeModal();
-  showToast('✅ Password updated! You are signed in.', true);
-}
-
 async function signOutLive() {
   if (!IS_LIVE) return;
   await sb.auth.signOut();
-  triangulationQuota = {
-    freeLimit: FREE_DAILY_TRI_LIMIT,
-    freeRemaining: FREE_DAILY_TRI_LIMIT,
-    paidCredits: 0,
-    isPro: false,
-    loaded: false
-  };
   closeModal();
   showToast('Signed out.');
 }
@@ -1518,7 +1203,7 @@ function goHome() {
 
 function initMapIfNeeded() {
   if (map) { setTimeout(() => map.invalidateSize(), 80); return; }
-  map = L.map('map', { zoomControl: false, worldCopyJump: true, preferCanvas: true }).setView([38.5, -94.0], 4);
+  map = L.map('map', { zoomControl: false, worldCopyJump: true }).setView([38.5, -94.0], 4);
   const cartoKey = (CONFIG.CARTO_API_KEY || '').trim();
   const tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' + (cartoKey ? `?key=${encodeURIComponent(cartoKey)}` : '');
   L.tileLayer(tileUrl, {
@@ -1637,7 +1322,7 @@ function buildSightingPopupHTML(s) {
   return `
     <div class="cc-popup-card">
       <div class="cc-popup-hero">
-        <img loading="lazy" decoding="async" src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
         <div class="cc-popup-hero-overlay">
           <div class="cc-popup-badges">
             <span class="cc-popup-cat-pill" style="--cat-color:${color}">${escapeHtml(label)}</span>
@@ -1664,7 +1349,6 @@ function buildSightingPopupHTML(s) {
         <div class="popup-actions">
           <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}')">▲ ${s.upvotes}</button>
           <button class="btn btn-xs btn-primary" onclick="openSightingCaseModal('${s.id}')">📖 Full Case</button>
-          <button class="btn btn-xs" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share</button>
           ${!s.isArchival ? `<button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">Profile</button>` : ''}
           ${(!s.isArchival && (!me || agent.id !== me.id)) ? `<button class="btn btn-xs btn-primary" onclick="openDmWith('${agent.id}')">💬 DM</button>` : ''}
           <button class="btn btn-xs btn-danger" title="Report pin for doxxing, trespassing, copyright, or spam" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
@@ -2011,7 +1695,7 @@ function renderDossier() {
       ${subCardsBlock}
       ${displayEntity.imageUrl ? `
         <div class="case-hero" style="height:145px">
-          <img loading="lazy" decoding="async" src="${escapeAttr(displayEntity.imageUrl)}" alt="${escapeAttr(displayEntity.name)}" onerror="this.parentElement.style.display='none'" />
+          <img src="${escapeAttr(displayEntity.imageUrl)}" alt="${escapeAttr(displayEntity.name)}" onerror="this.parentElement.style.display='none'" />
         </div>
         ${displayEntity.imageCaption ? `<div class="case-caption">${escapeHtml(displayEntity.imageCaption)}</div>` : ''}
       ` : ''}
@@ -2049,7 +1733,7 @@ function renderDossierSightingRow(s) {
 
   return `
     <div class="sighting-item" onclick="flyToSighting('${s.id}')">
-      <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+      <img class="sighting-thumb" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
       <div class="sighting-item-body">
         <div class="sighting-item-top">
           <div class="sighting-item-title">${escapeHtml(s.title)}</div>
@@ -2076,7 +1760,6 @@ function closeAllDrawers() {
   const sd = document.getElementById('sideMenuDrawer');
   if (sd) sd.classList.remove('open');
   document.getElementById('partiesDrawer').classList.remove('open');
-  applyPartyDrawerSkin('default');
   document.getElementById('dmDrawer').classList.remove('open');
   const nd = document.getElementById('notifDrawer');
   if (nd) nd.classList.remove('open');
@@ -2084,12 +1767,12 @@ function closeAllDrawers() {
 
 function registerLinkedLogCard(logRef) {
   if (!logRef) return '';
-  const key = 'll_' + String(logRef.id || logRef.title || 'log').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  const key = 'll_' + (logRef.id || Date.now()) + '_' + Math.random().toString(36).slice(2, 6);
   linkedLogCache[key] = logRef;
   const thumb = (Array.isArray(logRef.images) && logRef.images[0]) || logRef.imageUrl || '';
   return `
     <div class="linked-log-card" onclick="openLinkedLogPreview('${key}')">
-      ${thumb ? `<img class="linked-log-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
+      ${thumb ? `<img class="linked-log-thumb" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
       <div class="linked-log-info">
         <div class="linked-log-eyebrow">📓 Linked Field Log &bull; ${escapeHtml(logRef.hours || 0)}h</div>
         <div class="linked-log-title">${escapeHtml(logRef.title || 'Field Investigation Log')}</div>
@@ -2126,7 +1809,7 @@ function openLinkedLogPreview(cacheKey) {
         <div>
           <div class="mini-stat-lbl" style="margin-bottom:6px">Attached Journal Photos (${imgs.length})</div>
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         </div>
       ` : ''}
@@ -2138,7 +1821,7 @@ async function handlePartyChatPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingPartyPhotoDataUrl = await compressImageFile(file, 960, 0.74, 'party-chat');
+    pendingPartyPhotoDataUrl = await compressImageFile(file, 760, 0.76);
     renderPartiesDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -2261,8 +1944,6 @@ function renderPartiesDrawer() {
     const isAdmin = Boolean(me && me.isAdmin);
     const canManage = isLeader || isAdmin;
 
-    const activeSkinObj = getPartySkinObj(party.threadSkin || 'default');
-    applyPartyDrawerSkin(activeSkinObj.id);
     titleEl.textContent = `🧭 ${party.name}`;
     subEl.textContent = `${party.region} • ${party.members.length} Agent${party.members.length === 1 ? '' : 's'} ${party.inviteOnly ? '• 🔒 ' + (party.inviteCode || 'Invite Only') : '• 🌐 Public'}`;
     formBtn.style.display = 'none';
@@ -2402,7 +2083,7 @@ function renderPartiesDrawer() {
             <div style="text-align:center;color:var(--text-2);padding:20px 10px;font-size:12.5px">
               No transmissions yet. Share a photo, link a Field Log, triangulate a target, or drop a briefing below.
             </div>
-          ` : (party.messages || []).filter(m => !isUserBlocked(m.agentId)).map(m => {
+          ` : (party.messages || []).map(m => {
             const a = getAgent(m.agentId);
             const mine = m.agentId === myId;
             const senderRole = (party.memberRoles && party.memberRoles[m.agentId]) || (m.agentId === party.leaderId ? 'Leader' : 'Scout');
@@ -2427,7 +2108,7 @@ function renderPartiesDrawer() {
                 ` : `
                   ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
                 `}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
                 ${!isEditing ? `
@@ -2466,7 +2147,6 @@ function renderPartiesDrawer() {
     return;
   }
 
-  applyPartyDrawerSkin('default');
   titleEl.textContent = '🧭 Hunting Parties';
   subEl.textContent = 'Join public expeditions or manage your own squad thread';
   formBtn.style.display = 'inline-flex';
@@ -2492,7 +2172,7 @@ function renderPartiesDrawer() {
                 <div class="party-title">${escapeHtml(p.name)} ${isLeader ? '<span class="creator-badge" style="margin-left:4px">★ Yours</span>' : ''}</div>
                 <div class="party-meta">📍 ${escapeHtml(p.region)} &bull; Leader: <span class="agent-link" onclick="openAgentProfile('${leader.id}')">${escapeHtml(leader.handle)}</span></div>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${p.threadSkin && p.threadSkin !== 'default' ? `<span class="badge-pill" style="border-color:${getPartySkinObj(p.threadSkin).accent};color:${getPartySkinObj(p.threadSkin).accent}">🎨 ${escapeHtml(getPartySkinObj(p.threadSkin).name)}</span>` : ''}<span class="badge-pill" style="color:${p.inviteOnly ? '#fbbf24' : '#4ade80'}">${p.inviteOnly ? '🔒 Invite Only' : '🌐 Public'}</span></div>
+              <span class="badge-pill" style="color:${p.inviteOnly ? '#fbbf24' : '#4ade80'}">${p.inviteOnly ? '🔒 Invite Only' : '🌐 Public'}</span>
             </div>
             <div style="font-size:12px;color:var(--text-1)">${escapeHtml(p.desc)}</div>
             <div class="party-meta"><span style="color:${cat ? cat.color : '#fbbf24'};font-weight:700">Target: ${cat ? cat.name : 'Uncatalogued'}</span> &bull; ${p.members.length} Agent${p.members.length === 1 ? '' : 's'}${isLeader && (p.bannedMembers || []).length ? ` &bull; <span style="color:#fca5a5">${p.bannedMembers.length} Banned</span>` : ''}</div>
@@ -2805,7 +2485,6 @@ function openEditPartyModal(partyId) {
   const party = state.parties.find(p => p.id === partyId);
   if (!party) return;
   const code = party.inviteCode || generateInviteCode();
-  selectedEditPartySkin = party.threadSkin || 'default';
 
   openModal(`
     <div class="modal-head">
@@ -2828,10 +2507,6 @@ function openEditPartyModal(partyId) {
         </div>
         <div class="field"><label>Pinned Thread Briefing</label><input class="input" id="editPartyPin" value="${escapeAttr(party.pinnedTopic || '')}" placeholder="e.g., Sweep starts 11:00 PM at North Overlook..." /></div>
         <div class="field"><label>Expedition Description</label><textarea class="textarea" id="editPartyDesc" required>${escapeHtml(party.desc)}</textarea></div>
-        <div class="field">
-          <label>🎨 Hunting Party Thread Skin</label>
-          <div id="editPartySkinWrap">${renderPartySkinPickerHtml(selectedEditPartySkin, 'selectEditPartySkin')}</div>
-        </div>
         <div class="switch-row">
           <div><div style="font-size:13px;font-weight:700">🔒 Invite-Only Party</div><div style="font-size:11px;color:var(--text-2)">Require invite code or leader approval</div></div>
           <input type="checkbox" id="editPartyInviteOnly" ${party.inviteOnly ? 'checked' : ''} onchange="document.getElementById('editInviteCodeBox').style.display=this.checked?'flex':'none'" style="width:20px;height:20px;accent-color:var(--accent)" />
@@ -2872,8 +2547,7 @@ async function submitEditParty(e, partyId) {
     pinned_topic: document.getElementById('editPartyPin').value.trim(),
     description: document.getElementById('editPartyDesc').value.trim(),
     invite_only: inviteOnly,
-    invite_code: inviteCode,
-    thread_skin: selectedEditPartySkin || 'default'
+    invite_code: inviteCode
   };
 
   if (IS_LIVE) {
@@ -2889,7 +2563,7 @@ async function submitEditParty(e, partyId) {
     if (p) {
       p.name = updates.name; p.category = updates.category; p.region = updates.region;
       p.lat = updates.lat; p.lng = updates.lng; p.pinnedTopic = updates.pinned_topic;
-      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = updates.invite_code; p.threadSkin = updates.thread_skin;
+      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = updates.invite_code;
     }
     saveDemoState();
     renderAllUI();
@@ -3022,7 +2696,7 @@ async function handleDmPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingDmPhotoDataUrl = await compressImageFile(file, 960, 0.74, 'dms');
+    pendingDmPhotoDataUrl = await compressImageFile(file, 760, 0.76);
     renderDmDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -3087,11 +2761,7 @@ function renderDmDrawer(searchQuery = '') {
     container.innerHTML = `
       <div class="thread-toolbar">
         <button class="btn btn-xs" onclick="activeDmAgentId=null;renderDmDrawer()">← Inbox</button>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">Dossier</button>
-          <button class="btn btn-xs btn-danger" onclick="openUserReportModal('${agent.id}')">🚩 Report</button>
-          <button class="btn btn-xs ${isUserBlocked(agent.id) ? 'btn-primary' : 'btn-danger'}" onclick="toggleBlockUser('${agent.id}')">${isUserBlocked(agent.id) ? '✅ Unblock' : '🚫 Block'}</button>
-        </div>
+        <button class="btn btn-xs" onclick="openAgentProfile('${agent.id}')">View Dossier</button>
       </div>
       <div class="drawer-body">
         <div class="chat-messages" id="dmChatList">
@@ -3102,7 +2772,7 @@ function renderDmDrawer(searchQuery = '') {
               <div class="chat-msg ${mine ? 'mine' : ''}">
                 <div class="chat-msg-head"><span class="agent-link" onclick="openAgentProfile('${sender.id}')">${escapeHtml(sender.handle)}</span><span style="color:var(--text-2)">• ${m.time}</span></div>
                 ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
               </div>
@@ -3110,12 +2780,6 @@ function renderDmDrawer(searchQuery = '') {
           }).join('')}
         </div>
       </div>
-      ${isUserBlocked(agent.id) ? `
-        <div class="chat-composer" style="align-items:center;text-align:center">
-          <div style="font-size:12px;color:#fca5a5">🚫 You have blocked ${escapeHtml(agent.handle)}. Unblock to send or receive DMs.</div>
-          <button class="btn btn-xs btn-primary" onclick="toggleBlockUser('${agent.id}')">✅ Unblock ${escapeHtml(agent.handle)}</button>
-        </div>
-      ` : `
       <div class="chat-composer">
         ${pendingBarHtml}
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3131,7 +2795,6 @@ function renderDmDrawer(searchQuery = '') {
           <button class="btn btn-primary" onclick="sendDmMessage('${agent.id}')">Send</button>
         </div>
       </div>
-      `}
     `;
     const list = document.getElementById('dmChatList');
     if (list) list.scrollTop = list.scrollHeight;
@@ -3140,7 +2803,7 @@ function renderDmDrawer(searchQuery = '') {
 
   titleEl.textContent = '💬 Direct Messages';
   subEl.textContent = 'Search any Field Agent to open a private thread';
-  const others = state.agents.filter(a => a.id !== myId && a.id !== 'cc_archives' && !isUserBlocked(a.id));
+  const others = state.agents.filter(a => a.id !== myId && a.id !== 'cc_archives');
   const filtered = searchQuery ? others.filter(a => (a.handle + ' ' + a.name + ' ' + a.region).toLowerCase().includes(searchQuery.toLowerCase())) : others;
 
   container.innerHTML = `
@@ -3166,7 +2829,6 @@ function renderDmDrawer(searchQuery = '') {
 
 async function sendDmMessage(agentId, coords = null) {
   if (!requireSignedInActive()) return;
-  if (isUserBlocked(agentId)) { showToast('🚫 Unblock this user before sending messages.'); return; }
   const input = document.getElementById('dmInput');
   const rawText = input ? input.value.trim() : '';
   const hasPhoto = Boolean(pendingDmPhotoDataUrl);
@@ -3332,11 +2994,9 @@ function openAgentProfile(agentId) {
           ${IS_LIVE ? `<button class="btn btn-danger" onclick="signOutLive()">Sign Out</button>` : ''}
         </div>
       ` : `
-        <div style="display:flex;gap:7px;flex-wrap:wrap">
-          ${(agent.id !== 'cc_archives' && !isUserBlocked(agent.id)) ? `<button class="btn btn-primary" style="flex:1" onclick="openDmWith('${agent.id}')">💬 Direct Message</button>` : ''}
-          ${agent.id !== 'cc_archives' ? `<button class="btn btn-sm ${isUserBlocked(agent.id) ? 'btn-primary' : 'btn-danger'}" onclick="toggleBlockUser('${agent.id}', true)">${isUserBlocked(agent.id) ? '✅ Unblock' : '🚫 Block'}</button>` : ''}
-          ${agent.id !== 'cc_archives' ? `<button class="btn btn-sm btn-danger" onclick="openUserReportModal('${agent.id}')">🚩 Report User</button>` : ''}
-          ${(isAdminViewer && agent.id !== 'cc_archives') ? `<button class="btn btn-sm btn-danger" onclick="toggleBanAgent('${agent.id}')">${agent.isBanned ? 'Unban Agent' : '⛔ Ban'}</button>` : ''}
+        <div style="display:flex;gap:8px">
+          ${agent.id !== 'cc_archives' ? `<button class="btn btn-primary" style="flex:1" onclick="openDmWith('${agent.id}')">💬 Direct Message</button>` : ''}
+          ${(isAdminViewer && agent.id !== 'cc_archives') ? `<button class="btn btn-danger" onclick="toggleBanAgent('${agent.id}')">${agent.isBanned ? 'Unban Agent' : '⛔ Ban Agent'}</button>` : ''}
         </div>
       `}
 
@@ -3559,7 +3219,7 @@ function openAdminModal() {
           <div class="party-card" style="border-color:rgba(239,68,68,0.45)">
             <div class="party-head">
               <div>
-                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : (String(f.sightingId || '').startsWith('user:') ? 'Reported User (' + escapeHtml(getAgent(String(f.sightingId).slice(5)).handle) + ')' : 'Removed Sighting')}</div>
+                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : 'Removed Sighting'}</div>
                 <div class="party-meta">Reported by ${escapeHtml(rep.handle)} on ${f.date}</div>
               </div>
               <span class="badge-pill" style="color:#fca5a5">${escapeHtml(f.reasonCategory || 'Review')}</span>
@@ -3828,7 +3488,7 @@ function renderLogsView() {
         <div class="record-card-notes">${escapeHtml(l.notes)}</div>
         ${imgs.length ? `
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         ` : ''}
         <div class="record-card-actions">
@@ -3841,21 +3501,16 @@ function renderLogsView() {
   }).join('');
 }
 
-function getMaxLogPhotos() {
-  return canUseProPerks() ? 8 : 4;
-}
-
 async function handleLogPhotoUpload(input) {
   const files = Array.from(input.files || []);
   if (!files.length) return;
-  const maxPhotos = getMaxLogPhotos();
   for (const file of files) {
-    if (pendingLogImages.length >= maxPhotos) {
-      showToast(`📷 Max ${maxPhotos} photos per journal entry${!canUseProPerks() ? ' (Pro allows up to 8)' : ''}.`);
+    if (pendingLogImages.length >= 4) {
+      showToast('📷 Max 4 photos per journal entry.');
       break;
     }
     try {
-      const dataUrl = await compressImageFile(file, 960, 0.74, 'journal');
+      const dataUrl = await compressImageFile(file, 760, 0.76);
       pendingLogImages.push(dataUrl);
     } catch (e) {}
   }
@@ -3872,7 +3527,7 @@ function renderPendingLogPhotosPreview() {
   const wrap = document.getElementById('logPhotosPreviewWrap');
   if (!wrap) return;
   if (!pendingLogImages.length) {
-    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--text-2)">No photos attached yet (up to ${getMaxLogPhotos()} photos saved to your journal).</div>`;
+    wrap.innerHTML = '<div style="font-size:11.5px;color:var(--text-2)">No photos attached yet (up to 4 photos saved to your journal).</div>';
     return;
   }
   wrap.innerHTML = `
@@ -3914,7 +3569,7 @@ function openLogEditorModal(logId = null) {
         </div>
         <div class="field"><label>Field Notes</label><textarea class="textarea" id="logNotes" required placeholder="Audio, thermal readings, tracks, EMF spikes, weather, equipment notes...">${existing ? escapeHtml(existing.notes) : ''}</textarea></div>
         <div class="field">
-          <label>Attach Photos to Journal (Optional, up to ${getMaxLogPhotos()})</label>
+          <label>Attach Photos to Journal (Optional, up to 4)</label>
           <input class="input" type="file" accept="image/*" multiple onchange="handleLogPhotoUpload(this)" style="padding:7px" />
           <div id="logPhotosPreviewWrap" style="margin-top:6px"></div>
         </div>
@@ -4108,7 +3763,7 @@ function renderReportsView() {
     return `
       <article class="record-card">
         <div style="display:flex;gap:11px;align-items:flex-start">
-          <img class="sighting-thumb" loading="lazy" decoding="async" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img class="sighting-thumb" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div style="flex:1;min-width:0">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
               <span style="font-size:10.5px;font-weight:800;color:${color};text-transform:uppercase">${escapeHtml(label)}</span>
@@ -4126,7 +3781,6 @@ function renderReportsView() {
         <div class="record-card-actions">
           <button class="btn btn-xs btn-primary" onclick="flyToSighting('${s.id}')">🗺️ Pin on Map</button>
           <button class="btn btn-xs" onclick="openSightingCaseModal('${s.id}')">📖 Full Case</button>
-          <button class="btn btn-xs" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share</button>
           <button class="btn btn-xs btn-danger" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
           ${canDelete ? `<button class="btn btn-xs btn-danger" onclick="deleteSighting('${s.id}')">🗑️ Delete</button>` : ''}
         </div>
@@ -4150,7 +3804,7 @@ async function handleReportImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingReportImageDataUrl = await compressImageFile(file, 1200, 0.76, 'sightings');
+    pendingReportImageDataUrl = await compressImageFile(file, 760, 0.78);
     const preview = document.getElementById('repImgPreview');
     const box = document.getElementById('repImgPreviewBox');
     if (preview && box) { preview.src = pendingReportImageDataUrl; box.classList.add('show'); }
@@ -4266,7 +3920,6 @@ async function submitSighting(e) {
 function openCreatePartyModal() {
   if (!requireSignedInActive()) return;
   const code = generateInviteCode();
-  selectedNewPartySkin = 'default';
   openModal(`
     <div class="modal-head">
       <div><div style="font-weight:800;font-size:16px">🧭 Form Hunting Party</div><div style="font-size:12px;color:var(--text-2)">Thread name must be unique across Creature Cartography</div></div>
@@ -4293,10 +3946,6 @@ function openCreatePartyModal() {
           <button type="button" class="btn btn-sm" onclick="copyText(document.getElementById('partyCodeDisplay').textContent)">📋 Copy</button>
         </div>
         <div class="field"><label>Expedition Brief</label><textarea class="textarea" id="partyDesc" required placeholder="Gear, schedule, and target anomalies..."></textarea></div>
-        <div class="field">
-          <label>🎨 Hunting Party Thread Skin</label>
-          <div id="newPartySkinWrap">${renderPartySkinPickerHtml(selectedNewPartySkin, 'selectNewPartySkin')}</div>
-        </div>
         <button type="submit" class="btn btn-primary">Create Hunting Party</button>
       </form>
     </div>
@@ -4320,8 +3969,7 @@ async function submitNewParty(e) {
     lat: parseFloat(document.getElementById('partyLat').value),
     lng: parseFloat(document.getElementById('partyLng').value),
     pinnedTopic: document.getElementById('partyPin').value.trim(),
-    desc: document.getElementById('partyDesc').value.trim(),
-    threadSkin: selectedNewPartySkin || 'default'
+    desc: document.getElementById('partyDesc').value.trim()
   };
 
   let createdId = null;
@@ -4332,7 +3980,6 @@ async function submitNewParty(e) {
       invite_only: inviteOnly, invite_code: inviteCode, description: payload.desc
     };
     if (payload.pinnedTopic) insertRow.pinned_topic = payload.pinnedTopic;
-    if (payload.threadSkin && payload.threadSkin !== 'default') insertRow.thread_skin = payload.threadSkin;
 
     const { data, error } = await sb.from('hunting_parties').insert(insertRow).select().single();
     if (error) {
@@ -4442,7 +4089,7 @@ function getTriangulationTargetLabel(targetKey) {
   return cat ? cat.name : targetKey;
 }
 
-function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival = true, maxZoneMiles = 0) {
+function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival = true) {
   const matching = getSightingsMatchingTarget(targetKey, includeArchival);
   if (!matching.length) return null;
 
@@ -4450,33 +4097,17 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
   let expandedNotice = '';
 
   if (scopeMiles > 0 && anchorLat != null && anchorLng != null) {
-    const withDist = matching
-      .map(s => ({ ...s, _distAnchor: haversineMiles(anchorLat, anchorLng, s.lat, s.lng) }))
-      .sort((a, b) => a._distAnchor - b._distAnchor);
-
-    const local = withDist.filter(s => s._distAnchor <= scopeMiles);
-
+    const local = matching.filter(s => haversineMiles(anchorLat, anchorLng, s.lat, s.lng) <= scopeMiles);
     if (local.length >= 2) {
       working = local;
     } else if (local.length === 1) {
-      // Keep it tight around the single local report instead of stretching across multiple states
-      const nearest = local[0];
-      const clusterRadius = Math.max(scopeMiles, 35);
-      const tightCluster = withDist.filter(s => haversineMiles(nearest.lat, nearest.lng, s.lat, s.lng) <= clusterRadius);
-      working = tightCluster.slice(0, Math.min(4, tightCluster.length));
-      if (working.length === 1) {
-        expandedNotice = `Focused tightly on the 1 verified sighting within ${scopeMiles} mi (no cross-state pull).`;
-      } else {
-        expandedNotice = `Paired with ${working.length - 1} nearby sighting${working.length > 2 ? 's' : ''} within ${clusterRadius} mi of that local point.`;
-      }
+      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
+      working = sorted.slice(0, Math.min(4, sorted.length));
+      expandedNotice = `Only 1 report within ${scopeMiles} mi — auto-expanded to ${working.length} nearest sightings.`;
     } else {
-      // 0 reports in local radius: focus on the nearest real local cluster rather than averaging distant states
-      const nearest = withDist[0];
-      const hotspotRadius = Math.min(Math.max(scopeMiles, 45), 90);
-      const hotspotCluster = withDist.filter(s => haversineMiles(nearest.lat, nearest.lng, s.lat, s.lng) <= hotspotRadius);
-      working = hotspotCluster.slice(0, Math.min(4, hotspotCluster.length));
-      const awayMi = Math.round(nearest._distAnchor);
-      expandedNotice = `No sightings within ${scopeMiles} mi — locked onto nearest local hotspot (${awayMi} mi away, tight ${hotspotRadius} mi cluster).`;
+      const sorted = [...matching].sort((a, b) => haversineMiles(anchorLat, anchorLng, a.lat, a.lng) - haversineMiles(anchorLat, anchorLng, b.lat, b.lng));
+      working = sorted.slice(0, Math.min(5, sorted.length));
+      expandedNotice = `No reports within ${scopeMiles} mi — triangulating ${working.length} closest sightings.`;
     }
   }
 
@@ -4511,23 +4142,13 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
     weightedSqDist += p.weight * d * d;
   });
 
-  // Compute tight natural spread, then respect user's selected interval & precision cap
-  const defaultSingleRadius = scopeMiles > 0 ? Math.max(3, Math.min(12, Math.round(scopeMiles * 0.3 * 10) / 10)) : 12;
-  const rmsMiles = weightedPoints.length > 1 ? Math.sqrt(weightedSqDist / totalW) : defaultSingleRadius;
-  const effectiveCap = maxZoneMiles > 0
-    ? maxZoneMiles
-    : (scopeMiles > 0 ? Math.min(scopeMiles, 180) : 220);
+  const rmsMiles = weightedPoints.length > 1 ? Math.sqrt(weightedSqDist / totalW) : 12;
+  const outerRadiusMiles = Math.max(8, Math.min(450, Math.round(rmsMiles * 1.15 * 10) / 10));
+  const coreRadiusMiles = Math.max(3.5, Math.round(outerRadiusMiles * 0.42 * 10) / 10);
 
-  let outerRadiusMiles = Math.max(2.5, Math.min(effectiveCap, Math.round(rmsMiles * 1.05 * 10) / 10));
-  if (weightedPoints.length === 1 && maxZoneMiles > 0) {
-    outerRadiusMiles = Math.max(2.5, Math.min(maxZoneMiles, defaultSingleRadius));
-  }
-  const coreRadiusMiles = Math.max(1.0, Math.round(outerRadiusMiles * 0.4 * 10) / 10);
-
-  let confidence = 'Local Single-Point Focus';
-  if (weightedPoints.length >= 4 && outerRadiusMiles <= 35) confidence = 'Very High (Tight Local Cluster)';
-  else if (weightedPoints.length >= 3 && outerRadiusMiles <= 85) confidence = 'High (Local Corridor)';
-  else if (weightedPoints.length >= 2 && outerRadiusMiles <= 160) confidence = 'Moderate–High';
+  let confidence = 'Low (Single Sighting)';
+  if (weightedPoints.length >= 4 && outerRadiusMiles <= 120) confidence = 'High (Tight Cluster)';
+  else if (weightedPoints.length >= 3 && outerRadiusMiles <= 250) confidence = 'Moderate–High';
   else if (weightedPoints.length >= 2) confidence = 'Moderate (Wide Corridor)';
 
   weightedPoints.sort((a, b) => a.distFromCenter - b.distFromCenter);
@@ -4536,306 +4157,65 @@ function computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, inclu
     targetKey, targetLabel: getTriangulationTargetLabel(targetKey),
     lat: estLat, lng: estLng, outerRadiusMiles, coreRadiusMiles,
     outerRadiusKm: Math.round(outerRadiusMiles * 1.60934 * 10) / 10,
-    confidence, usedScope: scopeMiles, maxZoneMiles, expandedNotice, points: weightedPoints
+    confidence, usedScope: scopeMiles, expandedNotice, points: weightedPoints
   };
 }
 
-function loadDemoTriQuota() {
-  const today = todayIso();
-  try {
-    const raw = JSON.parse(localStorage.getItem(DEMO_TRI_QUOTA_KEY) || 'null');
-    if (raw) {
-      const used = raw.lastResetDate === today ? (raw.dailyFreeUsed || 0) : 0;
-      return {
-        freeLimit: FREE_DAILY_TRI_LIMIT,
-        freeRemaining: Math.max(0, FREE_DAILY_TRI_LIMIT - used),
-        dailyFreeUsed: used,
-        lastResetDate: today,
-        paidCredits: raw.paidCredits || 0,
-        isPro: Boolean(raw.isPro),
-        loaded: true
-      };
-    }
-  } catch (e) {}
-  return {
-    freeLimit: FREE_DAILY_TRI_LIMIT,
-    freeRemaining: FREE_DAILY_TRI_LIMIT,
-    dailyFreeUsed: 0,
-    lastResetDate: today,
-    paidCredits: 0,
-    isPro: false,
-    loaded: true
-  };
-}
-
-function saveDemoTriQuota(q) {
-  try {
-    localStorage.setItem(DEMO_TRI_QUOTA_KEY, JSON.stringify({
-      dailyFreeUsed: q.dailyFreeUsed,
-      lastResetDate: q.lastResetDate || todayIso(),
-      paidCredits: q.paidCredits || 0,
-      isPro: Boolean(q.isPro)
-    }));
-  } catch (e) {}
-}
-
-async function loadTriangulationQuota() {
-  if (!IS_LIVE) {
-    triangulationQuota = loadDemoTriQuota();
-    return triangulationQuota;
-  }
-  if (!state.currentUserId) {
-    triangulationQuota = {
-      freeLimit: FREE_DAILY_TRI_LIMIT,
-      freeRemaining: FREE_DAILY_TRI_LIMIT,
-      paidCredits: 0,
-      isPro: false,
-      loaded: true
-    };
-    return triangulationQuota;
-  }
-  try {
-    const { data, error } = await sb.rpc('get_triangulation_quota');
-    if (!error && data) {
-      triangulationQuota = {
-        freeLimit: data.free_limit || FREE_DAILY_TRI_LIMIT,
-        freeRemaining: Number(data.free_remaining ?? FREE_DAILY_TRI_LIMIT),
-        paidCredits: Number(data.paid_credits ?? 0),
-        isPro: Boolean(data.is_pro),
-        loaded: true
-      };
-      return triangulationQuota;
-    }
-  } catch (e) {}
-  triangulationQuota = loadDemoTriQuota();
-  return triangulationQuota;
-}
-
-async function consumeTriangulationQuota() {
-  if (!requireSignedInActive()) {
-    return { allowed: false, reason: 'login_required' };
-  }
-
-  if (IS_LIVE) {
-    const { data, error } = await sb.rpc('consume_triangulation_run');
-    if (!error && data) {
-      triangulationQuota = {
-        freeLimit: data.free_limit || FREE_DAILY_TRI_LIMIT,
-        freeRemaining: Number(data.free_remaining ?? 0),
-        paidCredits: Number(data.paid_credits ?? 0),
-        isPro: Boolean(data.is_pro),
-        loaded: true
-      };
-      return data;
-    }
-    console.warn('Quota RPC fallback (run v6.1 supabase-schema.sql):', error && error.message);
-  }
-
-  const q = loadDemoTriQuota();
-  if (q.isPro) {
-    triangulationQuota = q;
-    return { allowed: true, source: 'pro', free_remaining: q.freeRemaining, paid_credits: q.paidCredits, is_pro: true };
-  }
-  if (q.dailyFreeUsed < FREE_DAILY_TRI_LIMIT) {
-    q.dailyFreeUsed += 1;
-    q.freeRemaining = Math.max(0, FREE_DAILY_TRI_LIMIT - q.dailyFreeUsed);
-    saveDemoTriQuota(q);
-    triangulationQuota = q;
-    return { allowed: true, source: 'free', free_remaining: q.freeRemaining, paid_credits: q.paidCredits, is_pro: false };
-  }
-  if (q.paidCredits > 0) {
-    q.paidCredits -= 1;
-    saveDemoTriQuota(q);
-    triangulationQuota = q;
-    return { allowed: true, source: 'paid_credit', free_remaining: 0, paid_credits: q.paidCredits, is_pro: false };
-  }
-  triangulationQuota = q;
-  return { allowed: false, reason: 'limit_reached', free_remaining: 0, paid_credits: 0, is_pro: false };
-}
-
-function renderTriQuotaBannerHtml(partyId = '') {
-  const me = getMe();
-  if (!me) {
-    return `
-      <div class="quota-banner">
-        <div>
-          <div style="font-weight:800;font-size:12.5px">🔐 Sign in to Triangulate</div>
-          <div style="font-size:11px;color:var(--text-2)">Every Field Agent gets ${FREE_DAILY_TRI_LIMIT} free area generations per day.</div>
-        </div>
-        <button class="btn btn-xs btn-gold" onclick="openAuthModal('signin')">Sign In</button>
-      </div>
-    `;
-  }
-  if (triangulationQuota.isPro) {
-    return `
-      <div class="quota-banner pro">
-        <div style="font-weight:800;font-size:12.5px;color:#fde68a">👑 Field Agent Pro — Unlimited Daily Area Generations</div>
-        <span class="quota-pill pro">Unlimited</span>
-      </div>
-    `;
-  }
-  const freeLeft = triangulationQuota.freeRemaining;
-  const credits = triangulationQuota.paidCredits;
-  return `
-    <div class="quota-banner">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span class="quota-pill ${freeLeft === 0 ? 'empty' : ''}">🎯 Free Today: ${freeLeft} / ${FREE_DAILY_TRI_LIMIT}</span>
-        <span class="quota-pill">⚡ Paid Credits: ${credits}</span>
-      </div>
-      <button class="btn btn-xs btn-gold" onclick="openBuyCreditsModal('${escapeAttr(partyId)}')">+ Get More</button>
-    </div>
-  `;
-}
-
-async function openTriangulateModal(partyId = null, prefillTarget = null) {
-  await loadTriangulationQuota();
+function openTriangulateModal(partyId = null, prefillTarget = null) {
   const party = partyId ? state.parties.find(p => p.id === partyId) : null;
   const defaultTarget = prefillTarget || (party ? party.category : (currentCategory !== 'all' ? currentCategory : 'dogman'));
-
-  // Anchor to Hunting Party staging coords, or current Map viewport center if map is open
-  let anchorLat = 34.5653;
-  let anchorLng = -83.5450;
-  let anchorLabel = 'Default Sector';
-  if (party) {
-    anchorLat = party.lat;
-    anchorLng = party.lng;
-    anchorLabel = party.region || party.name;
-  } else if (map) {
-    const c = map.getCenter();
-    anchorLat = Number(c.lat.toFixed(4));
-    anchorLng = Number(c.lng.toFixed(4));
-    anchorLabel = `Current Map View (${anchorLat}, ${anchorLng})`;
-  }
-
+  const anchorLat = party ? party.lat : 34.5653;
+  const anchorLng = party ? party.lng : -83.5450;
   const options = getTriangulationTargetOptions();
 
   openModal(`
     <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.22), rgba(19,28,40,0.95))">
       <div>
-        <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Area</div>
-        <div style="font-size:12px;color:var(--text-2)">Anchor: ${escapeHtml(anchorLabel)} &bull; ${FREE_DAILY_TRI_LIMIT} free scans/day</div>
+        <div style="font-weight:850;font-size:16px">🎯 Triangulate Approximate Creature Location</div>
+        <div style="font-size:12px;color:var(--text-2)">${party ? `Hunting Party: ${escapeHtml(party.name)} (${escapeHtml(party.region)})` : 'Weighted spherical centroid from corroborated sightings'}</div>
       </div>
       <button class="btn btn-sm" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div id="triQuotaBannerWrap">${renderTriQuotaBannerHtml(partyId || '')}</div>
-      <div class="field">
-        <label>Target Entity / Class</label>
-        <select class="select" id="triTargetSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
-          ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
-        </select>
-      </div>
       <div class="grid-2">
         <div class="field">
-          <label>Search Interval (Radius)</label>
-          <select class="select" id="triScopeSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
-            <option value="10">Trailhead / Town (10 mi)</option>
-            <option value="25">County / Valley (25 mi)</option>
-            <option value="50" selected>Local Basin (50 mi)</option>
-            <option value="100">Multi-County (100 mi)</option>
-            <option value="200">State Sector (200 mi)</option>
-            <option value="500">Regional (500 mi)</option>
-            <option value="0">All Global Sightings</option>
+          <label>Target Entity / Class</label>
+          <select class="select" id="triTargetSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+            ${options.map(o => `<option value="${escapeAttr(o.key)}" ${o.key === defaultTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
-          <label>Max Zone Spread (Precision)</label>
-          <select class="select" id="triPrecisionSelect" onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})">
-            <option value="0" selected>Auto (Tight Local)</option>
-            <option value="10">Ultra-Tight (±10 mi max)</option>
-            <option value="25">County Sweep (±25 mi max)</option>
-            <option value="50">Local Corridor (±50 mi max)</option>
-            <option value="100">Wide Sector (±100 mi max)</option>
+          <label>Search Radius</label>
+          <select class="select" id="triScopeSelect" onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})">
+            <option value="200">Local Sector (200 mi)</option>
+            <option value="500" selected>Regional Corridor (500 mi)</option>
+            <option value="1200">Continental (1,200 mi)</option>
+            <option value="0">All Global Sightings</option>
           </select>
         </div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);cursor:pointer">
-        <input type="checkbox" id="triIncludeArchival" checked onchange="updateTriangulatePreview(${anchorLat}, ${anchorLng})" style="accent-color:var(--gold)" />
+        <input type="checkbox" id="triIncludeArchival" checked onchange="recalculateTriangulateModal('${partyId || ''}', ${anchorLat}, ${anchorLng})" style="accent-color:var(--gold)" />
         Include Preloaded Historical &amp; Modern Archival Sightings
       </label>
-
-      <div class="tri-preview-bar">
-        <div id="triPreviewCount" style="font-size:12px;color:var(--text-1)"></div>
-        <button class="btn btn-gold" id="triGenerateBtn" onclick="runPaidTriangulation('${escapeAttr(partyId || '')}', ${anchorLat}, ${anchorLng})">
-          🎯 Generate Approximate Area
-        </button>
-      </div>
-
       <div id="triResultsArea"></div>
     </div>
   `);
-  updateTriangulatePreview(anchorLat, anchorLng);
+  recalculateTriangulateModal(partyId || '', anchorLat, anchorLng);
 }
 
-function updateTriangulatePreview(anchorLat = null, anchorLng = null) {
-  const targetKey = document.getElementById('triTargetSelect')?.value;
-  const scopeMiles = parseInt(document.getElementById('triScopeSelect')?.value || '50', 10) || 0;
-  const includeArchival = Boolean(document.getElementById('triIncludeArchival')?.checked);
-  const matching = getSightingsMatchingTarget(targetKey, includeArchival);
-  const count = matching.length;
-  const localCount = (scopeMiles > 0 && anchorLat != null && anchorLng != null)
-    ? matching.filter(s => haversineMiles(anchorLat, anchorLng, s.lat, s.lng) <= scopeMiles).length
-    : count;
-
-  const previewEl = document.getElementById('triPreviewCount');
-  const btn = document.getElementById('triGenerateBtn');
-
-  if (previewEl) {
-    if (count === 0) {
-      previewEl.innerHTML = `<span style="color:#fca5a5">No sightings found for this target yet.</span>`;
-    } else if (scopeMiles > 0) {
-      previewEl.innerHTML = localCount > 0
-        ? `<strong>${localCount}</strong> local sighting${localCount === 1 ? '' : 's'} within <strong>${scopeMiles} mi</strong> (${count} total). Adjusting filters is free.`
-        : `<strong>0</strong> within ${scopeMiles} mi — will lock tightly to the nearest local hotspot (${count} total).`;
-    } else {
-      previewEl.innerHTML = `<strong>${count}</strong> global sighting${count === 1 ? '' : 's'} ready. Adjusting filters is free.`;
-    }
-  }
-  if (btn) {
-    btn.disabled = count === 0;
-    if (triangulationQuota.isPro) btn.textContent = '🎯 Generate Area (Pro Unlimited)';
-    else if (triangulationQuota.freeRemaining > 0) btn.textContent = `🎯 Generate Area (Uses 1 Free • ${triangulationQuota.freeRemaining} left)`;
-    else if (triangulationQuota.paidCredits > 0) btn.textContent = `🎯 Generate Area (Uses 1 Credit • ${triangulationQuota.paidCredits} left)`;
-    else btn.textContent = '🔒 Daily Limit Reached — Unlock More Scans';
-  }
-}
-
-async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
-  if (isRunningTriangulation) return;
+function recalculateTriangulateModal(partyId, anchorLat, anchorLng) {
   const targetKey = document.getElementById('triTargetSelect').value;
   const scopeMiles = parseInt(document.getElementById('triScopeSelect').value, 10) || 0;
-  const maxZoneMiles = parseInt(document.getElementById('triPrecisionSelect')?.value || '0', 10) || 0;
   const includeArchival = document.getElementById('triIncludeArchival').checked;
-
-  if (getSightingsMatchingTarget(targetKey, includeArchival).length === 0) {
-    showToast('No sightings match that filter yet — no scan was used.');
-    return;
-  }
-
-  isRunningTriangulation = true;
-  const genBtn = document.getElementById('triGenerateBtn');
-  if (genBtn) { genBtn.disabled = true; genBtn.textContent = '⏳ Calculating Area...'; }
-  let quotaResult;
-  try {
-    quotaResult = await consumeTriangulationQuota();
-  } finally {
-    isRunningTriangulation = false;
-  }
-  const bannerWrap = document.getElementById('triQuotaBannerWrap');
-  if (bannerWrap) bannerWrap.innerHTML = renderTriQuotaBannerHtml(partyId || '');
-  updateTriangulatePreview(anchorLat, anchorLng);
-
-  if (!quotaResult.allowed) {
-    if (quotaResult.reason === 'limit_reached') {
-      openBuyCreditsModal(partyId || '');
-    }
-    return;
-  }
-
-  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival, maxZoneMiles);
+  const res = computeTriangulation(targetKey, anchorLat, anchorLng, scopeMiles, includeArchival);
   lastComputedTriangulation = res;
+
   const area = document.getElementById('triResultsArea');
-  if (!res || !area) return;
+  if (!res) {
+    area.innerHTML = `<div class="lore-box" style="text-align:center;color:#fca5a5">No sightings found for this target yet.</div>`;
+    return;
+  }
 
   area.innerHTML = `
     <div class="tri-summary-box">
@@ -4846,12 +4226,12 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
       ${res.expandedNotice ? `<div style="font-size:11.5px;color:#fcd34d">ℹ️ ${escapeHtml(res.expandedNotice)}</div>` : ''}
       <div class="tri-metrics-grid">
         <div class="tri-metric"><div class="tri-metric-val">${res.lat}, ${res.lng}</div><div class="tri-metric-lbl">Est. Centroid</div></div>
-        <div class="tri-metric"><div class="tri-metric-val">±${res.outerRadiusMiles} mi</div><div class="tri-metric-lbl">Search Zone</div></div>
-        <div class="tri-metric"><div class="tri-metric-val">${res.points.length} Report${res.points.length === 1 ? '' : 's'}</div><div class="tri-metric-lbl">Hot Core: ${res.coreRadiusMiles} mi</div></div>
+        <div class="tri-metric"><div class="tri-metric-val">±${res.outerRadiusMiles} mi</div><div class="tri-metric-lbl">Probable Range</div></div>
+        <div class="tri-metric"><div class="tri-metric-val">${res.points.length} Reports</div><div class="tri-metric-lbl">Core: ${res.coreRadiusMiles} mi</div></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
         <button class="btn btn-primary" style="flex:1" onclick="applyTriangulationToMap()">🗺️ Plot Zone on Live Map</button>
-        ${partyId ? `<button class="btn btn-gold" style="flex:1" onclick="broadcastTriangulationToParty('${escapeAttr(partyId)}')">📡 Post to Party Thread</button>` : ''}
+        ${partyId ? `<button class="btn btn-gold" style="flex:1" onclick="broadcastTriangulationToParty('${partyId}')">📡 Post to Party Thread</button>` : ''}
       </div>
     </div>
     <div style="margin-top:12px">
@@ -4869,124 +4249,6 @@ async function runPaidTriangulation(partyId, anchorLat, anchorLng) {
       </div>
     </div>
   `;
-}
-
-function openBuyCreditsModal(returnPartyId = '') {
-  if (!requireSignedInActive()) return;
-  const products = CONFIG.BILLING_PRODUCTS || [];
-  const isPlayTwa = typeof window.getDigitalGoodsService === 'function';
-
-  openModal(`
-    <div class="modal-head" style="background:linear-gradient(135deg, rgba(217,119,6,0.28), rgba(19,28,40,0.96))">
-      <div>
-        <div style="font-weight:850;font-size:16px">⚡ Area Scan Credits &amp; Field Agent Pro</div>
-        <div style="font-size:12px;color:var(--text-2)">Core atlas stays free forever (${FREE_DAILY_TRI_LIMIT} scans/day) • Upgrade for Pro customization &amp; unlimited scans</div>
-      </div>
-      <button class="btn btn-sm" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      ${renderTriQuotaBannerHtml(returnPartyId)}
-
-      <div class="pro-perks-strip">
-        <div><span>🎯</span><span>Unlimited daily area triangulations</span></div>
-        <div><span>🎨</span><span>6 exclusive Hunting Party thread skins</span></div>
-        <div><span>📷</span><span>Up to 8 photos per Field Journal log</span></div>
-        <div><span>👑</span><span>Pro badge &amp; squad-visible thread themes</span></div>
-      </div>
-
-      <div class="paywall-grid">
-        ${products.map(p => `
-          <div class="paywall-card ${p.isPro ? 'featured' : ''}">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
-              <div style="font-weight:850;font-size:14px">${escapeHtml(p.name)}</div>
-              ${p.badge ? `<span class="paywall-badge">${escapeHtml(p.badge)}</span>` : ''}
-            </div>
-            <div class="paywall-price">${escapeHtml(p.price)}</div>
-            <div style="font-size:12px;color:var(--text-2);line-height:1.45;flex:1">${escapeHtml(p.desc)}</div>
-            <button class="btn ${p.isPro ? 'btn-gold' : 'btn-primary'}" onclick="purchaseTriangulationSku('${escapeAttr(p.sku)}', '${escapeAttr(returnPartyId)}')">
-              ${isPlayTwa ? 'Buy via Google Play' : (!IS_LIVE ? 'Simulate Purchase (Demo)' : 'Unlock Now')}
-            </button>
-          </div>
-        `).join('')}
-      </div>
-      <div style="font-size:11px;color:var(--text-2);text-align:center;line-height:1.45">
-        ${isPlayTwa
-          ? 'No timers, no loot boxes, cancel Pro anytime in Google Play. Your 3 free daily scans reset automatically at 00:00 UTC.'
-          : 'No timers, no dark patterns—just optional upgrades to support the atlas. Free daily scans reset automatically at 00:00 UTC.'}
-      </div>
-    </div>
-  `);
-}
-
-async function purchaseTriangulationSku(sku, returnPartyId = '') {
-  const product = (CONFIG.BILLING_PRODUCTS || []).find(p => p.sku === sku);
-  if (!product) return;
-
-  if (!IS_LIVE) {
-    const q = loadDemoTriQuota();
-    if (product.isPro) q.isPro = true;
-    else q.paidCredits += (product.credits || 10);
-    saveDemoTriQuota(q);
-    triangulationQuota = q;
-    showToast(`✅ Demo unlocked: ${product.name}!`, true);
-    openTriangulateModal(returnPartyId || null);
-    return;
-  }
-
-  if (typeof window.getDigitalGoodsService === 'function') {
-    try {
-      const service = await window.getDigitalGoodsService('https://play.google.com/billing');
-      const request = new PaymentRequest(
-        [{ supportedMethods: 'https://play.google.com/billing', data: { sku } }],
-        { total: { label: product.name, amount: { currency: 'USD', value: '0.00' } } }
-      );
-      const response = await request.show();
-      const { purchaseToken } = response.details;
-
-      if (!CONFIG.BILLING_VERIFY_URL) {
-        await response.complete('fail');
-        showToast('⚠️ Configure BILLING_VERIFY_URL in config.js to verify Play receipts.');
-        return;
-      }
-
-      const { data: { session } } = await sb.auth.getSession();
-      const verifyRes = await fetch(CONFIG.BILLING_VERIFY_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session ? session.access_token : ''}`
-        },
-        body: JSON.stringify({ sku, purchaseToken, type: product.type })
-      });
-
-      if (!verifyRes.ok) {
-        await response.complete('fail');
-        showToast('❌ Could not verify purchase with server. You will not be charged.');
-        return;
-      }
-
-      if (product.type === 'consumable' && typeof service.consume === 'function') {
-        await service.consume(purchaseToken);
-      }
-      await response.complete('success');
-      await loadTriangulationQuota();
-      showToast(`✅ Unlocked ${product.name}!`, true);
-      openTriangulateModal(returnPartyId || null);
-      return;
-    } catch (err) {
-      if (err && err.name !== 'AbortError') {
-        showToast('❌ Purchase cancelled or unavailable: ' + err.message);
-      }
-      return;
-    }
-  }
-
-  if (CONFIG.WEB_CHECKOUT_URL) {
-    const sep = CONFIG.WEB_CHECKOUT_URL.includes('?') ? '&' : '?';
-    window.open(`${CONFIG.WEB_CHECKOUT_URL}${sep}client_reference_id=${encodeURIComponent(state.currentUserId)}&sku=${encodeURIComponent(sku)}`, '_blank', 'noopener');
-    return;
-  }
-  showToast('📱 Open Creature Cartography from the Google Play Store app on Android to purchase extra scans.');
 }
 
 function applyTriangulationToMap() {
@@ -5034,7 +4296,7 @@ function plotTriangulationOnMap(tri) {
 
   const clearBtn = document.getElementById('clearTriBtn');
   if (clearBtn) clearBtn.style.display = 'inline-flex';
-  map.fitBounds(outerCircle.getBounds(), { padding: [50, 50], maxZoom: 12 });
+  map.fitBounds(outerCircle.getBounds(), { padding: [50, 50], maxZoom: 9 });
   showToast(`🎯 Triangulated ${tri.targetLabel} zone (±${tri.outerRadiusMiles} mi)`, true);
 }
 
@@ -5098,7 +4360,7 @@ function openSightingCaseModal(sightingId) {
     </div>
     <div class="modal-body">
       <div class="case-hero">
-        <img loading="lazy" decoding="async" src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
       </div>
       ${s.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(s.imageCaption)}</div>` : ''}
       <div class="stat-bars">
@@ -5113,7 +4375,6 @@ function openSightingCaseModal(sightingId) {
         <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}');openSightingCaseModal('${s.id}')">▲ Corroborate (${s.upvotes})</button>
         <button class="btn btn-sm btn-primary" onclick="closeModal();flyToSighting('${s.id}')">🗺️ Pin on Map</button>
         <button class="btn btn-sm btn-gold" onclick="openTriangulateModal(null, '${escapeAttr(triTarget)}')">🎯 Triangulate</button>
-        <button class="btn btn-sm" onclick="shareDeepLink('sighting','${escapeAttr(s.id)}','${escapeAttr(s.title)}','${escapeAttr(s.location)}')">🔗 Share Pin</button>
         <button class="btn btn-sm btn-danger" onclick="openPinReportModal('${s.id}')">🚩 Report Pin</button>
         ${!s.isArchival ? `<button class="btn btn-sm" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</button>` : ''}
       </div>
@@ -5122,7 +4383,6 @@ function openSightingCaseModal(sightingId) {
 }
 
 function getAllLexiconItems() {
-  if (lexiconItemsCache) return lexiconItemsCache;
   const items = [];
   CATEGORIES.forEach(c => {
     items.push({
@@ -5156,7 +4416,6 @@ function getAllLexiconItems() {
   (state.communityLexicon || []).filter(l => l.status === 'approved').forEach(cl => {
     items.push({ ...cl, id: `comm_${cl.id}`, rawId: cl.id, triKey: cl.category === 'uncatalogued' ? `text:${cl.matchQuery || cl.name}` : cl.category });
   });
-  lexiconItemsCache = items;
   return items;
 }
 
@@ -5179,7 +4438,7 @@ function renderLexicon() {
   if (!chipsEl || !gridEl) return;
 
   const q = (inp ? inp.value : '').trim().toLowerCase();
-  const groups = ['all', 'Core Dossiers', 'Cryptids & Folklore', 'Haunted Locations', 'Spirits Sub-Classes', 'Community Lore'];
+  const groups = ['all', 'Declassified Archives', 'Core Dossiers', 'Cryptids & Folklore', 'Haunted Locations', 'Spirits Sub-Classes', 'Community Lore'];
   chipsEl.innerHTML = groups.map(g => `
     <button class="lex-chip ${lexiconFilter === g ? 'active' : ''}" onclick="setLexiconFilter('${g}')">${g === 'all' ? '🌐 All Entries' : g}</button>
   `).join('');
@@ -5204,7 +4463,7 @@ function renderLexicon() {
     return `
       <article class="lex-card" style="--entity-color:${it.color}" onclick="openLexiconDetail('${it.id}')">
         <div class="lex-card-media">
-          <img loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div class="lex-card-media-overlay">
             <span class="cc-popup-cat-pill" style="--cat-color:${it.color};align-self:flex-start">${escapeHtml(it.group)}</span>
             <span style="font-size:10.5px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">Threat: ${escapeHtml(it.threat)}</span>
@@ -5246,7 +4505,7 @@ function openLexiconDetail(itemId) {
     </div>
     <div class="modal-body">
       <div class="case-hero">
-        <img loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+        <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
       </div>
       ${it.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(it.imageCaption)}</div>` : ''}
       <div class="stat-bars">
@@ -5260,7 +4519,6 @@ function openLexiconDetail(itemId) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" style="flex:1" onclick="closeModal();openMapView('${it.category}', null, ${it.subType ? `'${it.subType}'` : 'null'})">🗺️ View on Map (${related.length})</button>
         <button class="btn btn-gold" style="flex:1" onclick="openTriangulateModal(null, '${escapeAttr(it.triKey)}')">🎯 Triangulate</button>
-        <button class="btn" onclick="shareDeepLink('lore','${escapeAttr(it.id)}','${escapeAttr(it.name)}','${escapeAttr(it.region)}')">🔗 Share</button>
       </div>
       ${related.length ? `
         <div>
@@ -5268,7 +4526,7 @@ function openLexiconDetail(itemId) {
           <div style="display:flex;flex-direction:column;gap:7px">
             ${related.slice(0, 8).map(r => `
               <div class="sighting-item" onclick="closeModal();flyToSighting('${r.id}')">
-                <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
+                <img class="sighting-thumb" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
                 <div class="sighting-item-body">
                   <div class="sighting-item-title">${escapeHtml(r.title)}</div>
                   <div class="sighting-item-meta">📍 ${escapeHtml(r.location)} &bull; ${escapeHtml(r.date)}</div>
@@ -5305,10 +4563,10 @@ function loadLocalNotifs() {
   } catch (e) {}
   return [
     {
-      id: 'welcome_v6',
+      id: 'welcome_v64',
       kind: 'system',
-      title: '🧭 Creature Cartography v6 Ready',
-      body: 'New Side Menu, separate Field Journal & Reports archive, chat photos, linked logs, themed avatars, and Pin Reporting are live.',
+      title: '📂 2026 Declassified Archives Integrated (v6.4)',
+      body: 'Added Pentagon PURSUE UAP Releases 7–9, Skinwalker Ranch AAWSAP/BAASS files, USDA Forest Service Bigfoot FOIA memos, and the Dogman FOIA Audit.',
       time: nowTime(),
       read: false,
       url: '/?view=logs'
@@ -5520,187 +4778,14 @@ function initPWAAndDeepLinks() {
     if (document.getElementById('sideMenuDrawer').classList.contains('open')) renderSideMenu();
   });
 
-  // Deep links execute after bootApp() loads data via handleDeepLinksPostBoot()
-}
-
-function handleDeepLinksPostBoot() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
   const action = params.get('action');
-  const sightingId = params.get('sighting');
-  const loreId = params.get('lore');
-  const partyId = params.get('party');
-  const dmId = params.get('dm');
-
-  if (sightingId) {
-    const s = getSightingById(sightingId);
-    if (s) {
-      setTimeout(() => {
-        flyToSighting(s.id);
-        setTimeout(() => openSightingCaseModal(s.id), 650);
-      }, 220);
-      return;
-    }
-  }
-  if (loreId) {
-    setTimeout(() => {
-      openLexiconView();
-      openLexiconDetail(loreId);
-    }, 220);
-    return;
-  }
-  if (partyId) { setTimeout(() => openPartiesDrawer(partyId), 260); return; }
-  if (dmId) { setTimeout(() => openDmDrawer(dmId), 260); return; }
-  if (view === 'map') setTimeout(() => openMapView('all'), 200);
-  else if (view === 'lexicon') setTimeout(() => openLexiconView(), 200);
-  else if (view === 'logs') setTimeout(() => openLogsView(), 200);
-  else if (view === 'reports') setTimeout(() => openReportsView('mine'), 200);
-  else if (action === 'report') setTimeout(() => openReportModal(), 360);
-}
-
-async function shareDeepLink(kind, id, title = '', subtitle = '') {
-  const param = kind === 'lore' ? 'lore' : 'sighting';
-  const shareUrl = `${window.location.origin}/?${param}=${encodeURIComponent(id)}`;
-  const shareTitle = `${title || 'Creature Cartography'} — Creature Cartography`;
-  const shareText = subtitle
-    ? `Check out "${title}" (${subtitle}) on Creature Cartography:`
-    : `Check out "${title}" on Creature Cartography:`;
-
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
-      return;
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-    }
-  }
-  copyText(shareUrl);
-  showToast('🔗 Direct share link copied to clipboard!', true);
-}
-
-async function toggleBlockUser(agentId, reopenProfile = false) {
-  if (!requireSignedInActive()) return;
-  if (!agentId || agentId === state.currentUserId || agentId === 'cc_archives') return;
-  const target = getAgent(agentId);
-  const currentlyBlocked = isUserBlocked(agentId);
-
-  if (!currentlyBlocked) {
-    if (!confirm(`Block ${target.handle}? Their DMs, party messages, and map sightings will be hidden from you, and they won't be able to DM you.`)) {
-      return;
-    }
-  }
-
-  if (IS_LIVE) {
-    if (currentlyBlocked) {
-      const { error } = await sb.from('blocked_users').delete().eq('blocker_id', state.currentUserId).eq('blocked_id', agentId);
-      if (error) { showToast('❌ Could not unblock user: ' + error.message); return; }
-    } else {
-      const { error } = await sb.from('blocked_users').insert({ blocker_id: state.currentUserId, blocked_id: agentId });
-      if (error) { showToast('⚠️ Run v6.3 supabase-schema.sql in Supabase to save blocked users.'); return; }
-    }
-    await refreshFromSupabase();
-  } else {
-    if (currentlyBlocked) {
-      state.blockedUserIds = (state.blockedUserIds || []).filter(id => id !== agentId);
-    } else {
-      state.blockedUserIds = Array.from(new Set([...(state.blockedUserIds || []), agentId]));
-    }
-    saveDemoBlockedIds();
-    renderAllUI();
-  }
-
-  showToast(currentlyBlocked ? `✅ Unblocked ${target.handle}.` : `🚫 Blocked ${target.handle}. Their messages & pins are now hidden.`, !currentlyBlocked);
-  if (reopenProfile && document.getElementById('modalBackdrop').classList.contains('open')) {
-    openAgentProfile(agentId);
-  }
-}
-
-function openUserReportModal(agentId) {
-  if (!requireSignedInActive()) return;
-  const target = getAgent(agentId);
-  const reasons = PIN_REPORT_REASONS.length ? PIN_REPORT_REASONS : [
-    'Harassment / Threats / Inappropriate Content',
-    'Child Safety / CSAE Violation (Urgent)',
-    'Doxxing / Private Residence or Personal Info',
-    'Spam / Hoax / Map Misuse',
-    'Copyright Infringement / Stolen Media'
-  ];
-
-  openModal(`
-    <div class="modal-head" style="background:rgba(239,68,68,0.16)">
-      <div>
-        <div style="font-weight:800;font-size:16px">🚩 Report Field Agent</div>
-        <div style="font-size:12px;color:var(--text-2)">${escapeHtml(target.handle)} (${escapeHtml(target.name)})</div>
-      </div>
-      <button class="btn btn-sm" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="terms-section critical">
-        <h4>Safety, Anti-Harassment &amp; Child Safety Enforcement</h4>
-        <p>Reports of harassment, doxxing, trespassing encouragement, or Child Safety (CSAE) violations are reviewed urgently. You can also <strong>🚫 Block</strong> this user immediately.</p>
-      </div>
-      <form onsubmit="submitUserReport(event, '${escapeAttr(agentId)}')" style="display:flex;flex-direction:column;gap:11px">
-        <div class="field">
-          <label>Violation Category</label>
-          <select class="select" id="userReportCategory" required>
-            ${reasons.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="field">
-          <label>Details for Moderation Review</label>
-          <textarea class="textarea" id="userReportDetails" required placeholder="Describe the message or behavior you are reporting..."></textarea>
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" onclick="toggleBlockUser('${escapeAttr(agentId)}')">🚫 Also Block User</button>
-          <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#b91c1c)">🚩 Submit User Report</button>
-        </div>
-      </form>
-    </div>
-  `);
-}
-
-async function submitUserReport(e, targetAgentId) {
-  e.preventDefault();
-  if (!requireSignedInActive()) return;
-  const target = getAgent(targetAgentId);
-  const category = document.getElementById('userReportCategory').value;
-  const details = document.getElementById('userReportDetails').value.trim();
-  const fullReason = `[USER REPORT: ${target.handle}] [${category}] ${details}`;
-
-  if (IS_LIVE) {
-    const insertRow = {
-      sighting_id: null,
-      archival_sighting_id: `user:${targetAgentId}`,
-      reported_user_id: targetAgentId,
-      reporter_id: state.currentUserId,
-      reason_category: category,
-      reason: fullReason
-    };
-    let { error } = await sb.from('sighting_flags').insert(insertRow);
-    if (error) {
-      delete insertRow.reported_user_id;
-      const retry = await sb.from('sighting_flags').insert(insertRow);
-      error = retry.error;
-    }
-    if (error) {
-      showToast('⚠️ Run v6.3 supabase-schema.sql to enable user reports.');
-      return;
-    }
-    await refreshFromSupabase();
-  } else {
-    state.flags.unshift({
-      id: 'f_' + Date.now(),
-      sightingId: `user:${targetAgentId}`,
-      reasonCategory: category,
-      reporterId: state.currentUserId,
-      reason: fullReason,
-      date: todayIso()
-    });
-    saveDemoState();
-    renderHeaderUI();
-  }
-  closeModal();
-  showToast('🚩 Report submitted to Admin Moderation Queue. Thank you.', true);
+  if (view === 'map') setTimeout(() => openMapView('all'), 250);
+  else if (view === 'lexicon') setTimeout(() => openLexiconView(), 250);
+  else if (view === 'logs') setTimeout(() => openLogsView(), 250);
+  else if (view === 'reports') setTimeout(() => openReportsView('mine'), 250);
+  else if (action === 'report') setTimeout(() => openReportModal(), 450);
 }
 
 // ============================================================================
@@ -5710,84 +4795,17 @@ async function submitUserReport(e, targetAgentId) {
 function maybeShowFirstTimeTutorial() {
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('view') || params.get('action') || params.get('sighting') || params.get('lore')) return;
-    const currentVer = CONFIG.APP_VERSION || '6.3.0';
+    if (params.get('view') || params.get('action')) return;
     if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) {
       setTimeout(() => openTutorialModal(0), 450);
-      return;
-    }
-    const lastSeenVer = localStorage.getItem(LAST_SEEN_VERSION_KEY);
-    if (lastSeenVer !== currentVer) {
-      setTimeout(() => openWhatsNewModal(false), 500);
     }
   } catch (e) {}
 }
 
 function finishTutorial() {
-  try {
-    localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
-    localStorage.setItem(LAST_SEEN_VERSION_KEY, CONFIG.APP_VERSION || '6.3.0');
-  } catch (e) {}
+  try { localStorage.setItem(TUTORIAL_SEEN_KEY, '1'); } catch (e) {}
   closeModal();
   showToast('🧭 Welcome to Creature Cartography! Open ☰ Menu anytime for tools & settings.', true);
-}
-
-function dismissWhatsNew() {
-  try { localStorage.setItem(LAST_SEEN_VERSION_KEY, CONFIG.APP_VERSION || '6.3.0'); } catch (e) {}
-  closeModal();
-}
-
-function openWhatsNewModal(manualOpen = false) {
-  const currentVer = CONFIG.APP_VERSION || '6.3.0';
-  const notes = Array.isArray(CONFIG.RELEASE_NOTES) && CONFIG.RELEASE_NOTES.length
-    ? CONFIG.RELEASE_NOTES
-    : [{
-        version: currentVer,
-        date: todayIso(),
-        title: `Creature Cartography v${currentVer} Update`,
-        highlights: ['Bug fixes, performance optimizations, and new atlas tools.']
-      }];
-  const latest = notes[0];
-  const older = notes.slice(1, 3);
-
-  openModal(`
-    <div class="modal-head" style="background:linear-gradient(135deg, rgba(14,165,233,0.22), rgba(245,158,11,0.18), rgba(19,28,40,0.96))">
-      <div>
-        <div style="font-weight:850;font-size:16px">✨ What's New in v${escapeHtml(latest.version)}</div>
-        <div style="font-size:11.5px;color:var(--text-2)">${manualOpen ? 'Release Notes & Recent Upgrades' : 'Updated automatically — no re-download needed'}</div>
-      </div>
-      <button class="btn btn-sm" onclick="dismissWhatsNew()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="whats-new-hero">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div style="font-weight:850;font-size:14.5px;color:#fff">${escapeHtml(latest.title)}</div>
-          <span class="status-chip shipped">v${escapeHtml(latest.version)}</span>
-        </div>
-        <ul class="whats-new-list">
-          ${(latest.highlights || []).map(h => `<li>${escapeHtml(h)}</li>`).join('')}
-        </ul>
-      </div>
-      ${older.length ? `
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <div class="mini-stat-lbl">Previous Updates</div>
-          ${older.map(rel => `
-            <div class="roadmap-item">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong style="font-size:12.5px">v${escapeHtml(rel.version)} — ${escapeHtml(rel.title)}</strong>
-                <span style="font-size:10.5px;color:var(--text-2)">${escapeHtml(rel.date || '')}</span>
-              </div>
-              <div style="font-size:11.8px;color:var(--text-2)">${(rel.highlights || []).map(escapeHtml).join(' • ')}</div>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-sm" onclick="dismissWhatsNew();openHelpHubModal('suggest')">💡 Suggest Next Feature</button>
-        <button class="btn btn-primary" onclick="dismissWhatsNew()">Awesome, Let's Go 🚀</button>
-      </div>
-    </div>
-  `);
 }
 
 function openTutorialModal(step = 0) {
@@ -5912,108 +4930,10 @@ function openSettingsModal() {
         <button class="btn" style="flex:1" onclick="openTutorialModal(0)">🎓 Replay Tutorial</button>
         <button class="btn" style="flex:1" onclick="openHelpHubModal('guide')">❓ Help &amp; Bugs</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn" style="flex:1" onclick="openTermsModal()">⚖️ Terms &amp; Safety</button>
-        <a class="btn" style="flex:1;text-decoration:none" href="privacy.html" target="_blank" rel="noopener">🔒 Privacy Policy</a>
-      </div>
-      ${(state.blockedUserIds || []).length ? `
-        <div class="mini-stat">
-          <div class="mini-stat-lbl" style="margin-bottom:6px">🚫 Blocked Agents (${state.blockedUserIds.length})</div>
-          <div style="display:flex;flex-direction:column;gap:6px">
-            ${state.blockedUserIds.map(bid => {
-              const b = getAgent(bid);
-              return `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px">
-                  <span>${escapeHtml(b.handle)} (${escapeHtml(b.name)})</span>
-                  <button class="btn btn-xs btn-primary" onclick="toggleBlockUser('${escapeAttr(bid)}');openSettingsModal()">Unblock</button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      ` : ''}
-
-      ${me ? `
-        <div class="danger-zone-box">
-          <div style="font-size:12px;font-weight:800;color:#fca5a5">Account Controls</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${IS_LIVE ? `<button class="btn btn-sm" style="flex:1" onclick="signOutLive()">Sign Out</button>` : ''}
-            <button class="btn btn-sm btn-danger" style="flex:1" onclick="openDeleteAccountModal()">🗑️ Delete Account &amp; Data</button>
-          </div>
-        </div>
-      ` : ''}
+      <button class="btn" onclick="openTermsModal()">⚖️ Terms of Use, Copyright &amp; Anti-Doxxing Policy</button>
+      ${(me && IS_LIVE) ? `<button class="btn btn-danger" onclick="signOutLive()">Sign Out</button>` : ''}
     </div>
   `);
-}
-
-function openDeleteAccountModal() {
-  const me = getMe();
-  if (!me) return;
-  openModal(`
-    <div class="modal-head" style="background:rgba(239,68,68,0.2)">
-      <div>
-        <div style="font-weight:850;font-size:16px;color:#fecaca">🗑️ Delete Account &amp; All Data</div>
-        <div style="font-size:12px;color:var(--text-2)">Permanent, irreversible action for ${escapeHtml(me.handle)}</div>
-      </div>
-      <button class="btn btn-sm" onclick="openSettingsModal()">← Back</button>
-    </div>
-    <div class="modal-body">
-      <div class="terms-section critical">
-        <h4>What Gets Permanently Deleted</h4>
-        <ul>
-          <li>Your Field Agent profile, handle, email authentication record, and avatar.</li>
-          <li>All private Field Journal logs, sighting reports, upvotes, messages, and hunting parties you lead.</li>
-          <li>Any remaining paid area scan credits (note: active Google Play subscriptions must also be cancelled in Google Play Store → Subscriptions).</li>
-        </ul>
-      </div>
-      <form onsubmit="confirmDeleteMyAccount(event)" style="display:flex;flex-direction:column;gap:10px">
-        <div class="field">
-          <label>Type <strong>DELETE</strong> below to confirm permanent removal</label>
-          <input class="input" id="deleteAccountConfirmInput" required autocomplete="off" placeholder="Type DELETE" />
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end">
-          <button type="button" class="btn" onclick="openSettingsModal()">Cancel</button>
-          <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#991b1b)">Permanently Delete My Account</button>
-        </div>
-      </form>
-    </div>
-  `);
-}
-
-async function confirmDeleteMyAccount(e) {
-  e.preventDefault();
-  const val = (document.getElementById('deleteAccountConfirmInput')?.value || '').trim().toUpperCase();
-  if (val !== 'DELETE') {
-    showToast('❌ Please type DELETE in all caps to confirm.');
-    return;
-  }
-
-  if (IS_LIVE) {
-    const { error } = await sb.rpc('delete_my_account');
-    if (error) {
-      showToast('⚠️ Could not complete automatic deletion (run v6.3 supabase-schema.sql): ' + error.message);
-      return;
-    }
-    try { await sb.auth.signOut(); } catch (err) {}
-    state.currentUserId = null;
-    closeModal();
-    await refreshFromSupabase();
-    showToast('🗑️ Your account and associated data have been permanently deleted.');
-    goHome();
-    return;
-  }
-
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(ARCHIVAL_UPVOTES_KEY);
-    localStorage.removeItem(DEMO_TRI_QUOTA_KEY);
-    localStorage.removeItem(DEMO_BLOCKED_KEY);
-  } catch (err) {}
-  closeModal();
-  loadDemoState();
-  await loadTriangulationQuota();
-  renderAllUI();
-  showToast('🗑️ Local demo account data cleared.');
 }
 
 function openTermsModal() {
@@ -6051,18 +4971,12 @@ function openTermsModal() {
         </ul>
       </div>
 
-      <div class="terms-section critical">
-        <h4>🚸 Child Safety &amp; Zero-Tolerance CSAE Policy</h4>
-        <p><strong>Creature Cartography</strong> strictly prohibits Child Sexual Abuse and Exploitation (CSAE) and Child Sexual Abuse Material (CSAM). Any violation results in immediate permanent termination and reporting to NCMEC and law enforcement. Users must be at least 13 years old.</p>
-      </div>
-
       <div class="terms-section">
-        <h4>🚩 Reporting Pins, Blocking Users &amp; Enforcement</h4>
-        <p>Every map pin, Full Case dossier, and report listing includes a <strong>🚩 Report Pin</strong> button, and every user profile and DM thread includes <strong>🚩 Report User</strong> and <strong>🚫 Block</strong> controls. Administrators actively review reports and reserve the right to remove content or ban accounts at any time.</p>
+        <h4>🚩 Reporting Pins &amp; Enforcement</h4>
+        <p>Every map pin, Full Case dossier, and report listing includes a <strong>🚩 Report Pin</strong> button. Administrators actively review reports for doxxing, trespassing, copyright infringement, spam, and harassment, and reserve the right to remove content or ban accounts at any time.</p>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <a class="btn btn-sm" href="privacy.html" target="_blank" rel="noopener" style="text-decoration:none">🔒 Full Privacy Policy</a>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
         <button class="btn btn-primary" onclick="closeModal()">I Understand</button>
       </div>
     </div>
@@ -6186,16 +5100,8 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.3 — Auto What's New Popup, User Blocking, Share Links, Password Reset &amp; Account Deletion</strong><span class="status-chip shipped">Live Now</span></div>
-        <div style="font-size:12px;color:var(--text-2)">Added automatic What's New update notifications, shareable deep links (?sighting &amp; ?lore), Open Graph social cards, 1-on-1 User Blocking &amp; User Reporting, Forgot Password recovery, in-app Delete Account, CSAE Child Safety standards, and Google Play Billing verification Edge Function.</div>
-      </div>
-      <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.2 — Precision Local Triangulation Intervals &amp; Pro Hunting Party Thread Skins</strong><span class="status-chip shipped">Shipped</span></div>
-        <div style="font-size:12px;color:var(--text-2)">Added tighter 10 mi / 25 mi / 50 mi / 100 mi triangulation search intervals and max-spread precision caps anchored to your map view (no more multi-state circles), plus 6 unlockable Pro Hunting Party thread skins visible to the entire squad and up to 8 journal photos per entry.</div>
-      </div>
-      <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.1 — Compressed Cloud Photos, 3/Day Triangulation Quotas &amp; Speed Boost</strong><span class="status-chip shipped">Shipped</span></div>
-        <div style="font-size:12px;color:var(--text-2)">On-device EXIF-stripping photo compression uploaded to Supabase Storage with device media caching, 3 free daily area triangulations + Play Billing credit packs &amp; Pro pass, coalesced Realtime sync, O(1) lookup caches, canvas map vectors, and Postgres indexes.</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.4 — 2026 Declassified Archives Integration</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Added dedicated Declassified Archives lexicon filter &amp; 7 verified map pins covering Pentagon PURSUE UAP Releases 7–9, unsealed Skinwalker Ranch DIA AAWSAP/BAASS records, USDA Forest Service Bigfoot FOIA memos, and the Dogman FOIA fact-check audit.</div>
       </div>
       <div class="roadmap-item">
         <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.0 — Side Menu, Separate Logs/Reports, Chat/Journal Photos, Avatars &amp; Terms</strong><span class="status-chip shipped">Shipped</span></div>
@@ -6354,7 +5260,7 @@ async function handleLexiconImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingLexiconImageDataUrl = await compressImageFile(file, 1200, 0.76, 'lexicon');
+    pendingLexiconImageDataUrl = await compressImageFile(file, 760, 0.78);
     const prev = document.getElementById('lexImgPreview');
     const box = document.getElementById('lexImgPreviewBox');
     if (prev && box) { prev.src = pendingLexiconImageDataUrl; box.classList.add('show'); }
@@ -6382,7 +5288,7 @@ function openProposeLexiconModal() {
           <div class="field"><label>Subtitle</label><input class="input" id="lexSub" required placeholder="e.g., Cherokee Nocturnal Spirit" /></div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Group</label><select class="select" id="lexGroup"><option value="Cryptids & Folklore">Cryptids &amp; Folklore</option><option value="Haunted Locations">Haunted Locations</option><option value="Community Lore">Community Lore</option></select></div>
+          <div class="field"><label>Group</label><select class="select" id="lexGroup"><option value="Declassified Archives">Declassified Archives</option><option value="Cryptids & Folklore">Cryptids &amp; Folklore</option><option value="Haunted Locations">Haunted Locations</option><option value="Community Lore">Community Lore</option></select></div>
           <div class="field"><label>Map Category</label><select class="select" id="lexCat"><option value="uncatalogued">? Uncatalogued Legend</option>${CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
         </div>
         <div class="grid-2">

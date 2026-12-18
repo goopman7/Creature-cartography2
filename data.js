@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v6 — ENCYCLOPEDIC BESTIARY, LEXICON & GLOBAL ATLAS
+ * CREATURE CARTOGRAPHY v6.4 — ENCYCLOPEDIC BESTIARY, DECLASSIFIED ARCHIVES & GLOBAL ATLAS
  * ============================================================================
  * - 10 Catalogued Dossiers (including Haunted Locations + Spirits Sub-Cards)
  * - Deep Bestiary Monographs (Georgia Werewolf, Old Green Eyes, Arabian Ghul, etc.)
@@ -9,65 +9,6 @@
 
 window.CC_DATA = {
   PARTY_ROLES: ['Leader', 'Scout', 'Tracker', 'Archivist', 'Comms', 'Guard', 'Recon'],
-
-  PARTY_THREAD_SKINS: [
-    {
-      id: 'default',
-      name: 'Atlas Slate',
-      isPro: false,
-      accent: '#38bdf8',
-      swatch: 'linear-gradient(135deg, #0d131c 0%, #1b2738 65%, #0284c7 100%)',
-      desc: 'Classic dark cartography theme.'
-    },
-    {
-      id: 'crimson_moth',
-      name: 'Crimson Watch',
-      isPro: true,
-      accent: '#ef4444',
-      swatch: 'linear-gradient(135deg, #16090c 0%, #2d1117 65%, #dc2626 100%)',
-      desc: 'Obsidian signal deck with crimson eye-shine glow.'
-    },
-    {
-      id: 'pinewood_nvg',
-      name: 'Night Vision Recon',
-      isPro: true,
-      accent: '#22c55e',
-      swatch: 'linear-gradient(135deg, #07150d 0%, #0f2919 65%, #16a34a 100%)',
-      desc: 'Tactical phosphor-green NVG tactical grid.'
-    },
-    {
-      id: 'appalachian_amber',
-      name: 'Lantern & Brass',
-      isPro: true,
-      accent: '#f59e0b',
-      swatch: 'linear-gradient(135deg, #171107 0%, #2c1e0c 65%, #d97706 100%)',
-      desc: 'Warm field-lantern brass & archival ledger accents.'
-    },
-    {
-      id: 'spectral_violet',
-      name: 'Spectral Mist',
-      isPro: true,
-      accent: '#a855f7',
-      swatch: 'linear-gradient(135deg, #12091f 0%, #24123b 65%, #9333ea 100%)',
-      desc: 'Ultraviolet ghost-box haze & ethereal borders.'
-    },
-    {
-      id: 'thermal_flir',
-      name: 'FLIR Thermal',
-      isPro: true,
-      accent: '#fb7185',
-      swatch: 'linear-gradient(135deg, #120826 0%, #4c1147 55%, #f59e0b 100%)',
-      desc: 'High-contrast thermal heat-signature palette.'
-    },
-    {
-      id: 'deep_abyss',
-      name: 'Abyssal Sonar',
-      isPro: true,
-      accent: '#06b6d4',
-      swatch: 'linear-gradient(135deg, #04111d 0%, #0b2538 65%, #0891b2 100%)',
-      desc: 'Deep trench navy with cyan sonar-ring pings.'
-    }
-  ],
 
   AVATAR_PRESETS: [
   {
@@ -162,7 +103,6 @@ window.CC_DATA = {
   "Copyright Infringement / Stolen Media",
   "Spam / Hoax / Map Misuse",
   "Harassment / Threats / Inappropriate Content",
-  "Child Safety / CSAE Violation (Urgent)",
   "Inaccurate Coordinates or Historical Error"
 ],
 
@@ -212,7 +152,7 @@ window.CC_DATA = {
     "threat": "Moderate–High",
     "activity": "Crepuscular / Deep Forest",
     "habitat": "Pacific Northwest, Appalachian Hollows, Boreal Timber, Everglades & River Drainages",
-    "origin": "Pan-North American Indigenous Records (Sasq'ets / Oh-Mah) & Global Relict Hominid Corridors",
+    "origin": "Pan-North American Indigenous Records (Sasq'ets / Oh-Mah), USDA Forest Service FOIA Archives (Oct. 2026) & Global Relict Hominid Corridors",
     "traits": [
       "15–18 Inch Mid-Tarsal Tracks",
       "Timber Knocking",
@@ -221,7 +161,7 @@ window.CC_DATA = {
       "Pungent Musk"
     ],
     "teaser": "Elusive towering bipedal forest hominid known for deep vocalizations, tree-knock relays, and unmatched stealth.",
-    "lore": "Corroborated across centuries of Indigenous regional accounts and thousands of forestry and hunting reports across North America, Sasquatch displays heavy sagittal-crest cranial morphology, immense upper-body musculature, and flexible mid-tarsal foot anatomy adapted to steep, uneven mountain terrain. Related regional populations—including the Southern Swamp Apes, Himalayan Yeti, and Australian Yowie—share similar nocturnal foraging patterns, cooperative flank scouting, and deliberate territorial boundary displays.",
+    "lore": "Corroborated across centuries of Indigenous regional accounts and thousands of forestry and hunting reports across North America, Sasquatch displays heavy sagittal-crest cranial morphology, immense upper-body musculature, and flexible mid-tarsal foot anatomy adapted to steep, uneven mountain terrain. Related regional populations—including the Southern Swamp Apes, Himalayan Yeti, and Australian Yowie—share similar nocturnal foraging patterns, cooperative flank scouting, and deliberate territorial boundary displays. On October 15, 2026, the U.S. Forest Service (USDA) publicly posted three archival Bigfoot FOIA files (not from the CIA): 1982 Blue Mountains/Mill Creek Watershed memos where a Forest Service investigator and Border Patrol tracker Joel Hardin debated hoax indicators versus natural-looking dermal marks, a 1980 Petty Creek, Montana local history recounting 1940s hunter tracks, and a skeptical 2003 Plains, Montana newspaper clipping. None confirmed the creature's existence.",
     "strengths": [
       "Immense physical strength capable of twisting saplings and hurling heavy boulders as warnings",
       "Sub-audible infrasound vocalizations that induce nausea, dread, and disorientation in humans",
@@ -258,7 +198,7 @@ window.CC_DATA = {
       "Dexterous Clawed Forelimbs"
     ],
     "teaser": "Upright wolf-headed apex predators and regional werewolf accounts documented stalking rural timber roads and livestock.",
-    "lore": "Documented from 19th-century Michigan lumber camp records and Georgia's famous Talbot County werewolf account (Emily Isabella Burt) through Bray Road, Land Between the Lakes, and Appalachian creek drainages. Subjects present a lupine muzzle, pointed ears, broad humanoid shoulders, dexterous clawed forelimbs, and digitigrade hind legs allowing effortless transitions between quadrupedal sprints and upright bipedal strides. Distinct from Hollywood mythology, field accounts document lethal biological persistence and predatory curiosity.",
+    "lore": "Documented from 19th-century Michigan lumber camp records and Georgia's famous Talbot County werewolf account (Emily Isabella Burt) through Bray Road, Land Between the Lakes, and Appalachian creek drainages. Subjects present a lupine muzzle, pointed ears, broad humanoid shoulders, dexterous clawed forelimbs, and digitigrade hind legs allowing effortless transitions between quadrupedal sprints and upright bipedal strides. Distinct from Hollywood mythology, field accounts document lethal biological persistence and predatory curiosity. Federal Archive Verification (2026): Despite viral claims of 'declassified CIA Dogman files,' no official CIA, Pentagon, or federal government Dogman records exist—CIA FOIA Electronic Reading Room hits stem solely from unrelated OCR matches containing the separate words 'dog' and 'man,' and viral 2026 headlines originate from online storytelling channels rather than government archives.",
     "strengths": [
       "Explosive acceleration capable of pacing rural vehicles at 40+ mph across rough shoulders",
       "Superior nocturnal olfaction, acute directional hearing, and heavy bone-crushing bite force",
@@ -503,7 +443,7 @@ window.CC_DATA = {
     "threat": "Low–High",
     "activity": "Clear Nights / Coastal Horizons",
     "habitat": "Mountain Valleys, Coastal Airspace, Nuclear & Reservoir Corridors",
-    "origin": "Global Radar/Optical Archives (Phoenix 1997, Nimitz 2004, Hessdalen, Rendlesham, Belgian Wave)",
+    "origin": "Global Radar/Optical Archives (1952 D.C. Wave, Phoenix 1997, Nimitz 2004, Hessdalen, Rendlesham) & 2026 Pentagon PURSUE Portal (Releases 1–9)",
     "traits": [
       "Instantaneous Acceleration",
       "Silent Black Triangles",
@@ -511,7 +451,7 @@ window.CC_DATA = {
       "Trans-Medium Entry"
     ],
     "teaser": "Unidentified aerial formations, silent V-shaped craft, trans-medium objects, and luminous atmospheric orbs.",
-    "lore": "Tracked by military radar operators, commercial flight crews, and scientific observatories like Project Hessdalen. Sky Anomalies exhibit flight profiles devoid of sonic booms or visible propulsion—executing instantaneous right-angle vectors, hovering motionless in gale-force winds, and diving cleanly into ocean surfaces.",
+    "lore": "Tracked by military radar operators, commercial flight crews, and scientific observatories like Project Hessdalen. Sky Anomalies exhibit flight profiles devoid of sonic booms or visible propulsion—executing instantaneous right-angle vectors, hovering motionless in gale-force winds, and diving cleanly into ocean surfaces. Between May 8 and December 11, 2026, the Pentagon (Department of War) published nine rolling tranches of declassified UAP files via its PURSUE portal (war.gov/ufo)—not the CIA. Highlights include Release 9 (81 files, 58 revisiting the 1952 Washington, D.C. wave plus a 'smoke-like object' report), Release 8 (3 Middle East videos and a 1,650 mph radar track analysis), and Release 7 (an electro-optical/thermal report of a matte-black triangular UAP hovering 200–300 ft above a ridgeline with a uniform IR signature and instant horizontal acceleration). None have produced definitive proof of extraterrestrial craft.",
     "strengths": [
       "Hypersonic acceleration and zero-inertia maneuvering far exceeding conventional aerospace limits",
       "Intermittent radar invisibility combined with strong infrared or optical plasma signatures",
@@ -608,7 +548,7 @@ window.CC_DATA = {
     "threat": "Unpredictable",
     "activity": "Sporadic / Portal & Basin Zones",
     "habitat": "Ranch Basins, Mountain Triangles, Lava Forests, Isolated Desert & Forest Highways",
-    "origin": "Global High-Strangeness Corridors (Uinta Basin, Bennington Triangle, Hoia-Baciu, Aokigahara)",
+    "origin": "Global High-Strangeness Corridors (Uinta Basin / DIA AAWSAP 2026 Release, Bennington Triangle, Hoia-Baciu, Aokigahara)",
     "traits": [
       "Time Slips",
       "Phantom Structures",
@@ -616,7 +556,7 @@ window.CC_DATA = {
       "Oz Factor Total Silence"
     ],
     "teaser": "Time slips, vanishing roads, unexplained electromagnetic domes, and reality-bending environmental anomalies.",
-    "lore": "Reserved for documented high-strangeness events that defy single-species classification: the Oz Factor (abrupt cessation of all insect, bird, and wind sound), multi-witness time slips, GPS coordinates jumping hundreds of meters simultaneously, phantom cabins, and localized sky booms.",
+    "lore": "Reserved for documented high-strangeness events that defy single-species classification: the Oz Factor (abrupt cessation of all insect, bird, and wind sound), multi-witness time slips, GPS coordinates jumping hundreds of meters simultaneously, phantom cabins, and localized sky booms. On October 23, 2026, Pentagon PURSUE Release 7 unsealed 2008–2010 DIA AAWSAP / BAASS defense contractor records from Skinwalker Ranch in Utah's Uinta Basin—documenting Navajo-framed witness interviews and plans for an unbuilt 'exotic material or tissue' vault, while laboratory DNA testing matched collected hair and rock samples to ordinary animals (a dog and a raccoon) rather than an unknown species.",
     "strengths": [
       "Simultaneous disruption of electronic navigation, clocks, radio signals, and animal behavior",
       "Localized environmental isolation making outside communication temporarily impossible",
@@ -637,6 +577,128 @@ window.CC_DATA = {
 ],
 
   LEXICON_ENTRIES: [
+  {
+    "id": "lex_pursue_uap_2026",
+    "name": "Pentagon PURSUE UAP Archives (2026 Releases 1–9)",
+    "subtitle": "Department of War Declassified UAP Portal — war.gov/ufo",
+    "group": "Declassified Archives",
+    "category": "sky",
+    "matchQuery": "PURSUE Release",
+    "color": "#38bdf8",
+    "threat": "Unknown / Low–High",
+    "region": "Washington, D.C., Middle East Airspace & Redacted Mountain Ridges",
+    "era": "1952–2026 Records — Rolling Declassification (May–Dec. 2026)",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Hessdalen_-_Fo30141603210130.jpg?width=640",
+    "imageCaption": "Optical/IR sky-monitoring corridor representative of modern instrumented UAP tracking.",
+    "etymology": "Published by the Pentagon (Department of War) via the Presidential Unsealing and Reporting System for UAP Encounters (PURSUE) — not the CIA.",
+    "summary": "Nine rolling tranches of declassified Pentagon UAP records published May–December 2026, featuring 1952 Washington, D.C. files, Middle East videos and a 1,650 mph radar track, and a matte-black triangular UAP thermal report.",
+    "lore": "Between May 8 and December 11, 2026, the Department of War published nine rolling tranches of declassified UAP records through its public PURSUE portal (war.gov/ufo). While none of the releases have produced definitive proof of extraterrestrial craft, three late-2026 tranches stand out for field archivists: Release 9 (Dec. 11, 2026) contains 81 files (78 PDFs and 3 audio recordings), with 58 documents examining the famous July 1952 Washington, D.C. 'flying saucer' radar-visual wave alongside a separate report of a mysterious 'smoke-like object.' Release 8 (Nov. 20, 2026) includes 3 videos captured in the Middle East paired with technical radar track analyses, including a reported 1,650 mph radar track. Release 7 (Oct. 23, 2026) features a detailed electro-optical and thermal report of a matte-black triangular UAP that rose vertically, hovered 200–300 feet above a ridgeline for roughly 20 seconds with a uniform infrared signature (zero engine hot spots or exhaust plume), and accelerated horizontally with no visible ramp-up.",
+    "morphology": "Documented morphologies across Releases 7–9 include matte-black equilateral/triangular hulls with uniform thermal profiles, high-speed radar returns (1,650 mph), 1952 nocturnal radar-visual lights, and an anomalous smoke-like aerial object.",
+    "strengths": [
+      "Observed vertical ascent, 20-second motionless ridge hover, and instant horizontal acceleration with no visible thermal exhaust plume",
+      "High-velocity radar kinematics (up to 1,650 mph in Release 8 technical analyses)",
+      "Multi-sensor corroboration across historical radar, audio recordings, electro-optical video, and infrared sensors"
+    ],
+    "warnings": [
+      "Verify releasing agency before citing files—these 2026 drops came from the Pentagon (Department of War PURSUE portal), not the CIA",
+      "Never aim handheld lasers at aerial targets; cross-check ADS-B, military training airspace, and meteorological data before logging",
+      "Distinguish redacted sensor tracks and unresolved anomalies from confirmed extraterrestrial craft"
+    ],
+    "weaknesses": [
+      "None of the nine 2026 PURSUE tranches establish definitive proof of non-human origin; conventional aerospace, sensor artifacts, and atmospheric explanations remain under review for many cases",
+      "Physical countermeasures or vulnerabilities: Currently Unknown"
+    ]
+  },
+  {
+    "id": "lex_skinwalker_aawsap_2026",
+    "name": "Skinwalker Ranch — DIA AAWSAP / BAASS Files (Unsealed Oct. 2026)",
+    "subtitle": "Pentagon PURSUE Release 7 — 2008–2010 Defense Contractor Records",
+    "group": "Declassified Archives",
+    "category": "weird",
+    "matchQuery": "Uinta",
+    "color": "#eab308",
+    "threat": "Unpredictable / High Strangeness",
+    "region": "Uinta Basin (Ballard / Fort Duchesne), Utah (USA)",
+    "era": "2008–2010 AAWSAP / BAASS Program — Unsealed Oct. 23, 2026",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Wadi_Rum,_Jordan,_Desert.jpg?width=640",
+    "imageCaption": "Arid basin mesa terrain representative of Utah's Uinta Basin research corridor.",
+    "etymology": "Unsealed by the Pentagon (Department of War) in PURSUE Release 7 (Oct. 23, 2026)—not the CIA—originating from Robert Bigelow's BAASS under the 2008–2010 DIA AAWSAP contract.",
+    "summary": "Unsealed 2008–2010 defense contractor files covering Navajo-framed 'skinwalker' interviews, plans for an unbuilt exotic-material storage vault, and lab DNA tests that matched ordinary animals (dog and raccoon).",
+    "lore": "Included inside the Pentagon's October 23, 2026 PURSUE Release 7, these newly unsealed records come from the 2008–2010 Defense Intelligence Agency (DIA) Advanced Aerospace Weapon System Applications Program (AAWSAP), executed by contractor Robert Bigelow's Bigelow Aerospace Advanced Space Studies (BAASS). Witness interview transcripts document alleged encounters with 'skinwalkers' on the Utah ranch, though the records reflect how witnesses interpreted strange events through Navajo folklore rather than providing scientific confirmation of an unknown creature. Contractor logs also outline plans for a secure storage vault intended to house acquired 'exotic material or tissue' (hardware and biological samples), but contain no evidence the vault was ever constructed. Crucially, laboratory testing included in the files failed to identify any unknown species: collected hair samples were assessed as likely belonging to the same domestic dog, and DNA lifted from a rock sample matched a raccoon. In oversight context, a 2024 Pentagon AARO review previously noted that while DIA managed the broader aerospace contract, it had not specifically requested or authorized the paranormal research conducted at the ranch.",
+    "morphology": "Contractor files log subjective folklore-framed creature sightings alongside RF/electromagnetic instrumentation logs and physical hair/rock evidence that resolved to known fauna (dog and raccoon).",
+    "strengths": [
+      "Persistent multi-decade reputation for localized RF anomalies, GPS drift, and witness reports across the Uinta Basin",
+      "Extensive contractor documentation spanning 2008–2010 interviews and proposed containment protocols"
+    ],
+    "warnings": [
+      "Skinwalker Ranch is strictly private property with 24/7 security—NEVER trespass onto ranch land or adjacent tribal territory",
+      "Separate raw witness folklore interpretations from verified laboratory findings; 2026 unsealed BAASS DNA tests confirmed ordinary dog and raccoon DNA, not an unknown species",
+      "Confirm agency attribution: records were unsealed via DoW PURSUE (DIA AAWSAP/BAASS), not the CIA"
+    ],
+    "weaknesses": [
+      "Forensic lab scrutiny in the unsealed files resolved collected biological samples to ordinary animals (dog hair and raccoon DNA)",
+      "Proposed 'exotic material or tissue' vault has no documented evidence of ever being built; AARO noted the paranormal investigation was not specifically requested by DIA"
+    ]
+  },
+  {
+    "id": "lex_usfs_bigfoot_2026",
+    "name": "U.S. Forest Service Bigfoot FOIA Files (Oct. 2026 Release)",
+    "subtitle": "USDA Forest Service Reading Room — 3 Archival Bigfoot Records",
+    "group": "Declassified Archives",
+    "category": "bigfoot",
+    "matchQuery": "USFS FOIA",
+    "color": "#22c55e",
+    "threat": "Moderate (Archival / Unconfirmed)",
+    "region": "Blue Mountains / Umatilla NF (OR/WA), Petty Creek & Plains, Montana (USA)",
+    "era": "1940s–2003 Records — Released Oct. 15, 2026",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Tallulah_Gorge_State_Park_-_panoramio.jpg?width=640",
+    "imageCaption": "Deep national forest timber corridor characteristic of federal forestry track reports.",
+    "etymology": "Posted October 15, 2026 to the U.S. Forest Service (USDA) public FOIA reading room alongside six UFO reports—not released by the CIA. Distinct from older 1970s FBI hair-sample files (Peter Byrne).",
+    "summary": "Three archival Forest Service Bigfoot files released October 15, 2026: conflicting 1982 Blue Mountains track memos, a 1980 Petty Creek local history recounting 1940s hunter tracks, and a skeptical 2003 Plains, Montana clipping.",
+    "lore": "On October 15, 2026 (widely covered in late November), the U.S. Forest Service (USDA) posted three archival Bigfoot files alongside six UFO reports to its public FOIA reading room. None confirm the creature's existence, but the records reveal how federal personnel evaluated field claims: (1) 1982 Blue Mountains / Mill Creek Watershed (Umatilla National Forest, OR/WA) contains two federal memos inspecting the same 15-by-7-inch tracks across three sites—with sharply different conclusions. A Forest Service investigator listed eight reasons the prints looked faked (no stride change on slopes, tracks did not sink to the bottom of the mud, small toes lacked pads) yet hedged that the dermal marks appeared remarkably natural; meanwhile, a July 1982 memo from U.S. Border Patrol tracker Joel Hardin did not hedge, concluding the prints were 'a very clever attempt to perpetrate a hoax.' (2) 1980 Petty Creek, Montana preserves a local history ('What Do You Know About Petty Creek?') recounting 1940s hunters who followed massive tracks stepping cleanly over huge fallen logs while apparently carrying a deer or elk carcass off the ground, alongside another hunter's report of similar tracks, strong odor, and grunting in upper Bills Creek. (3) 2003 Plains, Montana (River Road West) archives a skeptical local newspaper clipping describing large tracks in a private yard and a resident's 30-year-old memory of seeing a hairy bipedal figure. Note: Older 1970s FBI hair-sample files (submitted by Peter Byrne) frequently recirculate online alongside these, though they are not part of the 2026 USDA drop.",
+    "morphology": "Archived records document 15-by-7-inch barefoot track impressions with purported dermal ridges (disputed as a clever hoax by USBP tracker Joel Hardin) and 1940s–1970s reports of large hairy bipedal figures accompanied by strong odor and grunting.",
+    "strengths": [
+      "Preserves primary federal field memos showing exact forensic criteria trackers use to inspect large footprint lines",
+      "Documents multi-decade regional folklore continuity across Oregon, Washington, and western Montana national forests"
+    ],
+    "warnings": [
+      "Verify source agency: these 2026 files were released by the U.S. Forest Service (USDA), not the CIA",
+      "Always inspect tracks for stride changes on slopes, mud-depth compression, and toe-pad pressure before assuming authenticity",
+      "Respect watershed closures (such as Mill Creek Watershed) and private property along River Road West"
+    ],
+    "weaknesses": [
+      "Forensic critique in the 1982 Blue Mountains memos flagged eight hoax indicators and drew a formal hoax conclusion from Border Patrol tracker Joel Hardin",
+      "None of the three 2026 USFS FOIA files confirm the biological existence of Bigfoot"
+    ]
+  },
+  {
+    "id": "lex_dogman_foia_audit",
+    "name": "Dogman Federal FOIA Audit (No CIA / Gov Files)",
+    "subtitle": "2026 Archival Fact-Check — Unverified Viral Claims",
+    "group": "Declassified Archives",
+    "category": "dogman",
+    "matchQuery": "",
+    "color": "#f59e0b",
+    "threat": "Folklore / Unverified Archive",
+    "region": "Great Lakes, Midwest & Appalachian Corridors (Civilian Folklore Only)",
+    "era": "2026 Archive Verification Audit",
+    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Gevaudanwolf.jpg?width=640",
+    "imageCaption": "Historical canid folklore engraving—civilian regional lore remains distinct from federal FOIA archives.",
+    "etymology": "Cross-checked against CIA FOIA Electronic Reading Room and 2026 Pentagon PURSUE releases—zero official federal Dogman files exist.",
+    "summary": "Official archive audit confirming there are no declassified CIA, Pentagon, or federal government Dogman files; viral late-2026 claims originate from unrelated FOIA OCR hits and YouTube storytelling channels.",
+    "lore": "Despite viral late-2026 headlines claiming 'The Government Tracked Dogmen for 50 Years — Files Just Released' or citing 'declassified CIA Dogman files,' there are no verified CIA, Pentagon, USDA, or federal government dossiers on Dogman. Keyword searches in the CIA FOIA Electronic Reading Room only return unrelated historical documents and OCR hits containing the separate words 'dog' and 'man.' The viral 2026 claims trace back to YouTube cryptid storytelling and entertainment channels rather than official government declassifications. Field investigators using Creature Cartography should log and evaluate Dogman reports strictly as civilian eyewitness testimony and regional folklore (such as 1887 Wexford County, 1991 Bray Road, and Georgia's Talbot County werewolf tradition) rather than attributing them to federal intelligence archives.",
+    "morphology": "Folklore accounts describe 7–8 ft bipedal canids; zero federal physical, photographic, or biological specimens exist in declassified government holdings.",
+    "strengths": [
+      "Separates genuine primary civilian folklore and local historical accounts from fabricated 'leaked CIA file' viral hoaxes"
+    ],
+    "warnings": [
+      "Do not cite viral social-media or YouTube 'CIA Dogman file' videos as primary government evidence in field logs or map pins",
+      "Always check the official agency portal (war.gov/ufo, fs.usda.gov FOIA reading room, or cia.gov/readingroom) before tagging a sighting as declassified"
+    ],
+    "weaknesses": [
+      "Zero official CIA, Pentagon, or federal documentation supports the existence of a government Dogman tracking program"
+    ]
+  },
   {
     "id": "lex_ga_werewolf",
     "name": "The Georgia Werewolf (Emily Isabella Burt)",
@@ -2373,6 +2435,118 @@ window.CC_DATA = {
     "agentId": "cc_archives",
     "upvotes": 30,
     "desc": "Rubber tappers and Indigenous Karitiana hunters report a seven-foot reddish-haired forest colossus with immense curved claws, backward-turning tracks, and a noxious defensive musk—hypothesized by some zoologists as a relict giant ground sloth."
+  },
+  {
+    "id": "arc_sk_pursue_r9",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "DOW-PURSUE-R9",
+    "evidenceType": "Declassified DoW PDF / Audio",
+    "category": "sky",
+    "title": "1952 Washington, D.C. Aerial Wave (PURSUE Release 9)",
+    "location": "Washington, D.C.",
+    "lat": 38.8951,
+    "lng": -77.0364,
+    "date": "1952-07-19",
+    "agentId": "cc_archives",
+    "upvotes": 41,
+    "desc": "Declassified December 11, 2026 by the Pentagon (Department of War) via its PURSUE portal (war.gov/ufo)—not the CIA. Release 9 contains 81 files (78 PDFs and 3 audio recordings), with 58 records focusing on the famous July 1952 Washington, D.C. 'flying saucer' radar and visual wave over restricted airspace, alongside a separate report describing a mysterious 'smoke-like object.' None of the files establish definitive proof of extraterrestrial craft."
+  },
+  {
+    "id": "arc_sk_pursue_r8",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "DOW-PURSUE-R8",
+    "evidenceType": "Declassified DoW Video / Radar",
+    "category": "sky",
+    "title": "Middle East 1,650 MPH Radar Track & Videos (PURSUE Release 8)",
+    "location": "Middle East Airspace (Approx. / Redacted)",
+    "lat": 33.3152,
+    "lng": 44.3661,
+    "date": "2026-11-20",
+    "agentId": "cc_archives",
+    "upvotes": 33,
+    "desc": "Published November 20, 2026 in Pentagon (Department of War) PURSUE Release 8 (exact operational coordinates redacted; pin marks regional theater). Includes three declassified Middle East videos and technical radar track analyses featuring a reported 1,650 mph radar track. Released without confirming extraterrestrial origin."
+  },
+  {
+    "id": "arc_sk_pursue_r7",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "DOW-PURSUE-R7",
+    "evidenceType": "Declassified EO/IR Thermal Log",
+    "category": "sky",
+    "title": "Matte-Black Triangular UAP Ridge Hover (PURSUE Release 7)",
+    "location": "Mountain Ridgeline (Redacted Coordinates)",
+    "lat": 37.2431,
+    "lng": -115.793,
+    "date": "2026-10-23",
+    "agentId": "cc_archives",
+    "upvotes": 39,
+    "desc": "Published October 23, 2026 in Pentagon (Department of War) PURSUE Release 7 (exact ridgeline coordinates redacted; pin placed as approximate range reference). Electro-optical and thermal report describes a matte-black triangular UAP rising vertically, hovering 200–300 feet above a ridgeline for roughly 20 seconds with a uniform infrared signature (no engine hot spots or exhaust plume), then accelerating horizontally without a visible ramp-up."
+  },
+  {
+    "id": "arc_w_skinwalker_aawsap",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "DIA-AAWSAP-R7",
+    "evidenceType": "Declassified DoW / BAASS File",
+    "category": "weird",
+    "title": "Skinwalker Ranch — DIA AAWSAP / BAASS Files (PURSUE R7)",
+    "location": "Uinta Basin / Ballard, UT",
+    "lat": 40.2615,
+    "lng": -109.8832,
+    "date": "2009-06-15",
+    "agentId": "cc_archives",
+    "upvotes": 49,
+    "desc": "Unsealed October 23, 2026 in Pentagon PURSUE Release 7 (not CIA). These 2008–2010 DIA AAWSAP contractor files from Robert Bigelow's BAASS record witness interviews framing experiences through Navajo 'skinwalker' folklore and plans for an 'exotic material or tissue' vault (never confirmed built). Crucially, lab testing found no unknown species—hair samples likely came from the same dog and rock DNA matched a raccoon. A 2024 Pentagon AARO review also noted DIA had not specifically requested or authorized paranormal research at the ranch."
+  },
+  {
+    "id": "arc_b_usfs_millcreek",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "USFS-1982-MC",
+    "evidenceType": "Declassified USFS / USBP Memo",
+    "category": "bigfoot",
+    "title": "Blue Mountains / Mill Creek Watershed Tracks (USFS FOIA)",
+    "location": "Umatilla National Forest, OR/WA",
+    "lat": 46.0125,
+    "lng": -118.0842,
+    "date": "1982-06-16",
+    "agentId": "cc_archives",
+    "upvotes": 37,
+    "desc": "Released October 15, 2026 by the U.S. Forest Service (USDA) FOIA reading room (not CIA). Contains two federal memos inspecting 15-by-7-inch tracks across three sites with conflicting tones: a Forest Service investigator listed eight hoax indicators (no stride change on slopes, tracks did not sink to the mud bottom, small toes lacked pads) yet hedged that dermal marks looked remarkably natural; U.S. Border Patrol tracker Joel Hardin's July 1982 memo did not hedge, concluding it was 'a very clever attempt to perpetrate a hoax.'"
+  },
+  {
+    "id": "arc_b_usfs_pettycreek",
+    "isArchival": true,
+    "era": "Historical",
+    "caseCode": "USFS-1980-PC",
+    "evidenceType": "USFS FOIA Local History",
+    "category": "bigfoot",
+    "title": "Petty Creek & Upper Bills Creek Tracks (USFS FOIA)",
+    "location": "Petty Creek, MT",
+    "lat": 46.9741,
+    "lng": -114.4426,
+    "date": "1980-01-01",
+    "agentId": "cc_archives",
+    "upvotes": 28,
+    "desc": "Released October 15, 2026 in the USDA U.S. Forest Service FOIA reading room. Archives a 1980 local history ('What Do You Know About Petty Creek?') recounting 1940s hunters who followed huge tracks stepping cleanly over massive logs while seemingly carrying a deer or elk carcass without letting it touch the ground, plus another hunter's report of similar tracks, strong odor, and grunting in upper Bills Creek."
+  },
+  {
+    "id": "arc_b_usfs_plains",
+    "isArchival": true,
+    "era": "Modern",
+    "caseCode": "USFS-2003-PM",
+    "evidenceType": "USFS FOIA Press Clipping",
+    "category": "bigfoot",
+    "title": "River Road West Yard Tracks & 30-Year Account (USFS FOIA)",
+    "location": "Plains, MT",
+    "lat": 47.4602,
+    "lng": -114.8825,
+    "date": "2003-04-01",
+    "agentId": "cc_archives",
+    "upvotes": 22,
+    "desc": "Released October 15, 2026 in the USDA U.S. Forest Service FOIA reading room. Preserves a 2003 local newspaper clipping documenting large tracks found in a private yard along River Road West alongside a resident's 30-year-old memory of seeing a hairy bipedal figure, reported with notable skepticism. None of the three USFS files confirm Bigfoot's existence."
   }
 ],
 

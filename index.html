@@ -9,21 +9,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Creature Atlas" />
   <meta name="description" content="Global cryptid, folklore, and haunted location lexicon, field bestiary, triangulation atlas, and hunting party network." />
-  <link rel="canonical" href="https://creature-cartography2.vercel.app/" />
-
-  <!-- Social Link Preview Cards (Reddit, Discord, Facebook, TikTok, SMS) -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Creature Cartography" />
-  <meta property="og:title" content="Creature Cartography — Global Cryptid &amp; Haunted Atlas" />
-  <meta property="og:description" content="Explore global cryptid sightings, triangulate local hotspots, log field investigations, and team up in Hunting Parties." />
-  <meta property="og:url" content="https://creature-cartography2.vercel.app/" />
-  <meta property="og:image" content="https://creature-cartography2.vercel.app/icons/icon-512.png" />
-  <meta property="og:image:width" content="512" />
-  <meta property="og:image:height" content="512" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Creature Cartography — Global Cryptid &amp; Haunted Atlas" />
-  <meta name="twitter:description" content="Map sightings, triangulate local cryptid hotspots, read primary folklore dossiers, and coordinate Hunting Parties." />
-  <meta name="twitter:image" content="https://creature-cartography2.vercel.app/icons/icon-512.png" />
   <title>Creature Cartography — Global Cryptid &amp; Haunted Atlas</title>
 
   <!-- Play Store TWA & Smartphone PWA Manifest -->
@@ -31,11 +16,6 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-
-  <!-- Preconnect to critical origins for faster mobile boot -->
-  <link rel="preconnect" href="https://ldaombfmsflnssbgfhtd.supabase.co" crossorigin />
-  <link rel="preconnect" href="https://unpkg.com" crossorigin />
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 
   <!-- Leaflet Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -116,9 +96,7 @@
       <footer class="legal-footer">
         <span>&copy; 2026 Creature Cartography. All Rights Reserved.</span>
         <span>&bull;</span>
-        <button class="link-btn" onclick="openTermsModal()">Terms of Use &amp; Safety</button>
-        <span>&bull;</span>
-        <a class="link-btn" href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+        <button class="link-btn" onclick="openTermsModal()">Terms of Use, Copyright, Anti-Trespassing &amp; Anti-Doxxing Policy</button>
       </footer>
     </div>
   </main>
@@ -138,7 +116,7 @@
       </div>
 
       <div class="lexicon-controls">
-        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary (e.g. Georgia Werewolf, Ghoul, Central State, Mothman, Fire, Iron)..." oninput="debouncedRenderLexicon()" />
+        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary &amp; declassified files (e.g. PURSUE, Skinwalker, USFS, Dogman, Mothman, Fire, Iron)..." oninput="renderLexicon()" />
         <div class="lexicon-filter-chips" id="lexiconFilterChips"></div>
       </div>
 
@@ -164,7 +142,7 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="debouncedRenderLogs()" />
+          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="renderLogsView()" />
           <select class="select" id="logsCategoryFilter" style="max-width:220px" onchange="renderLogsView()"></select>
         </div>
       </div>
@@ -191,7 +169,7 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="debouncedRenderReports()" />
+          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="renderReportsView()" />
           <select class="select" id="reportsCategoryFilter" style="max-width:220px" onchange="renderReportsView()"></select>
         </div>
       </div>
@@ -257,7 +235,7 @@
         </div>
         <div style="min-width:0">
           <div style="font-weight:800;font-size:14px">Field Menu</div>
-          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.3</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.4</div>
         </div>
       </div>
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
