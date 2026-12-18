@@ -1424,3 +1424,92 @@ html, body {
   flex-direction: column;
   gap: 8px;
 }
+
+/* ============================================================================
+ * v6.5 — REMOVE BROKEN POPUP X, PRO PULSING PINS, COMMENTS, COORD HELPER & FULLSCREEN
+ * ============================================================================ */
+
+/* Remove the broken/tiny Leaflet X close button on pin popups (tap map or press Back to close) */
+.leaflet-container a.leaflet-popup-close-button {
+  display: none !important;
+}
+.cc-popup-badges {
+  padding-right: 0 !important;
+}
+
+/* Safe-area support for Fullscreen edge-to-edge Android TWA */
+.top-header {
+  padding-top: env(safe-area-inset-top);
+  height: calc(56px + env(safe-area-inset-top));
+}
+
+/* Pro-Only Pulsing Pins (Basic pins appear cleanly with zero pulse) */
+.cc-pin.pro-pulse {
+  border-color: #fef08a;
+  box-shadow: 0 0 18px var(--pin-color, #f59e0b), 0 0 8px rgba(250, 204, 21, 0.9);
+  animation: proPinBeacon 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.cc-pin-uncat.pro-pulse {
+  border-color: #fef08a;
+  animation: proUncatBeacon 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes proPinBeacon {
+  0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9), 0 0 0 0 color-mix(in srgb, var(--pin-color, #f59e0b) 80%, transparent); }
+  65% { box-shadow: 0 0 0 12px rgba(250, 204, 21, 0), 0 0 0 22px transparent; }
+  100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0), 0 0 0 0 transparent; }
+}
+@keyframes proUncatBeacon {
+  0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.95); }
+  70% { box-shadow: 0 0 0 18px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.pro-pulse-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  background: rgba(245, 158, 11, 0.24); border: 1px solid rgba(250, 204, 21, 0.7); color: #fef08a;
+}
+
+/* Home 2026 Declassified Archives Quick Strip */
+.declassified-strip {
+  margin: 0 auto 22px; max-width: 900px;
+  padding: 13px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(245, 158, 11, 0.1), rgba(19, 28, 40, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+
+/* Smart Coordinate Helper & Warning Box */
+.coord-helper-box {
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 11px;
+  padding: 10px 11px; display: flex; flex-direction: column; gap: 8px;
+}
+.coord-status-line {
+  font-size: 11.5px; color: var(--text-2); display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.coord-warn-box {
+  background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: #fde68a;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+
+/* Sighting Comments Section (Full Case Modal) */
+.comments-section {
+  display: flex; flex-direction: column; gap: 9px;
+  padding-top: 12px; border-top: 1px solid var(--border);
+}
+.comments-list {
+  display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;
+}
+.comment-item {
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 11px;
+  padding: 9px 11px; display: flex; flex-direction: column; gap: 4px;
+}
+.comment-item-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px;
+}
+.comment-item-author { display: flex; align-items: center; gap: 6px; }
+.comment-item-body { font-size: 12.5px; color: var(--text-0); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.comment-form { display: flex; gap: 7px; align-items: center; }

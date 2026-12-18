@@ -5398,5 +5398,1151 @@ async function deleteCommunityLexicon(lexId) {
   openAdminModal();
 }
 
+// ============================================================================
+// 18. CREATURE CARTOGRAPHY v6.5 UPGRADE ENGINE
+//     (Account Deletion, Back-Button Nav, Editable Pins, Smart Coords,
+//      Tactile Audio/Roar/Growl, Sighting Comments, Pro Pulse Pins, No Popup X)
+// ============================================================================
+
+const SOUND_PREFS_KEY = 'creature_cartography_v65_sound_prefs';
+const LAST_VISIT_KEY = 'creature_cartography_v65_last_visit';
+const ROAR_AWAY_MS = 2 * 60 * 60 * 1000; // Play eerie roar if away 2+ hours
+
+state.comments = state.comments || [];
+let userIsPro = false;
+let editingSightingId = null;
+let reportFormDraft = null;
+let openCaseSightingId = null;
+let viewHistory = ['home'];
+let backExitArmedUntil = 0;
+let suppressHistoryPush = false;
+let realtimeCommentsChannel = null;
+
+// --- A. AUDIO ENGINE (Tactile Clicks, Eerie Startup Roar, Growl Alerts) ---
+let soundPrefs = (() => {
+  try {
+    const raw = localStorage.getItem(SOUND_PREFS_KEY);
+    if (raw) return { clicks: true, roar: true, growl: true, ...JSON.parse(raw) };
+  } catch (e) {}
+  return { clicks: true, roar: true, growl: true };
+})();
+
+function saveSoundPrefs() {
+  try { localStorage.setItem(SOUND_PREFS_KEY, JSON.stringify(soundPrefs)); } catch (e) {}
+}
+
+const CCAudio = (() => {
+  let ctx = null;
+  let roarArmed = false;
+
+  function getCtx() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!ctx) ctx = new AudioCtx();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function playClick() {
+    if (!soundPrefs.clicks) return;
+    const c = getCtx();
+    if (!c) return;
+    try {
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.028);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    } catch (e) {}
+  }
+
+  function playSynthBeast(duration = 1.7, baseFreq = 86, endFreq = 42, vol = 0.28) {
+    const c = getCtx();
+    if (!c) return;
+    try {
+      const now = c.currentTime;
+      const osc1 = c.createOscillator();
+      const osc2 = c.createOscillator();
+      const lfo = c.createOscillator();
+      const lfoGain = c.createGain();
+      const filter = c.createBiquadFilter();
+      const master = c.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(baseFreq, now);
+      osc1.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      osc2.frequency.setValueAtTime(baseFreq * 0.5, now);
+      osc2.frequency.exponentialRampToValueAtTime(endFreq * 0.5, now + duration);
+
+      lfo.frequency.setValueAtTime(22, now);
+      lfoGain.gain.setValueAtTime(14, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc1.frequency);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + duration);
+      filter.Q.value = 3.2;
+
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(vol, now + 0.16);
+      master.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(master);
+      master.connect(c.destination);
+
+      osc1.start(now); osc2.start(now); lfo.start(now);
+      osc1.stop(now + duration + 0.05);
+      osc2.stop(now + duration + 0.05);
+      lfo.stop(now + duration + 0.05);
+    } catch (e) {}
+  }
+
+  function playWavOrSynth(url, fallbackFn) {
+    try {
+      const a = new Audio(url);
+      a.volume = 0.72;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => fallbackFn());
+    } catch (e) {
+      fallbackFn();
+    }
+  }
+
+  function playStartupRoar(force = false) {
+    if (!force && !soundPrefs.roar) return;
+    playWavOrSynth('sounds/roar.wav', () => playSynthBeast(1.9, 92, 40, 0.30));
+  }
+
+  function playGrowlAlert(force = false) {
+    if (!force && !soundPrefs.growl) return;
+    playWavOrSynth('sounds/growl.wav', () => playSynthBeast(0.85, 78, 46, 0.28));
+  }
+
+  function initAudioHooks() {
+    document.addEventListener('pointerdown', (ev) => {
+      if (roarArmed) {
+        roarArmed = false;
+        playStartupRoar(false);
+      }
+      const target = ev.target && ev.target.closest(
+        'button, .btn, .mob-nav-btn, .map-pill, .side-nav-item, .cryptid-card, .lex-card, .tab-btn, .upvote-btn, .switch, .subcard-pill'
+      );
+      if (target) playClick();
+    }, { passive: true });
+
+    try {
+      const now = Date.now();
+      const last = parseInt(localStorage.getItem(LAST_VISIT_KEY) || '0', 10);
+      localStorage.setItem(LAST_VISIT_KEY, String(now));
+      if (soundPrefs.roar && (!last || (now - last) >= ROAR_AWAY_MS)) {
+        roarArmed = true;
+      }
+    } catch (e) {}
+  }
+
+  return { playClick, playStartupRoar, playGrowlAlert, initAudioHooks };
+})();
+
+function toggleSoundPref(key) {
+  soundPrefs[key] = !soundPrefs[key];
+  saveSoundPrefs();
+  if (key === 'clicks' && soundPrefs.clicks) CCAudio.playClick();
+  openSettingsModal();
+}
+
+// --- B. ANDROID PHONE BACK-BUTTON NAVIGATION MANAGER ---
+function initBackButtonNav() {
+  try {
+    history.replaceState({ ccApp: true, view: 'home', base: true }, '');
+    history.pushState({ ccApp: true, view: 'home' }, '');
+  } catch (e) {}
+
+  window.addEventListener('popstate', () => {
+    // 1. Close open modal first
+    const modalOpen = document.getElementById('modalBackdrop')?.classList.contains('open');
+    if (modalOpen) {
+      closeModal();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+
+    // 2. Step back inside drawers or close them
+    const partiesOpen = document.getElementById('partiesDrawer')?.classList.contains('open');
+    if (partiesOpen && activePartyChatId) {
+      activePartyChatId = null;
+      editingPartyMsgId = null;
+      renderPartiesDrawer();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+    const dmOpen = document.getElementById('dmDrawer')?.classList.contains('open');
+    if (dmOpen && activeDmAgentId) {
+      activeDmAgentId = null;
+      renderDmDrawer();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+    if (document.getElementById('drawerBackdrop')?.classList.contains('open')) {
+      closeAllDrawers();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+
+    // 3. Close open Leaflet pin popup or Dossier panel on Map
+    if (activeView === 'map' && map && map._popup && map._popup.isOpen()) {
+      map.closePopup();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+    if (activeView === 'map' && dossierOpen) {
+      dossierOpen = false;
+      updateDossierVisibility();
+      try { history.pushState({ ccApp: true, view: activeView }, ''); } catch (e) {}
+      return;
+    }
+
+    // 4. Step back to previous in-app view
+    if (viewHistory.length > 1) {
+      viewHistory.pop();
+      const prevView = viewHistory[viewHistory.length - 1] || 'home';
+      suppressHistoryPush = true;
+      switchView(prevView);
+      if (prevView === 'map' && map) setTimeout(() => map.invalidateSize(), 80);
+      if (prevView === 'lexicon') renderLexicon();
+      if (prevView === 'logs') renderLogsView();
+      if (prevView === 'reports') renderReportsView();
+      suppressHistoryPush = false;
+      try { history.pushState({ ccApp: true, view: prevView }, ''); } catch (e) {}
+      return;
+    }
+
+    // 5. Already on Home — require double-back within 2.5s to exit
+    const now = Date.now();
+    if (now < backExitArmedUntil) {
+      history.back();
+      return;
+    }
+    backExitArmedUntil = now + 2500;
+    showToast('Press back again to exit Creature Cartography');
+    try { history.pushState({ ccApp: true, view: 'home' }, ''); } catch (e) {}
+  });
+}
+
+const _origSwitchView = switchView;
+switchView = function (viewName) {
+  _origSwitchView(viewName);
+  if (!suppressHistoryPush) {
+    if (viewHistory[viewHistory.length - 1] !== viewName) {
+      viewHistory.push(viewName);
+      if (viewHistory.length > 25) viewHistory.shift();
+    }
+    try { history.pushState({ ccApp: true, view: viewName }, ''); } catch (e) {}
+  }
+};
+
+function openLexiconDeclassified() {
+  lexiconFilter = 'Declassified Archives';
+  openLexiconView('');
+}
+
+function toggleFullscreenMode() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {
+      showToast('📱 Tip: Install via Play Store / Chrome for automatic full-screen mode.');
+    });
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+// --- C. IN-APP ACCOUNT DELETION ---
+function openDeleteAccountModal() {
+  const me = getMe();
+  if (!me) { openAuthModal('signin'); return; }
+  openModal(`
+    <div class="modal-head" style="background:rgba(239,68,68,0.18)">
+      <div>
+        <div style="font-weight:850;font-size:16px;color:#fecaca">🗑️ Delete Account Permanently</div>
+        <div style="font-size:12px;color:var(--text-2)">${escapeHtml(me.handle)} &bull; This action cannot be undone</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="danger-zone-box">
+        <div style="font-size:13px;font-weight:800;color:#fca5a5">All of your cloud data will be permanently erased:</div>
+        <ul style="padding-left:18px;font-size:12px;color:var(--text-1);line-height:1.5">
+          <li>Your Field Agent profile, login credentials, avatar, ranks &amp; titles</li>
+          <li>Your submitted map sighting reports, comments &amp; upvotes</li>
+          <li>Your private Field Journal logs, photos, hunting party memberships &amp; DMs</li>
+        </ul>
+      </div>
+      <form onsubmit="confirmDeleteMyAccount(event)" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field">
+          <label>Type <code>DELETE</code> below to confirm permanent removal</label>
+          <input class="input" id="deleteConfirmInput" required autocomplete="off" placeholder="Type DELETE" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn" onclick="openSettingsModal()">Cancel</button>
+          <button type="submit" class="btn btn-danger" style="color:#fff;background:linear-gradient(135deg,#dc2626,#991b1b)">Permanently Delete Account</button>
+        </div>
+      </form>
+    </div>
+  `);
+}
+
+async function confirmDeleteMyAccount(e) {
+  e.preventDefault();
+  const val = (document.getElementById('deleteConfirmInput')?.value || '').trim().toUpperCase();
+  if (val !== 'DELETE') { showToast('❌ Type DELETE in all caps to confirm.'); return; }
+
+  if (IS_LIVE) {
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) {
+      showToast('❌ Could not delete account: ' + error.message + ' (Run latest supabase-schema.sql first).');
+      return;
+    }
+    await sb.auth.signOut().catch(() => {});
+    state.currentUserId = null;
+    state.logs = [];
+    state.dms = {};
+    closeModal();
+    goHome();
+    renderAllUI();
+    showToast('✅ Your account and all associated data have been permanently deleted.', true);
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ARCHIVAL_UPVOTES_KEY);
+    closeModal();
+    loadDemoState();
+    renderAllUI();
+    showToast('✅ Demo account data reset.', true);
+  }
+}
+
+// --- D. PRO STATUS, COMMENTS & PULSE SYNC ---
+function canUserUseProPulse() {
+  const me = getMe();
+  return Boolean(userIsPro || (me && me.isAdmin));
+}
+
+function isSightingProPulsing(s) {
+  if (!s || s.isArchival || !s.pulseUntil) return false;
+  const ts = new Date(s.pulseUntil).getTime();
+  return Number.isFinite(ts) && ts > Date.now();
+}
+
+function getCommentsForSighting(sightingId) {
+  return (state.comments || []).filter(c => c.sightingId === sightingId);
+}
+
+const _origRenderAllUI = renderAllUI;
+renderAllUI = function () {
+  _origRenderAllUI();
+  if (openCaseSightingId && document.getElementById('modalBackdrop')?.classList.contains('open')) {
+    const stillExists = getSightingById(openCaseSightingId);
+    if (stillExists) openSightingCaseModal(openCaseSightingId, false);
+    else closeModal();
+  }
+};
+
+const _origRefreshFromSupabase = refreshFromSupabase;
+refreshFromSupabase = async function () {
+  await _origRefreshFromSupabase();
+  if (!IS_LIVE) return;
+  try {
+    const [
+      { data: sExtra },
+      { data: commentRows, error: cErr },
+      quotaRes
+    ] = await Promise.all([
+      sb.from('sightings').select('id, pulse_until, updated_at'),
+      sb.from('sighting_comments').select('*').order('created_at', { ascending: true }),
+      state.currentUserId ? sb.rpc('get_triangulation_quota') : Promise.resolve({ data: null })
+    ]);
+
+    if (sExtra) {
+      const extraMap = {};
+      sExtra.forEach(r => { extraMap[r.id] = r; });
+      state.sightings.forEach(s => {
+        if (extraMap[s.id]) {
+          s.pulseUntil = extraMap[s.id].pulse_until || null;
+          s.updatedAt = extraMap[s.id].updated_at || null;
+        }
+      });
+    }
+
+    if (!cErr && commentRows) {
+      state.comments = commentRows.map(c => ({
+        id: c.id,
+        sightingId: c.sighting_id || c.archival_sighting_id,
+        agentId: c.agent_id,
+        body: c.body,
+        time: formatTs(c.created_at),
+        date: (c.created_at || '').slice(0, 10)
+      }));
+    }
+
+    userIsPro = Boolean(quotaRes && quotaRes.data && quotaRes.data.is_pro);
+
+    if (map) renderMapMarkers(false);
+    if (activeView === 'reports') renderReportsView();
+    if (openCaseSightingId && document.getElementById('modalBackdrop')?.classList.contains('open')) {
+      openSightingCaseModal(openCaseSightingId, false);
+    }
+  } catch (e) {
+    console.warn('v6.5 sync skipped (run latest supabase-schema.sql):', e);
+  }
+};
+
+// Dedicated realtime channel for sighting_comments (avoids post-subscribe .on() error)
+const _origSetupRealtime = setupRealtime;
+setupRealtime = function () {
+  _origSetupRealtime();
+  if (!IS_LIVE) return;
+  try {
+    if (realtimeCommentsChannel) sb.removeChannel(realtimeCommentsChannel);
+    realtimeCommentsChannel = sb
+      .channel('cc-live-comments-v65')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_comments' }, () => {
+        refreshFromSupabase();
+      })
+      .subscribe();
+  } catch (e) {}
+};
+
+// --- E. SIGHTING COMMENTS ACTIONS ---
+async function submitSightingComment(e, sightingId) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const input = document.getElementById('sightingCommentInput');
+  const body = (input?.value || '').trim();
+  if (!body) return;
+  const s = getSightingById(sightingId);
+  if (!s) return;
+
+  if (IS_LIVE) {
+    const row = {
+      agent_id: state.currentUserId,
+      body,
+      sighting_id: s.isArchival ? null : s.id,
+      archival_sighting_id: s.isArchival ? s.id : null
+    };
+    const { error } = await sb.from('sighting_comments').insert(row);
+    if (error) {
+      showToast('⚠️ Run the v6.5 supabase-schema.sql in Supabase to enable comments.');
+      return;
+    }
+    if (input) input.value = '';
+    await refreshFromSupabase();
+  } else {
+    state.comments = state.comments || [];
+    state.comments.push({
+      id: 'cm_' + Date.now(),
+      sightingId: s.id,
+      agentId: state.currentUserId,
+      body,
+      time: nowTime(),
+      date: todayIso()
+    });
+    saveDemoState();
+    if (input) input.value = '';
+    openSightingCaseModal(sightingId, true);
+  }
+  showToast('💬 Comment posted!');
+}
+
+async function deleteSightingComment(commentId, sightingId) {
+  if (!requireSignedInActive()) return;
+  if (!confirm('Delete this comment?')) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('sighting_comments').delete().eq('id', commentId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    state.comments = (state.comments || []).filter(c => c.id !== commentId);
+    saveDemoState();
+    openSightingCaseModal(sightingId, true);
+  }
+  showToast('🗑️ Comment removed.');
+}
+
+// --- F. MAP PINS (PRO PULSE VS BASIC STATIC + NO BROKEN POPUP X + EDIT & COMMENTS) ---
+buildSightingPopupHTML = function (s) {
+  const agent = getAgent(s.agentId);
+  const me = getMe();
+  const upvoted = isSightingUpvoted(s);
+  const color = getSightingColor(s);
+  const label = getSightingCategoryLabel(s);
+  const canEditOrDelete = !s.isArchival && me && (me.isAdmin || me.id === s.agentId);
+  const eraClass = s.isArchival ? (s.era === 'Historical' ? 'historical' : 'modern') : 'live';
+  const eraLabel = s.isArchival ? (s.era || 'Archive') : 'Live Report';
+  const visualSrc = getSightingVisualSrc(s);
+  const fallbackSrc = getFallbackPlateUri(s);
+  const commentCount = getCommentsForSighting(s.id).length;
+  const isPulsing = isSightingProPulsing(s);
+
+  return `
+    <div class="cc-popup-card">
+      <div class="cc-popup-hero">
+        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+        <div class="cc-popup-hero-overlay">
+          <div class="cc-popup-badges">
+            <span class="cc-popup-cat-pill" style="--cat-color:${color}">${escapeHtml(label)}</span>
+            <span class="era-badge ${eraClass}">${escapeHtml(eraLabel)}</span>
+            ${isPulsing ? `<span class="pro-pulse-badge">✦ PRO PULSE</span>` : ''}
+          </div>
+          <div style="font-size:10px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">
+            ${s.caseCode ? `Case ${escapeHtml(s.caseCode)} &bull; ` : ''}${escapeHtml(s.date)} &bull; Tap map to close
+          </div>
+        </div>
+      </div>
+      <div class="cc-popup-body">
+        <div class="cc-popup-title">${escapeHtml(s.title)}</div>
+        <div class="cc-popup-meta">
+          <span>📍 ${escapeHtml(s.location)}</span>
+          <span>&bull; ${Number(s.lat).toFixed(3)}, ${Number(s.lng).toFixed(3)}</span>
+        </div>
+        <p class="cc-popup-desc">${escapeHtml(s.desc)}</p>
+        <div class="cc-popup-reporter">
+          ${s.isArchival
+            ? `Registry: <strong style="color:#cbd5e1">Global Field Archives</strong> &bull; ${escapeHtml(s.evidenceType || 'Archival Plate')}`
+            : `Logged by <span class="agent-link" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</span> <span style="color:#f59e0b;font-weight:700">&bull; ${getEquippedTitleName(agent.id)}</span>`
+          }
+        </div>
+        <div class="popup-actions">
+          <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}')">▲ ${s.upvotes}</button>
+          <button class="btn btn-xs btn-primary" onclick="openSightingCaseModal('${s.id}', true)">💬 ${commentCount}</button>
+          <button class="btn btn-xs" onclick="openSightingCaseModal('${s.id}')">📖 Case</button>
+          ${canEditOrDelete ? `<button class="btn btn-xs btn-gold" onclick="openEditSightingModal('${s.id}')">✏️ Edit</button>` : ''}
+          ${(!s.isArchival && (!me || agent.id !== me.id)) ? `<button class="btn btn-xs btn-primary" onclick="openDmWith('${agent.id}')">DM</button>` : ''}
+          <button class="btn btn-xs btn-danger" title="Report pin" onclick="openPinReportModal('${s.id}')">🚩</button>
+          ${canEditOrDelete ? `<button class="btn btn-xs btn-danger" onclick="deleteSighting('${s.id}')">🗑️</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+};
+
+renderMapMarkers = function (fitBounds = false) {
+  if (!map || !markersLayer) return;
+  markersLayer.clearLayers();
+  partyMarkersLayer.clearLayers();
+  const focusLatLngs = [];
+  const sightingsList = getAllSightings(showArchival);
+
+  sightingsList.forEach(s => {
+    const isUncat = s.category === 'uncatalogued';
+    if (isUncat && !showUncatalogued && currentCategory !== 'uncatalogued') return;
+
+    let isMatch = currentCategory === 'all' || s.category === currentCategory;
+    if (isMatch && currentCategory === 'spirits' && activeSubCardId) {
+      isMatch = s.subType === activeSubCardId;
+    }
+    if (!isMatch && filterMode === 'isolate') return;
+
+    // Only Pro members' newly posted pins (active pulse_until) pulse! Basic pins appear static.
+    const isProPulsing = isMatch && isSightingProPulsing(s);
+
+    let icon;
+    if (isUncat) {
+      icon = L.divIcon({
+        className: '',
+        html: `<div class="cc-pin-uncat ${isProPulsing ? 'pro-pulse' : ''}" style="opacity:${isMatch ? 1 : 0.28}"><span>?</span></div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    } else {
+      const pinColor = getSightingColor(s);
+      const cls = isMatch ? (isProPulsing ? 'cc-pin pro-pulse' : 'cc-pin') : 'cc-pin dimmed';
+      icon = L.divIcon({
+        className: '',
+        html: `<div class="${cls}" style="--pin-color:${pinColor}"></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+    }
+    const marker = L.marker([s.lat, s.lng], { icon }).addTo(markersLayer);
+    marker.bindPopup(() => buildSightingPopupHTML(getSightingById(s.id) || s), {
+      maxWidth: 320, minWidth: 270, closeButton: false
+    });
+    marker._sightingId = s.id;
+    if (isMatch) focusLatLngs.push([s.lat, s.lng]);
+  });
+
+  if (showPartyPins) {
+    state.parties.forEach(p => {
+      const icon = L.divIcon({ className: '', html: `<div class="cc-pin-party">🧭</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+      const m = L.marker([p.lat, p.lng], { icon }).addTo(partyMarkersLayer);
+      m.bindPopup(`
+        <div class="cc-popup-card">
+          <div class="cc-popup-body">
+            <div style="font-size:10px;font-weight:800;color:#4ade80;text-transform:uppercase">Hunting Party ${p.inviteOnly ? '• 🔒 Invite Only' : '• 🌐 Public'}</div>
+            <div class="cc-popup-title">${escapeHtml(p.name)}</div>
+            <div class="cc-popup-meta">📍 ${escapeHtml(p.region)} &bull; ${p.members.length} Agents</div>
+            <p class="cc-popup-desc">${escapeHtml(p.pinnedTopic || p.desc)}</p>
+            <div class="popup-actions">
+              <button class="btn btn-sm btn-primary" onclick="openPartiesDrawer('${p.id}')">Open Party Thread</button>
+            </div>
+          </div>
+        </div>
+      `, { maxWidth: 300, closeButton: false });
+    });
+  }
+
+  if (fitBounds && focusLatLngs.length > 0) {
+    map.fitBounds(L.latLngBounds(focusLatLngs), { padding: [55, 55], maxZoom: 7 });
+  }
+};
+
+// --- G. SMART COORDINATE PARSER, GPS & EDITABLE SIGHTING REPORT FORM ---
+function parseCoordinatesText(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return null;
+
+  // 1. DMS format: 34°33'55.1"N 83°32'42.0"W
+  const dmsRegex = /(\d{1,3})[°\s]+(\d{1,2})['\s]+(\d{1,2}(?:\.\d+)?)["\s]*([NSns])[\s,]+(\d{1,3})[°\s]+(\d{1,2})['\s]+(\d{1,2}(?:\.\d+)?)["\s]*([EWew])/;
+  const dms = txt.match(dmsRegex);
+  if (dms) {
+    let lat = parseFloat(dms[1]) + parseFloat(dms[2]) / 60 + parseFloat(dms[3]) / 3600;
+    let lng = parseFloat(dms[5]) + parseFloat(dms[6]) / 60 + parseFloat(dms[7]) / 3600;
+    if (dms[4].toUpperCase() === 'S') lat = -lat;
+    if (dms[8].toUpperCase() === 'W') lng = -lng;
+    return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), swapped: false };
+  }
+
+  // 2. Google Maps URL patterns (@lat,lng or ?q=lat,lng or !3dlat!4dlng)
+  const gmaps = txt.match(/(?:@|[?&](?:q|ll)=)(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)
+    || txt.match(/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+  if (gmaps) {
+    const lat = parseFloat(gmaps[1]);
+    const lng = parseFloat(gmaps[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), swapped: false };
+    }
+  }
+
+  // 3. Plain decimal pair ("34.565, -83.545")
+  const nums = txt.match(/-?\d{1,3}(?:\.\d+)?/g);
+  if (nums && nums.length >= 2) {
+    let a = parseFloat(nums[0]);
+    let b = parseFloat(nums[1]);
+    let swapped = false;
+    if (Math.abs(a) > 90 && Math.abs(b) <= 90) {
+      const tmp = a; a = b; b = tmp; swapped = true;
+    }
+    if (a >= -90 && a <= 90 && b >= -180 && b <= 180) {
+      return { lat: Number(a.toFixed(5)), lng: Number(b.toFixed(5)), swapped };
+    }
+  }
+  return null;
+}
+
+function handleQuickPasteCoords(val) {
+  const parsed = parseCoordinatesText(val);
+  if (!parsed) return;
+  const latInp = document.getElementById('repLat');
+  const lngInp = document.getElementById('repLng');
+  if (latInp) latInp.value = parsed.lat;
+  if (lngInp) lngInp.value = parsed.lng;
+  if (parsed.swapped) showToast('🔄 Auto-swapped reversed Longitude/Latitude so your pin lands accurately!');
+  validateReportCoordsLive();
+}
+
+function flipReportLngNegative() {
+  const lngInp = document.getElementById('repLng');
+  if (!lngInp) return;
+  const v = parseFloat(lngInp.value);
+  if (Number.isFinite(v) && v > 0) {
+    lngInp.value = (-v).toFixed(5);
+    validateReportCoordsLive();
+    showToast('✅ Flipped longitude to Western Hemisphere (-).');
+  }
+}
+
+function validateReportCoordsLive() {
+  const box = document.getElementById('coordWarnSlot');
+  if (!box) return;
+  const lat = parseFloat(document.getElementById('repLat')?.value);
+  const lng = parseFloat(document.getElementById('repLng')?.value);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    box.innerHTML = `<div class="coord-warn-box">⚠️ Enter valid decimal Latitude (-90 to 90) and Longitude (-180 to 180).</div>`;
+    return;
+  }
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    box.innerHTML = `<div class="coord-warn-box">❌ Out of range! Latitude must be -90..90 and Longitude -180..180.</div>`;
+    return;
+  }
+  if (Math.abs(lat) < 0.01 && Math.abs(lng) < 0.01) {
+    box.innerHTML = `<div class="coord-warn-box">🌊 0, 0 is in the middle of the Atlantic Ocean! Tap "Use My GPS" or "Pick on Map".</div>`;
+    return;
+  }
+  if (lat >= 24 && lat <= 50 && lng >= 65 && lng <= 130) {
+    box.innerHTML = `
+      <div class="coord-warn-box">
+        <span>⚠️ Positive longitude (+${lng}) lands in Asia! US/North America longitudes need a minus sign (-${lng}).</span>
+        <button type="button" class="btn btn-xs btn-gold" onclick="flipReportLngNegative()">Flip to -${lng}</button>
+      </div>
+    `;
+    return;
+  }
+  box.innerHTML = `<div class="coord-status-line"><span>✅ Valid coordinates: <strong>${lat.toFixed(4)}, ${lng.toFixed(4)}</strong></span></div>`;
+}
+
+function useCurrentGpsForReport() {
+  if (!navigator.geolocation) { showToast('❌ GPS not available on this device.'); return; }
+  showToast('📡 Locking onto your GPS coordinates...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const latInp = document.getElementById('repLat');
+      const lngInp = document.getElementById('repLng');
+      if (latInp) latInp.value = pos.coords.latitude.toFixed(5);
+      if (lngInp) lngInp.value = pos.coords.longitude.toFixed(5);
+      validateReportCoordsLive();
+      showToast('✅ GPS coordinates locked in!', true);
+    },
+    (err) => showToast('❌ GPS error: ' + (err.message || 'Permission denied')),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function captureReportFormDraft() {
+  return {
+    editingSightingId,
+    title: document.getElementById('repTitle')?.value || '',
+    category: document.getElementById('repCategory')?.value || 'mothman',
+    subType: document.getElementById('repSubType')?.value || 'ghosts',
+    uncatName: document.getElementById('repUncatName')?.value || '',
+    location: document.getElementById('repLocation')?.value || '',
+    date: document.getElementById('repDate')?.value || todayIso(),
+    desc: document.getElementById('repDesc')?.value || '',
+    imgUrl: document.getElementById('repImgUrl')?.value || '',
+    proPulse: Boolean(document.getElementById('repProPulse')?.checked)
+  };
+}
+
+function openEditSightingModal(sightingId) {
+  if (!requireSignedInActive()) return;
+  const s = getSightingById(sightingId);
+  if (!s || s.isArchival) { showToast('Archival records cannot be edited directly.'); return; }
+  const me = getMe();
+  if (!me || (!me.isAdmin && me.id !== s.agentId)) { showToast('⛔ You can only edit your own sightings.'); return; }
+
+  editingSightingId = s.id;
+  reportFormDraft = {
+    editingSightingId: s.id,
+    title: s.title,
+    category: s.category,
+    subType: s.subType || 'ghosts',
+    uncatName: s.uncatName || '',
+    location: s.location,
+    date: s.date || todayIso(),
+    desc: s.desc || '',
+    imgUrl: (s.imageUrl && !s.imageUrl.startsWith('data:')) ? s.imageUrl : '',
+    proPulse: isSightingProPulsing(s)
+  };
+  pendingReportImageDataUrl = (s.imageUrl && s.imageUrl.startsWith('data:')) ? s.imageUrl : '';
+  openReportModal(s.lat, s.lng, true);
+}
+
+openReportModal = function (prefillLat = 34.565, prefillLng = -83.545, preserveDraft = false) {
+  if (!requireSignedInActive()) return;
+  if (!preserveDraft) {
+    editingSightingId = null;
+    reportFormDraft = null;
+    pendingReportImageDataUrl = '';
+  }
+  const d = reportFormDraft || {};
+  const isEditing = Boolean(editingSightingId);
+  const canPulse = canUserUseProPulse();
+  const selCat = d.category || 'mothman';
+
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <div style="font-weight:800;font-size:16px">${isEditing ? '✏️ Edit Sighting Report' : '📍 Report New Sighting'}</div>
+        <div style="font-size:12px;color:var(--text-2)">${isEditing ? 'Update coordinates, details, or photo without losing upvotes & comments' : 'Publishes a public pin on the atlas (never pin private homes or trespass)'}</div>
+      </div>
+      <button class="btn btn-sm" onclick="editingSightingId=null;reportFormDraft=null;closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitSighting(event)" style="display:flex;flex-direction:column;gap:11px">
+        <div class="field"><label>Title</label><input class="input" id="repTitle" required value="${escapeAttr(d.title || '')}" placeholder="e.g., Red-Eyed Silhouette Over Bridge" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Category</label><select class="select" id="repCategory" onchange="handleReportCategoryChange(this.value)">${CATEGORIES.map(c => `<option value="${c.id}" ${selCat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}<option value="uncatalogued" ${selCat === 'uncatalogued' ? 'selected' : ''}>? Uncatalogued Cryptid</option></select></div>
+          <div class="field"><label>Date</label><input class="input" id="repDate" type="date" value="${escapeAttr(d.date || todayIso())}" required /></div>
+        </div>
+        <div class="field" id="subTypeWrap" style="display:${selCat === 'spirits' ? 'flex' : 'none'}">
+          <label>Metaphysical Sub-Card</label>
+          <select class="select" id="repSubType">
+            <option value="ghosts" ${d.subType === 'ghosts' ? 'selected' : ''}>Ghosts &amp; Apparitions</option>
+            <option value="demons" ${d.subType === 'demons' ? 'selected' : ''}>Demons &amp; Malevolent Entities</option>
+            <option value="angels" ${d.subType === 'angels' ? 'selected' : ''}>Angels &amp; Radiant Entities</option>
+          </select>
+        </div>
+        <div class="field" id="uncatNameWrap" style="display:${selCat === 'uncatalogued' ? 'flex' : 'none'}"><label>Uncatalogued Cryptid Name</label><input class="input" id="repUncatName" value="${escapeAttr(d.uncatName || '')}" placeholder="e.g., Wampus Cat, Skinwalker" /></div>
+        <div class="field"><label>General Public Location Name (No Street Addresses)</label><input class="input" id="repLocation" required value="${escapeAttr(d.location || '')}" placeholder="e.g., Tallulah Gorge Rim, GA" /></div>
+
+        <div class="coord-helper-box">
+          <div class="field">
+            <label>Quick Paste Coordinates (Google Maps, Decimal, or DMS)</label>
+            <input class="input" id="repQuickCoords" placeholder="Paste e.g. 34.5653, -83.5450 or 34°33'55&quot;N 83°32'42&quot;W" oninput="handleQuickPasteCoords(this.value)" />
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Latitude (-90 to 90)</label><input class="input" id="repLat" type="number" step="any" min="-90" max="90" value="${prefillLat}" oninput="validateReportCoordsLive()" required /></div>
+            <div class="field"><label>Longitude (-180 to 180)</label><input class="input" id="repLng" type="number" step="any" min="-180" max="180" value="${prefillLng}" oninput="validateReportCoordsLive()" required /></div>
+          </div>
+          <div id="coordWarnSlot"></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" style="flex:1" onclick="pickCoordsForReport()">🗺️ Pick on Map</button>
+            <button type="button" class="btn btn-sm btn-primary" style="flex:1" onclick="useCurrentGpsForReport()">📡 Use My GPS</button>
+          </div>
+        </div>
+
+        <div class="switch-row" style="${canPulse ? 'border-color:rgba(245,158,11,0.5)' : 'opacity:0.78'}">
+          <div>
+            <div style="font-size:12.5px;font-weight:800;color:${canPulse ? '#fde68a' : 'var(--text-1)'}">✦ Pro Pin Pulse (24 Hours) ${canPulse ? '' : '<span class="pro-pulse-badge">PRO</span>'}</div>
+            <div style="font-size:11px;color:var(--text-2)">${canPulse ? 'Make this new pin pulse on the global map for 24 hours after posting.' : 'Basic reports appear cleanly on the map immediately. Upgrade to Pro for pulsing alerts.'}</div>
+          </div>
+          <input type="checkbox" id="repProPulse" ${canPulse && (d.proPulse !== false) ? 'checked' : ''} ${canPulse ? '' : 'disabled'} style="width:20px;height:20px;accent-color:var(--gold)" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field"><label>Upload Photo (Optional)</label><input class="input" id="repImgFile" type="file" accept="image/*" onchange="handleReportImageFile(this)" style="padding:7px" /></div>
+          <div class="field"><label>Or Paste Image URL</label><input class="input" id="repImgUrl" type="url" value="${escapeAttr(d.imgUrl || '')}" placeholder="https://..." /></div>
+        </div>
+        <div class="img-preview-box ${pendingReportImageDataUrl ? 'show' : ''}" id="repImgPreviewBox">
+          <img id="repImgPreview" src="${escapeAttr(pendingReportImageDataUrl || '')}" alt="Evidence preview" />
+          <button type="button" class="btn btn-xs btn-danger" style="align-self:flex-end" onclick="clearPendingReportImage()">Remove Photo</button>
+        </div>
+        <div class="field"><label>Details &amp; Evidence</label><textarea class="textarea" id="repDesc" required placeholder="Describe what you witnessed, duration, lighting, audio, or readings...">${escapeHtml(d.desc || '')}</textarea></div>
+        <div style="font-size:11px;color:var(--text-2);line-height:1.4">By submitting, you confirm this pin obeys our <button type="button" class="link-btn" onclick="openTermsModal()">Terms of Use</button>.</div>
+        <button type="submit" class="btn btn-primary">${isEditing ? 'Save Pin Changes' : 'Publish Sighting to Live Map'}</button>
+      </form>
+    </div>
+  `);
+  validateReportCoordsLive();
+};
+
+pickCoordsForReport = function () {
+  reportFormDraft = captureReportFormDraft();
+  closeModal();
+  openMapView('all');
+  startMapPick((lat, lng) => openReportModal(lat, lng, true));
+};
+
+submitSighting = async function (e) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const cat = document.getElementById('repCategory').value;
+  const subType = cat === 'spirits' ? document.getElementById('repSubType').value : null;
+  const lat = parseFloat(document.getElementById('repLat').value);
+  const lng = parseFloat(document.getElementById('repLng').value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    showToast('❌ Invalid coordinates. Latitude must be -90..90 and Longitude -180..180.');
+    return;
+  }
+  const title = document.getElementById('repTitle').value.trim();
+  const location = document.getElementById('repLocation').value.trim();
+  const date = document.getElementById('repDate').value;
+  const desc = document.getElementById('repDesc').value.trim();
+  const uncatName = cat === 'uncatalogued' ? (document.getElementById('repUncatName').value.trim() || 'Unknown Anomaly') : null;
+  const imageUrl = pendingReportImageDataUrl || (document.getElementById('repImgUrl').value.trim() || null);
+  const wantsPulse = Boolean(document.getElementById('repProPulse')?.checked && canUserUseProPulse());
+  const pulseUntil = wantsPulse ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null;
+  const isEditing = Boolean(editingSightingId);
+
+  if (IS_LIVE) {
+    const payload = {
+      category: cat, sub_type: subType, uncat_name: uncatName,
+      title, location, lat, lng, sighting_date: date, description: desc,
+      image_url: imageUrl, pulse_until: pulseUntil
+    };
+    let error;
+    if (isEditing) {
+      ({ error } = await sb.from('sightings').update(payload).eq('id', editingSightingId));
+    } else {
+      ({ error } = await sb.from('sightings').insert({ ...payload, agent_id: state.currentUserId }));
+    }
+    if (error && String(error.message || '').includes('pulse_until')) {
+      delete payload.pulse_until;
+      if (isEditing) ({ error } = await sb.from('sightings').update(payload).eq('id', editingSightingId));
+      else ({ error } = await sb.from('sightings').insert({ ...payload, agent_id: state.currentUserId }));
+    }
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    if (isEditing) {
+      const idx = state.sightings.findIndex(x => x.id === editingSightingId);
+      if (idx >= 0) {
+        state.sightings[idx] = {
+          ...state.sightings[idx],
+          category: cat, subType, uncatName, title, location, lat, lng,
+          date, desc, imageUrl: imageUrl || '', pulseUntil
+        };
+      }
+    } else {
+      state.sightings.push({
+        id: 's_' + Date.now(), isArchival: false, era: 'Live',
+        category: cat, subType, uncatName, title, location, lat, lng,
+        date, agentId: state.currentUserId, upvotes: 1, desc,
+        imageUrl: imageUrl || '', pulseUntil
+      });
+    }
+    saveDemoState();
+  }
+
+  editingSightingId = null;
+  reportFormDraft = null;
+  pendingReportImageDataUrl = '';
+  closeModal();
+  showToast(isEditing ? `✏️ Updated "${title}"!` : `📍 Published "${title}" to the live map!`, true);
+  checkProgressionUnlocks();
+  renderAllUI();
+  openMapView(cat, { lat, lng, zoom: 9 }, subType);
+};
+
+// --- H. FULL CASE MODAL WITH LIVE COMMENTS + EDIT BUTTON ---
+openSightingCaseModal = function (sightingId, scrollToComments = false) {
+  const s = getSightingById(sightingId);
+  if (!s) return;
+  openCaseSightingId = sightingId;
+  const agent = getAgent(s.agentId);
+  const me = getMe();
+  const upvoted = isSightingUpvoted(s);
+  const color = getSightingColor(s);
+  const label = getSightingCategoryLabel(s);
+  const visualSrc = getSightingVisualSrc(s);
+  const fallbackSrc = getFallbackPlateUri(s);
+  const canEdit = !s.isArchival && me && (me.isAdmin || me.id === s.agentId);
+  const comments = getCommentsForSighting(s.id);
+  const triTarget = s.category === 'uncatalogued' && s.uncatName
+    ? `uncat:${s.uncatName}`
+    : (s.subType ? `${s.category}:${s.subType}` : s.category);
+
+  openModal(`
+    <div class="modal-head" style="border-top:3px solid ${color}">
+      <div style="min-width:0">
+        <div style="font-size:11px;font-weight:800;color:${color};text-transform:uppercase">${escapeHtml(label)} &bull; ${escapeHtml(s.caseCode || (s.isArchival ? 'ARCHIVAL RECORD' : 'LIVE REPORT'))}</div>
+        <div style="font-weight:850;font-size:16px">${escapeHtml(s.title)}</div>
+      </div>
+      <button class="btn btn-sm" onclick="openCaseSightingId=null;closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="case-hero">
+        <img src="${escapeAttr(visualSrc)}" alt="${escapeAttr(s.title)}" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+      </div>
+      ${s.imageCaption ? `<div class="case-caption">📷 ${escapeHtml(s.imageCaption)}</div>` : ''}
+      <div class="stat-bars">
+        <div class="mini-stat"><div class="mini-stat-lbl">Location &amp; Coordinates</div><div class="mini-stat-val" style="font-size:12.5px">📍 ${escapeHtml(s.location)}<br><span style="color:var(--text-2);font-weight:600">${Number(s.lat).toFixed(4)}, ${Number(s.lng).toFixed(4)}</span></div></div>
+        <div class="mini-stat"><div class="mini-stat-lbl">Date &amp; Evidence Type</div><div class="mini-stat-val" style="font-size:12.5px">${escapeHtml(s.date)}<br><span style="color:var(--text-2);font-weight:600">${escapeHtml(s.evidenceType || 'Field Observation')}</span></div></div>
+      </div>
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">Full Case Description &amp; Historical Account</div>
+        <div class="lore-box">${escapeHtml(s.desc)}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="upvote-btn ${upvoted ? 'upvoted' : ''}" onclick="toggleUpvote('${s.id}')">▲ Corroborate (${s.upvotes})</button>
+        <button class="btn btn-sm btn-primary" onclick="openCaseSightingId=null;closeModal();flyToSighting('${s.id}')">🗺️ Pin on Map</button>
+        ${canEdit ? `<button class="btn btn-sm btn-gold" onclick="openCaseSightingId=null;openEditSightingModal('${s.id}')">✏️ Edit Pin</button>` : ''}
+        <button class="btn btn-sm btn-gold" onclick="openTriangulateModal(null, '${escapeAttr(triTarget)}')">🎯 Triangulate</button>
+        <button class="btn btn-sm btn-danger" onclick="openPinReportModal('${s.id}')">🚩 Report</button>
+        ${!s.isArchival ? `<button class="btn btn-sm" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</button>` : ''}
+      </div>
+
+      <div class="comments-section" id="caseCommentsSection">
+        <div class="mini-stat-lbl">💬 Field Comments &amp; Discussion (${comments.length})</div>
+        <div class="comments-list">
+          ${comments.length === 0 ? `<div style="font-size:12px;color:var(--text-2);padding:6px 0">No comments yet. Share observations, corroborating details, or questions below.</div>` : comments.map(c => {
+            const author = getAgent(c.agentId);
+            const canDel = me && (me.isAdmin || me.id === c.agentId);
+            return `
+              <div class="comment-item">
+                <div class="comment-item-head">
+                  <div class="comment-item-author">
+                    ${renderAvatarHtml(author, 20)}
+                    <span class="agent-link" onclick="openAgentProfile('${author.id}')">${escapeHtml(author.handle)}</span>
+                    <span style="color:var(--text-2)">• ${escapeHtml(c.date)} ${escapeHtml(c.time)}</span>
+                  </div>
+                  ${canDel ? `<button class="btn btn-xs btn-danger" onclick="deleteSightingComment('${c.id}','${s.id}')">🗑️</button>` : ''}
+                </div>
+                <div class="comment-item-body">${escapeHtml(c.body)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <form class="comment-form" onsubmit="submitSightingComment(event, '${s.id}')">
+          <input class="input" id="sightingCommentInput" placeholder="Add a field comment or corroboration..." required />
+          <button type="submit" class="btn btn-sm btn-primary">Post</button>
+        </form>
+      </div>
+    </div>
+  `);
+
+  if (scrollToComments) {
+    setTimeout(() => document.getElementById('caseCommentsSection')?.scrollIntoView({ behavior: 'smooth' }), 80);
+  }
+};
+
+const _origCloseModal = closeModal;
+closeModal = function () {
+  openCaseSightingId = null;
+  _origCloseModal();
+};
+
+const _origRenderReportsView = renderReportsView;
+renderReportsView = function () {
+  _origRenderReportsView();
+  const gridEl = document.getElementById('reportsListGrid');
+  if (!gridEl) return;
+  const me = getMe();
+  gridEl.querySelectorAll('.record-card').forEach(card => {
+    const pinBtn = card.querySelector('button[onclick^="flyToSighting"]');
+    if (!pinBtn) return;
+    const match = pinBtn.getAttribute('onclick').match(/flyToSighting\('([^']+)'\)/);
+    if (!match) return;
+    const s = getSightingById(match[1]);
+    if (!s) return;
+    const actions = card.querySelector('.record-card-actions');
+    if (!actions) return;
+    const cCount = getCommentsForSighting(s.id).length;
+    const commentBtn = document.createElement('button');
+    commentBtn.className = 'btn btn-xs';
+    commentBtn.textContent = `💬 ${cCount}`;
+    commentBtn.onclick = () => openSightingCaseModal(s.id, true);
+    actions.insertBefore(commentBtn, actions.children[2] || null);
+    if (!s.isArchival && me && (me.isAdmin || me.id === s.agentId)) {
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-xs btn-gold';
+      editBtn.textContent = '✏️ Edit';
+      editBtn.onclick = () => openEditSightingModal(s.id);
+      actions.insertBefore(editBtn, actions.children[3] || null);
+    }
+  });
+};
+
+// --- I. UPGRADED SETTINGS MODAL (AUDIO, FULLSCREEN, DELETE ACCOUNT) ---
+openSettingsModal = function () {
+  const me = getMe();
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <div style="font-weight:850;font-size:16px">⚙️ App Settings &amp; Preferences</div>
+        <div style="font-size:12px;color:var(--text-2)">Account, sound effects, fullscreen, alerts &amp; deletion</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      ${me ? `
+        <div class="side-profile-card" onclick="openEditProfileModal()">
+          ${renderAvatarHtml(me, 44)}
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:14px">${escapeHtml(me.name)} (${escapeHtml(me.handle)})</div>
+            <div style="font-size:11.5px;color:#7dd3fc">Tap to change your Themed Profile Picture, Name &amp; Gear →</div>
+          </div>
+        </div>
+        <div class="switch-row">
+          <div><div style="font-size:13px;font-weight:700">🔒 Private Field Dossier</div><div style="font-size:11px;color:var(--text-2)">Require approval before others view your profile</div></div>
+          <div class="switch ${me.isPrivate ? 'on' : ''}" onclick="toggleMyPrivacy();openSettingsModal()"></div>
+        </div>
+      ` : `<button class="btn btn-gold" onclick="openAuthModal('signin')">🔐 Sign In or Create Field Account</button>`}
+
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🔊 Tactile Button Clicks</div><div style="font-size:11px;color:var(--text-2)">Subtle mechanical click feedback on taps</div></div>
+        <div class="switch ${soundPrefs.clicks ? 'on' : ''}" onclick="toggleSoundPref('clicks')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🦖 Eerie Startup Roar</div><div style="font-size:11px;color:var(--text-2)">Plays eerie roar when returning after 2+ hours</div></div>
+        <div class="switch ${soundPrefs.roar ? 'on' : ''}" onclick="toggleSoundPref('roar')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🐺 Growl Notification Alerts</div><div style="font-size:11px;color:var(--text-2)">Play beast growl on live incoming alerts</div></div>
+        <div class="switch ${soundPrefs.growl ? 'on' : ''}" onclick="toggleSoundPref('growl')"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="flex:1" onclick="CCAudio.playStartupRoar(true)">🔊 Test Roar</button>
+        <button class="btn btn-sm" style="flex:1" onclick="CCAudio.playGrowlAlert(true)">🐺 Test Growl</button>
+        <button class="btn btn-sm" style="flex:1" onclick="toggleFullscreenMode()">⛶ Fullscreen</button>
+      </div>
+
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">📍 Sighting Notifications</div><div style="font-size:11px;color:var(--text-2)">Live alerts for new map pins</div></div>
+        <div class="switch ${notifPrefs.sightings ? 'on' : ''}" onclick="toggleNotifPref('sightings');openSettingsModal()"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🧭 Hunting Party Alerts</div><div style="font-size:11px;color:var(--text-2)">Squad messages &amp; triangulated target zones</div></div>
+        <div class="switch ${notifPrefs.parties ? 'on' : ''}" onclick="toggleNotifPref('parties');openSettingsModal()"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">💬 Direct Message Alerts</div><div style="font-size:11px;color:var(--text-2)">Incoming 1-on-1 agent messages</div></div>
+        <div class="switch ${notifPrefs.dms ? 'on' : ''}" onclick="toggleNotifPref('dms');openSettingsModal()"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="flex:1" onclick="openTutorialModal(0)">🎓 Replay Tutorial</button>
+        <button class="btn" style="flex:1" onclick="openHelpHubModal('guide')">❓ Help &amp; Bugs</button>
+      </div>
+      <button class="btn" onclick="openTermsModal()">⚖️ Terms of Use, Copyright &amp; Anti-Doxxing Policy</button>
+
+      ${me ? `
+        <div class="danger-zone-box">
+          <div style="font-size:12px;font-weight:800;color:#fca5a5">⚠️ Account Controls</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${IS_LIVE ? `<button class="btn btn-sm" style="flex:1" onclick="signOutLive()">Sign Out</button>` : ''}
+            <button class="btn btn-sm btn-danger" style="flex:1" onclick="openDeleteAccountModal()">🗑️ Delete My Account</button>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `);
+};
+
+// --- J. FOREGROUND GROWL ON NOTIFICATIONS + FRIENDLY RATE-LIMIT MESSAGE ---
+const _origPushAlert = pushAlertNotification;
+pushAlertNotification = function (kind, title, body, url = '/?view=map') {
+  if (kind !== 'system' || title.includes('Test')) CCAudio.playGrowlAlert(false);
+  _origPushAlert(kind, title, body, url);
+};
+
+const _origHandleAuthSubmit = handleAuthSubmit;
+handleAuthSubmit = async function (e, mode) {
+  e.preventDefault();
+  if (mode === 'signup') {
+    const origToast = showToast;
+    showToast = (msg, isGold) => {
+      if (String(msg).toLowerCase().includes('rate limit')) {
+        origToast('⚠️ Email signup server is busy — please try again shortly (Admin: enable Custom SMTP in Supabase for high-volume signups).');
+      } else {
+        origToast(msg, isGold);
+      }
+    };
+    try {
+      await _origHandleAuthSubmit(e, mode);
+    } finally {
+      showToast = origToast;
+    }
+    return;
+  }
+  await _origHandleAuthSubmit(e, mode);
+};
+
+if (new URLSearchParams(window.location.search).get('action') === 'delete-account') {
+  setTimeout(() => openDeleteAccountModal(), 650);
+}
+
+CCAudio.initAudioHooks();
+initBackButtonNav();
+
 initPWAAndDeepLinks();
 bootApp();

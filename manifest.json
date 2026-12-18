@@ -1,12 +1,13 @@
 {
-  "id": "com.creaturecartography.atlas",
+  "id": "com.creaturecartography.app",
   "name": "Creature Cartography \u2014 Cryptid & Haunted Atlas",
   "short_name": "Creature Atlas",
   "description": "Global cryptid, folklore, and haunted location lexicon, field bestiary, live sighting atlas, and hunting party network.",
   "start_url": "/?source=pwa",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "display_override": [
+    "fullscreen",
     "standalone",
     "minimal-ui"
   ],

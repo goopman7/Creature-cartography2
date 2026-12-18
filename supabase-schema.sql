@@ -1253,3 +1253,81 @@ $$;
 
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- ============================================================================
+-- v6.5 ADDITIONS: EDITABLE SIGHTINGS, PRO PULSING PINS & SIGHTING COMMENTS
+-- ============================================================================
+
+-- 26. EDITABLE SIGHTINGS + PRO 24H PULSE BROADCAST
+alter table public.sightings add column if not exists updated_at timestamptz;
+alter table public.sightings add column if not exists pulse_until timestamptz;
+
+drop policy if exists "Authors or admins can update sightings" on public.sightings;
+create policy "Authors or admins can update sightings" on public.sightings
+  for update using (auth.uid() = agent_id or public.is_admin());
+
+-- Enforce Pro-only pulsing pins server-side (Basic users' pins stay static)
+create or replace function public.enforce_sighting_pulse_entitlement()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.updated_at := now();
+  end if;
+
+  if new.pulse_until is not null then
+    if auth.uid() is not null and not (public.is_active_pro() or public.is_admin()) then
+      new.pulse_until := null;
+    elsif new.pulse_until > now() + interval '24 hours' then
+      new.pulse_until := now() + interval '24 hours';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_sighting_pulse_entitlement on public.sightings;
+create trigger trg_enforce_sighting_pulse_entitlement
+  before insert or update on public.sightings
+  for each row execute function public.enforce_sighting_pulse_entitlement();
+
+-- 27. SIGHTING COMMENTS (LIVE & ARCHIVAL PINS)
+create table if not exists public.sighting_comments (
+  id uuid primary key default gen_random_uuid(),
+  sighting_id uuid references public.sightings(id) on delete cascade,
+  archival_sighting_id text,
+  agent_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now(),
+  check (sighting_id is not null or archival_sighting_id is not null)
+);
+
+alter table public.sighting_comments enable row level security;
+
+drop policy if exists "Sighting comments readable by everyone" on public.sighting_comments;
+create policy "Sighting comments readable by everyone" on public.sighting_comments
+  for select using (true);
+
+drop policy if exists "Active users can comment on sightings" on public.sighting_comments;
+create policy "Active users can comment on sightings" on public.sighting_comments
+  for insert with check (auth.uid() = agent_id and public.is_not_banned());
+
+drop policy if exists "Authors or admins delete sighting comments" on public.sighting_comments;
+create policy "Authors or admins delete sighting comments" on public.sighting_comments
+  for delete using (auth.uid() = agent_id or public.is_admin());
+
+create index if not exists idx_sighting_comments_live on public.sighting_comments (sighting_id, created_at asc);
+create index if not exists idx_sighting_comments_archival on public.sighting_comments (archival_sighting_id, created_at asc);
+
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.sighting_comments;
+  exception when duplicate_object then
+    null;
+  end;
+end $$;

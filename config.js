@@ -8,7 +8,7 @@
  */
 window.CC_CONFIG = {
   APP_NAME: 'Creature Cartography',
-  APP_VERSION: '6.4.0',
+  APP_VERSION: '6.5.0',
   COPYRIGHT_YEAR: '2026',
   SUPABASE_URL: 'https://ldaombfmsflnssbgfhtd.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_tGGUlTDuru71uX5mbcZMrg_LXKi0Hsi',

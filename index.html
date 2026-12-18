@@ -77,7 +77,18 @@
         <p>Explore documented sightings, inspect field dossiers, coordinate with Hunting Parties, and record your own investigations—open the <strong>☰ Menu</strong> anytime for your Field Journal, Reports Archive, DMs, Alerts, and Settings.</p>
       </section>
 
-      <section class="stats-strip" id="homeStatsStrip"></section>
+            <section class="stats-strip" id="homeStatsStrip"></section>
+
+      <section class="declassified-strip">
+        <div style="flex:1;min-width:220px">
+          <div style="font-size:10.5px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.06em">📂 2026 Declassified Archives Integrated</div>
+          <div style="font-size:13px;color:var(--text-1);margin-top:2px">Pentagon PURSUE UAP Releases 1–9, Skinwalker Ranch DIA/BAASS files, USDA Forest Service Bigfoot FOIA memos &amp; Dogman FOIA Audit.</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-primary" onclick="openLexiconDeclassified()">📖 Open Declassified Files</button>
+          <button class="btn btn-sm btn-gold" onclick="openMapView('sky')">🗺️ View Archive Pins</button>
+        </div>
+      </section>
 
       <div class="section-label">
         <span>Catalogued Dossiers &amp; Haunted Locations</span>
@@ -235,7 +246,7 @@
         </div>
         <div style="min-width:0">
           <div style="font-weight:800;font-size:14px">Field Menu</div>
-          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.4</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.5</div>
         </div>
       </div>
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
