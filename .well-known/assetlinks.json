@@ -1,19 +1,14 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.vercel.creature_cartography2.twa",
-        "sha256_cert_fingerprints": ["06:F0:06:FA:CE:DA:00:B3:B5:63:B6:4D:EB:5C:4A:66:56:13:B7:83:6F:10:06:50:E2:41:B0:B3:A7:8C:F2:CA"]
-      }
-    }]
 [
   {
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
       "package_name": "com.creaturecartography.app",
-      "sha256_cert_fingerprints":
-        ["1D:B4:3E:DA:0B:07:A5:B7:EC:DE:DC:E2:CA:DD:E9:2D:6F:EF:39:62:F6:7B:7E:00:2F:C0:DB:BE:D2:CC:5A:6A"]
+      "sha256_cert_fingerprints": [
+        "1D:B4:3E:DA:0B:07:A5:B7:EC:DE:DC:E2:CA:DD:E9:2D:6F:EF:39:62:F6:7B:7E:00:2F:C0:DB:BE:D2:CC:5A:6A",
+        "8C:6E:BE:5F:02:1B:C2:F5:53:EC:EE:06:AB:66:78:7D:F9:79:02:14:FE:36:85:28:3E:20:E8:97:D9:10:A3:D9",
+        "B4:E5:68:20:0B:79:35:7F:7F:70:F4:A2:C8:AE:8E:06:2E:D4:A2:AB:83:7B:06:BF:04:47:C2:57:75:5F:77:F0"
+      ]
     }
   }
 ]
