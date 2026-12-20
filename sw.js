@@ -1,8 +1,8 @@
 /* ============================================================================
- * CREATURE CARTOGRAPHY v6.5 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
+ * CREATURE CARTOGRAPHY v6.6 — SERVICE WORKER (PWA + PLAY STORE TWA + PUSH)
  * ============================================================================ */
-const CACHE_NAME = 'creature-cartography-v6.5-shell-1';
-const MEDIA_CACHE_NAME = 'creature-cartography-v6.1-media-1';
+const CACHE_NAME = 'creature-cartography-v6.6.2-shell-1';
+const MEDIA_CACHE_NAME = 'creature-cartography-v6.6-media-1';
 const MAX_CACHED_MEDIA = 120;
 
 const APP_SHELL = [

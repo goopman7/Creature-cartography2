@@ -127,10 +127,11 @@
       </div>
 
       <div class="lexicon-controls">
-        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary &amp; declassified files (e.g. PURSUE, Skinwalker, USFS, Dogman, Mothman, Fire, Iron)..." oninput="renderLexicon()" />
+        <input class="input" id="lexiconSearchInput" placeholder="Search bestiary &amp; declassified files (e.g. PURSUE, Skinwalker, USFS, Dogman, Mothman, Fire, Iron)..." oninput="debouncedRenderLexicon()" />
         <div class="lexicon-filter-chips" id="lexiconFilterChips"></div>
       </div>
 
+      <div id="lexiconMyQueueSlot"></div>
       <div class="lexicon-grid" id="lexiconGrid"></div>
     </div>
   </section>
@@ -153,7 +154,7 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="renderLogsView()" />
+          <input class="input" id="logsSearchInput" placeholder="Search your old logs by title, location, or notes..." oninput="debouncedRenderLogs()" />
           <select class="select" id="logsCategoryFilter" style="max-width:220px" onchange="renderLogsView()"></select>
         </div>
       </div>
@@ -180,8 +181,9 @@
 
       <div class="lexicon-controls">
         <div class="records-filter-row">
-          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="renderReportsView()" />
-          <select class="select" id="reportsCategoryFilter" style="max-width:220px" onchange="renderReportsView()"></select>
+          <input class="input" id="reportsSearchInput" placeholder="Filter reports by title, location, cryptid, or agent..." oninput="debouncedRenderReports()" />
+          <select class="select" id="reportsCategoryFilter" style="max-width:200px" onchange="renderReportsView()"></select>
+          <select class="select" id="reportsEvidenceFilter" style="max-width:200px" onchange="renderReportsView()"></select>
         </div>
       </div>
 
@@ -246,7 +248,7 @@
         </div>
         <div style="min-width:0">
           <div style="font-weight:800;font-size:14px">Field Menu</div>
-          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.5</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.6.2</div>
         </div>
       </div>
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>

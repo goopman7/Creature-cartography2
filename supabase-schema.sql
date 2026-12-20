@@ -1331,3 +1331,112 @@ begin
     null;
   end;
 end $$;
+-- ============================================================================
+-- v6.6 ADDITIONS: EVIDENCE TIERS, HUNTING PARTY FIELD BOARD & PRO EXPIRY META
+-- ============================================================================
+
+-- 28. EVIDENCE TIER TAGS ON SIGHTINGS
+alter table public.sightings
+  add column if not exists evidence_type text not null default 'Eyewitness';
+
+create index if not exists idx_sightings_evidence_type
+  on public.sightings (evidence_type);
+
+-- 29. HUNTING PARTY SHARED FIELD BOARD / CHECKLIST
+create table if not exists public.party_checklist (
+  id uuid primary key default gen_random_uuid(),
+  party_id uuid not null references public.hunting_parties(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  label text not null,
+  tag text not null default 'Objective',
+  is_done boolean not null default false,
+  done_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.party_checklist enable row level security;
+
+drop policy if exists "Party members or admins read field board" on public.party_checklist;
+create policy "Party members or admins read field board" on public.party_checklist
+  for select using (
+    public.is_party_member(party_id)
+    or public.is_party_leader(party_id)
+    or public.is_admin()
+  );
+
+drop policy if exists "Active party members add field board items" on public.party_checklist;
+create policy "Active party members add field board items" on public.party_checklist
+  for insert with check (
+    auth.uid() = author_id
+    and public.is_not_banned()
+    and (public.is_party_member(party_id) or public.is_party_leader(party_id) or public.is_admin())
+  );
+
+drop policy if exists "Active party members update field board items" on public.party_checklist;
+create policy "Active party members update field board items" on public.party_checklist
+  for update using (
+    public.is_not_banned()
+    and (public.is_party_member(party_id) or public.is_party_leader(party_id) or public.is_admin())
+  );
+
+drop policy if exists "Authors leaders or admins delete field board items" on public.party_checklist;
+create policy "Authors leaders or admins delete field board items" on public.party_checklist
+  for delete using (
+    auth.uid() = author_id
+    or public.is_party_leader(party_id)
+    or public.is_admin()
+  );
+
+create index if not exists idx_party_checklist_party_created
+  on public.party_checklist (party_id, created_at asc);
+
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.party_checklist;
+  exception when duplicate_object then
+    null;
+  end;
+end $$;
+
+-- 30. ENHANCED QUOTA CHECK (INCLUDES pro_expires_at FOR SETTINGS DISPLAY)
+create or replace function public.get_triangulation_quota()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.triangulation_quotas%rowtype;
+  v_used integer := 0;
+  v_pro boolean := false;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'logged_in', false, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false, 'pro_expires_at', null
+    );
+  end if;
+
+  select * into v_row from public.triangulation_quotas where user_id = v_uid;
+  if not found then
+    return jsonb_build_object(
+      'logged_in', true, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false, 'pro_expires_at', null
+    );
+  end if;
+
+  v_used := case when v_row.last_reset_date < current_date then 0 else v_row.daily_free_used end;
+  v_pro := v_row.is_pro and (v_row.pro_expires_at is null or v_row.pro_expires_at > now());
+
+  return jsonb_build_object(
+    'logged_in', true,
+    'free_limit', 3,
+    'free_remaining', greatest(0, 3 - v_used),
+    'paid_credits', greatest(0, v_row.paid_credits),
+    'is_pro', v_pro,
+    'pro_expires_at', case when v_pro then v_row.pro_expires_at else null end
+  );
+end;
+$$;
+
+grant execute on function public.get_triangulation_quota() to anon, authenticated;

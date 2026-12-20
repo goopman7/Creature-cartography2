@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v6 — DUAL-MODE APPLICATION ENGINE
+ * CREATURE CARTOGRAPHY v6.6 — DUAL-MODE APPLICATION ENGINE
  * ============================================================================
  * - Live Cloud Mode (Supabase) + Offline Demo Mode
  * - Slim Header + Slide-Out Side Menu (Settings, Logs, Reports, DMs, Alerts, Help, Terms)
@@ -13,6 +13,8 @@
 
 const {
   PARTY_ROLES,
+  EVIDENCE_TIERS = [],
+  PARTY_SKINS = [],
   AVATAR_PRESETS = [],
   PIN_REPORT_REASONS = [],
   CATEGORIES,
@@ -56,6 +58,8 @@ let state = {
   feedbackItems: [],
   feedbackUpvotedIds: [],
   communityLexicon: [],
+  comments: [],
+  partyChecklists: {},
   upvotedIds: [],
   archivalUpvotedIds: loadArchivalUpvotes(),
   accessGrants: {},
@@ -88,7 +92,14 @@ let dossierOpen = false;
 let pickingCoordsCallback = null;
 let activePartyTab = 'all';
 let activePartyChatId = null;
-let partyRosterExpanded = true;
+let partyRosterExpanded = false;
+let partyBoardExpanded = true;
+let selectedPartySkinDraft = 'default';
+let activeSettingsTab = 'general';
+let _refreshTimer = null;
+let _refreshInFlight = null;
+let _refreshQueued = false;
+let _markerRafId = null;
 let editingPartyMsgId = null;
 let activeDmAgentId = null;
 let activeAdminTab = 'flags';
@@ -181,6 +192,10 @@ function loadDemoState() {
           a.avatarPreset = (seed && seed.avatarPreset) || 'compass';
         }
       });
+      state.parties.forEach(p => {
+        if (!p.threadSkin) p.threadSkin = 'default';
+        if (!Array.isArray(p.checklist)) p.checklist = [];
+      });
       state.logs.forEach(l => {
         if (!Array.isArray(l.images)) l.images = l.imageUrl ? [l.imageUrl] : [];
       });
@@ -231,270 +246,339 @@ async function initSupabaseMode() {
   setupRealtime();
 }
 
+function scheduleSupabaseRefresh(delayMs = 280) {
+  if (!IS_LIVE) return;
+  if (_refreshTimer) clearTimeout(_refreshTimer);
+  _refreshTimer = setTimeout(() => {
+    _refreshTimer = null;
+    refreshFromSupabase();
+  }, delayMs);
+}
+
 async function refreshFromSupabase() {
   if (!IS_LIVE) return;
-  try {
-    const [
-      { data: profiles },
-      { data: sightings },
-      { data: upvotes },
-      { data: parties },
-      { data: members }
-    ] = await Promise.all([
-      sb.from('profiles').select('*'),
-      sb.from('sightings').select('*').order('created_at', { ascending: true }),
-      sb.from('sighting_upvotes').select('*'),
-      sb.from('hunting_parties').select('*').order('created_at', { ascending: false }),
-      sb.from('party_members').select('*')
-    ]);
-
-    const upvoteCounts = {};
-    const myUpvotes = [];
-    (upvotes || []).forEach(u => {
-      upvoteCounts[u.sighting_id] = (upvoteCounts[u.sighting_id] || 0) + 1;
-      if (state.currentUserId && u.user_id === state.currentUserId) myUpvotes.push(u.sighting_id);
-    });
-    state.upvotedIds = myUpvotes;
-
-    const liveAgents = (profiles || []).map(p => ({
-      id: p.id,
-      handle: p.handle,
-      name: p.display_name,
-      initials: p.initials || 'FA',
-      color: p.avatar_color || '#0284c7',
-      avatarPreset: p.avatar_preset || 'compass',
-      region: p.region || 'Unassigned Sector',
-      gear: p.gear || '',
-      bio: p.bio || '',
-      isPrivate: Boolean(p.is_private),
-      accessGranted: false,
-      equippedTitle: p.equipped_title || 'night_owl',
-      isAdmin: Boolean(p.is_admin),
-      isBanned: Boolean(p.is_banned),
-      banReason: p.ban_reason || '',
-      baseUpvotes: 0,
-      baseReports: 0,
-      baseUncatReports: 0,
-      baseLogs: p.total_logs || 0,
-      baseHours: Number(p.total_hours || 0)
-    }));
-
-    const archiveAgent = SEED_AGENTS.find(a => a.id === 'cc_archives');
-    state.agents = archiveAgent ? [...liveAgents, archiveAgent] : liveAgents;
-
-    state.sightings = (sightings || []).map(s => ({
-      id: s.id,
-      isArchival: false,
-      era: 'Live',
-      category: s.category,
-      subType: s.sub_type || undefined,
-      uncatName: s.uncat_name || undefined,
-      title: s.title,
-      location: s.location,
-      lat: s.lat,
-      lng: s.lng,
-      date: s.sighting_date,
-      agentId: s.agent_id,
-      upvotes: upvoteCounts[s.id] || 0,
-      desc: s.description,
-      imageUrl: s.image_url || ''
-    }));
-
-    const membersByParty = {};
-    const pendingByParty = {};
-    const bannedByParty = {};
-    const banReasonsByParty = {};
-    const rolesByParty = {};
-    (members || []).forEach(m => {
-      if (m.status === 'member') {
-        membersByParty[m.party_id] = membersByParty[m.party_id] || [];
-        membersByParty[m.party_id].push(m.agent_id);
-        rolesByParty[m.party_id] = rolesByParty[m.party_id] || {};
-        rolesByParty[m.party_id][m.agent_id] = m.role || 'Scout';
-      } else if (m.status === 'banned') {
-        bannedByParty[m.party_id] = bannedByParty[m.party_id] || [];
-        bannedByParty[m.party_id].push(m.agent_id);
-        banReasonsByParty[m.party_id] = banReasonsByParty[m.party_id] || {};
-        banReasonsByParty[m.party_id][m.agent_id] = m.ban_reason || '';
-      } else {
-        pendingByParty[m.party_id] = pendingByParty[m.party_id] || [];
-        pendingByParty[m.party_id].push(m.agent_id);
-      }
-    });
-
-    const oldMsgMap = {};
-    state.parties.forEach(p => { oldMsgMap[p.id] = p.messages || []; });
-
-    state.parties = (parties || []).map(p => {
-      const mList = membersByParty[p.id] || [];
-      if (p.leader_id && !mList.includes(p.leader_id)) mList.unshift(p.leader_id);
-      const rMap = rolesByParty[p.id] || {};
-      if (p.leader_id && !rMap[p.leader_id]) rMap[p.leader_id] = 'Leader';
-      return {
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        region: p.region,
-        lat: p.lat,
-        lng: p.lng,
-        leaderId: p.leader_id,
-        inviteOnly: Boolean(p.invite_only),
-        inviteCode: p.invite_code || '',
-        pinnedTopic: p.pinned_topic || '',
-        members: mList,
-        memberRoles: rMap,
-        pendingRequests: pendingByParty[p.id] || [],
-        bannedMembers: bannedByParty[p.id] || [],
-        banReasons: banReasonsByParty[p.id] || {},
-        desc: p.description,
-        messages: oldMsgMap[p.id] || []
-      };
-    });
-
-    if (activePartyChatId && state.currentUserId) {
-      const curParty = state.parties.find(x => x.id === activePartyChatId);
-      const meObj = state.agents.find(a => a.id === state.currentUserId);
-      const isMeAdmin = Boolean(meObj && meObj.isAdmin);
-      if (curParty && !isMeAdmin && curParty.leaderId !== state.currentUserId && !curParty.members.includes(state.currentUserId)) {
-        const wasBanned = (curParty.bannedMembers || []).includes(state.currentUserId);
-        activePartyChatId = null;
-        showToast(wasBanned ? `⛔ You were banned from "${curParty.name}".` : `You are no longer in "${curParty.name}".`);
-      }
-    }
-
-    if (state.currentUserId) {
-      const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }] = await Promise.all([
-        sb.from('field_logs').select('*').eq('agent_id', state.currentUserId).order('created_at', { ascending: true }),
-        sb.from('direct_messages').select('*').or(`sender_id.eq.${state.currentUserId},recipient_id.eq.${state.currentUserId}`).order('created_at', { ascending: true }),
-        sb.from('profile_access_requests').select('*').eq('requester_id', state.currentUserId),
-        sb.from('profile_access_requests').select('*').eq('target_agent_id', state.currentUserId).eq('status', 'pending'),
-        sb.from('sighting_flags').select('*').order('created_at', { ascending: false })
+  if (_refreshInFlight) {
+    _refreshQueued = true;
+    return _refreshInFlight;
+  }
+  _refreshInFlight = (async () => {
+    try {
+      const [
+        { data: profiles },
+        { data: sightings },
+        { data: upvotes },
+        { data: parties },
+        { data: members },
+        commentRes,
+        checklistRes,
+        quotaRes
+      ] = await Promise.all([
+        sb.from('profiles').select('*'),
+        sb.from('sightings').select('*').order('created_at', { ascending: true }),
+        sb.from('sighting_upvotes').select('*'),
+        sb.from('hunting_parties').select('*').order('created_at', { ascending: false }),
+        sb.from('party_members').select('*'),
+        sb.from('sighting_comments').select('*').order('created_at', { ascending: true }).then(r => r, e => ({ data: null, error: e })),
+        sb.from('party_checklist').select('*').order('created_at', { ascending: true }).then(r => r, e => ({ data: null, error: e })),
+        state.currentUserId ? sb.rpc('get_triangulation_quota').then(r => r, e => ({ data: null, error: e })) : Promise.resolve({ data: null })
       ]);
 
-      state.logs = (logs || []).map(l => {
-        const imgs = Array.isArray(l.images) && l.images.length ? l.images : (l.image_url ? [l.image_url] : []);
+      const upvoteCounts = {};
+      const myUpvotes = [];
+      (upvotes || []).forEach(u => {
+        upvoteCounts[u.sighting_id] = (upvoteCounts[u.sighting_id] || 0) + 1;
+        if (state.currentUserId && u.user_id === state.currentUserId) myUpvotes.push(u.sighting_id);
+      });
+      state.upvotedIds = myUpvotes;
+
+      const liveAgents = (profiles || []).map(p => ({
+        id: p.id,
+        handle: p.handle,
+        name: p.display_name,
+        initials: p.initials || 'FA',
+        color: p.avatar_color || '#0284c7',
+        avatarPreset: p.avatar_preset || 'compass',
+        region: p.region || 'Unassigned Sector',
+        gear: p.gear || '',
+        bio: p.bio || '',
+        isPrivate: Boolean(p.is_private),
+        accessGranted: false,
+        equippedTitle: p.equipped_title || 'night_owl',
+        isAdmin: Boolean(p.is_admin),
+        isBanned: Boolean(p.is_banned),
+        banReason: p.ban_reason || '',
+        baseUpvotes: 0,
+        baseReports: 0,
+        baseUncatReports: 0,
+        baseLogs: p.total_logs || 0,
+        baseHours: Number(p.total_hours || 0)
+      }));
+
+      const archiveAgent = SEED_AGENTS.find(a => a.id === 'cc_archives');
+      state.agents = archiveAgent ? [...liveAgents, archiveAgent] : liveAgents;
+
+      state.sightings = (sightings || []).map(s => ({
+        id: s.id,
+        isArchival: false,
+        era: 'Live',
+        category: s.category,
+        subType: s.sub_type || undefined,
+        uncatName: s.uncat_name || undefined,
+        evidenceType: s.evidence_type || 'Eyewitness',
+        title: s.title,
+        location: s.location,
+        lat: s.lat,
+        lng: s.lng,
+        date: s.sighting_date,
+        agentId: s.agent_id,
+        upvotes: upvoteCounts[s.id] || 0,
+        desc: s.description,
+        imageUrl: s.image_url || '',
+        pulseUntil: s.pulse_until || null,
+        updatedAt: s.updated_at || null
+      }));
+
+      if (commentRes && !commentRes.error && commentRes.data) {
+        state.comments = commentRes.data.map(c => ({
+          id: c.id,
+          sightingId: c.sighting_id || c.archival_sighting_id,
+          agentId: c.agent_id,
+          body: c.body,
+          time: formatTs(c.created_at),
+          date: (c.created_at || '').slice(0, 10)
+        }));
+      }
+
+      const checklistByParty = {};
+      if (checklistRes && !checklistRes.error && checklistRes.data) {
+        checklistRes.data.forEach(item => {
+          checklistByParty[item.party_id] = checklistByParty[item.party_id] || [];
+          checklistByParty[item.party_id].push({
+            id: item.id,
+            partyId: item.party_id,
+            authorId: item.author_id,
+            label: item.label,
+            tag: item.tag || 'Objective',
+            isDone: Boolean(item.is_done),
+            doneBy: item.done_by || null
+          });
+        });
+      }
+
+      if (quotaRes && quotaRes.data && typeof syncQuotaFromServer === 'function') {
+        syncQuotaFromServer(quotaRes.data);
+      }
+
+      const membersByParty = {};
+      const pendingByParty = {};
+      const bannedByParty = {};
+      const banReasonsByParty = {};
+      const rolesByParty = {};
+      (members || []).forEach(m => {
+        if (m.status === 'member') {
+          membersByParty[m.party_id] = membersByParty[m.party_id] || [];
+          membersByParty[m.party_id].push(m.agent_id);
+          rolesByParty[m.party_id] = rolesByParty[m.party_id] || {};
+          rolesByParty[m.party_id][m.agent_id] = m.role || 'Scout';
+        } else if (m.status === 'banned') {
+          bannedByParty[m.party_id] = bannedByParty[m.party_id] || [];
+          bannedByParty[m.party_id].push(m.agent_id);
+          banReasonsByParty[m.party_id] = banReasonsByParty[m.party_id] || {};
+          banReasonsByParty[m.party_id][m.agent_id] = m.ban_reason || '';
+        } else {
+          pendingByParty[m.party_id] = pendingByParty[m.party_id] || [];
+          pendingByParty[m.party_id].push(m.agent_id);
+        }
+      });
+
+      const oldMsgMap = {};
+      const oldChecklistMap = {};
+      state.parties.forEach(p => {
+        oldMsgMap[p.id] = p.messages || [];
+        oldChecklistMap[p.id] = p.checklist || [];
+      });
+
+      state.parties = (parties || []).map(p => {
+        const mList = membersByParty[p.id] || [];
+        if (p.leader_id && !mList.includes(p.leader_id)) mList.unshift(p.leader_id);
+        const rMap = rolesByParty[p.id] || {};
+        if (p.leader_id && !rMap[p.leader_id]) rMap[p.leader_id] = 'Leader';
         return {
-          id: l.id,
-          title: l.title,
-          category: l.category,
-          location: l.location,
-          date: l.log_date,
-          hours: Number(l.hours),
-          notes: l.notes,
-          images: imgs
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          region: p.region,
+          lat: p.lat,
+          lng: p.lng,
+          leaderId: p.leader_id,
+          inviteOnly: Boolean(p.invite_only),
+          inviteCode: p.invite_code || '',
+          pinnedTopic: p.pinned_topic || '',
+          threadSkin: p.thread_skin || 'default',
+          members: mList,
+          memberRoles: rMap,
+          pendingRequests: pendingByParty[p.id] || [],
+          bannedMembers: bannedByParty[p.id] || [],
+          banReasons: banReasonsByParty[p.id] || {},
+          checklist: checklistByParty[p.id] || oldChecklistMap[p.id] || [],
+          desc: p.description,
+          messages: oldMsgMap[p.id] || []
         };
       });
 
-      const dmMap = {};
-      (dms || []).forEach(m => {
-        const otherId = m.sender_id === state.currentUserId ? m.recipient_id : m.sender_id;
-        if (!dmMap[otherId]) dmMap[otherId] = { unread: 0, messages: [] };
-        if (m.recipient_id === state.currentUserId && !m.is_read) dmMap[otherId].unread += 1;
-        dmMap[otherId].messages.push({
-          id: m.id,
-          from: m.sender_id,
-          time: formatTs(m.created_at),
-          text: m.body,
-          imageUrl: m.image_url || '',
-          logRef: m.log_ref || null,
-          coords: m.coord_lat != null ? { lat: m.coord_lat, lng: m.coord_lng, label: m.coord_label || 'Waypoint' } : null
-        });
-      });
-      state.dms = dmMap;
-
-      state.accessGrants = {};
-      (outReqs || []).forEach(r => { state.accessGrants[r.target_agent_id] = r.status; });
-      state.incomingAccessReqs = (inReqs || []).map(r => ({ requesterId: r.requester_id, status: r.status }));
-
-      state.flags = (flags || []).map(f => ({
-        id: f.id,
-        sightingId: f.sighting_id || f.archival_sighting_id || '',
-        reasonCategory: f.reason_category || 'Reported Pin',
-        reporterId: f.reporter_id,
-        reason: f.reason,
-        date: (f.created_at || '').slice(0, 10)
-      }));
-
-      if (activePartyChatId) await loadPartyMessagesLive(activePartyChatId);
-    } else {
-      state.logs = [];
-      state.dms = {};
-      state.flags = [];
-      state.incomingAccessReqs = [];
-    }
-
-    // Live Feedback, Suggestion Voting & Community Lexicon
-    try {
-      const [
-        { data: fbRows, error: fbErr },
-        { data: fbVotes },
-        { data: commLex, error: lexErr }
-      ] = await Promise.all([
-        sb.from('feedback_items').select('*').order('created_at', { ascending: false }),
-        sb.from('feedback_upvotes').select('*'),
-        sb.from('community_lexicon').select('*').order('created_at', { ascending: false })
-      ]);
-
-      if (!fbErr && fbRows) {
-        const fbCounts = {};
-        const myFbVotes = [];
-        (fbVotes || []).forEach(v => {
-          fbCounts[v.feedback_id] = (fbCounts[v.feedback_id] || 0) + 1;
-          if (state.currentUserId && v.user_id === state.currentUserId) myFbVotes.push(v.feedback_id);
-        });
-        state.feedbackUpvotedIds = myFbVotes;
-        state.feedbackItems = fbRows.map(r => ({
-          id: r.id,
-          userId: r.user_id,
-          kind: r.kind,
-          category: r.category || 'General',
-          severity: r.severity || 'Normal',
-          title: r.title,
-          description: r.description,
-          deviceInfo: r.device_info || '',
-          status: r.status || (r.kind === 'bug' ? 'open' : 'submitted'),
-          adminResponse: r.admin_response || '',
-          upvotes: fbCounts[r.id] || 0,
-          date: (r.created_at || '').slice(0, 10)
-        }));
+      if (activePartyChatId && state.currentUserId) {
+        const curParty = state.parties.find(x => x.id === activePartyChatId);
+        const meObj = state.agents.find(a => a.id === state.currentUserId);
+        const isMeAdmin = Boolean(meObj && meObj.isAdmin);
+        if (curParty && !isMeAdmin && curParty.leaderId !== state.currentUserId && !curParty.members.includes(state.currentUserId)) {
+          const wasBanned = (curParty.bannedMembers || []).includes(state.currentUserId);
+          activePartyChatId = null;
+          showToast(wasBanned ? `⛔ You were banned from "${curParty.name}".` : `You are no longer in "${curParty.name}".`);
+        }
       }
 
-      if (!lexErr && commLex) {
-        state.communityLexicon = commLex.map(l => ({
-          id: l.id,
-          authorId: l.author_id,
-          name: l.name,
-          subtitle: l.subtitle,
-          group: l.entry_group || 'Community Lore',
-          category: l.category || 'uncatalogued',
-          matchQuery: l.match_query || l.name,
-          color: l.color || '#38bdf8',
-          threat: l.threat || 'Moderate',
-          region: l.region || 'Global',
-          era: l.era || 'Historical & Modern',
-          etymology: l.etymology || '',
-          morphology: l.morphology || '',
-          summary: l.summary,
-          lore: l.lore,
-          strengths: Array.isArray(l.strengths) ? l.strengths : [],
-          warnings: Array.isArray(l.warnings) ? l.warnings : [],
-          weaknesses: Array.isArray(l.weaknesses) ? l.weaknesses : [],
-          imageUrl: l.image_url || '',
-          imageCaption: l.image_caption || '',
-          status: l.status || 'pending',
-          isCommunity: true,
-          date: (l.created_at || '').slice(0, 10)
-        }));
-      }
-    } catch (v5Err) {
-      console.warn('Optional community tables sync skipped:', v5Err);
-    }
+      if (state.currentUserId) {
+        const [{ data: logs }, { data: dms }, { data: outReqs }, { data: inReqs }, { data: flags }] = await Promise.all([
+          sb.from('field_logs').select('*').eq('agent_id', state.currentUserId).order('created_at', { ascending: true }),
+          sb.from('direct_messages').select('*').or(`sender_id.eq.${state.currentUserId},recipient_id.eq.${state.currentUserId}`).order('created_at', { ascending: true }),
+          sb.from('profile_access_requests').select('*').eq('requester_id', state.currentUserId),
+          sb.from('profile_access_requests').select('*').eq('target_agent_id', state.currentUserId).eq('status', 'pending'),
+          sb.from('sighting_flags').select('*').order('created_at', { ascending: false })
+        ]);
 
-    renderAllUI();
-  } catch (err) {
-    console.error('Supabase sync error:', err);
-    showToast('⚠️ Could not reach Supabase. Check config.js and run supabase-schema.sql.');
-  }
+        state.logs = (logs || []).map(l => {
+          const imgs = Array.isArray(l.images) && l.images.length ? l.images : (l.image_url ? [l.image_url] : []);
+          return {
+            id: l.id,
+            title: l.title,
+            category: l.category,
+            location: l.location,
+            date: l.log_date,
+            hours: Number(l.hours),
+            notes: l.notes,
+            images: imgs
+          };
+        });
+
+        const dmMap = {};
+        (dms || []).forEach(m => {
+          const otherId = m.sender_id === state.currentUserId ? m.recipient_id : m.sender_id;
+          if (!dmMap[otherId]) dmMap[otherId] = { unread: 0, messages: [] };
+          if (m.recipient_id === state.currentUserId && !m.is_read) dmMap[otherId].unread += 1;
+          dmMap[otherId].messages.push({
+            id: m.id,
+            from: m.sender_id,
+            time: formatTs(m.created_at),
+            text: m.body,
+            imageUrl: m.image_url || '',
+            logRef: m.log_ref || null,
+            coords: m.coord_lat != null ? { lat: m.coord_lat, lng: m.coord_lng, label: m.coord_label || 'Waypoint' } : null
+          });
+        });
+        state.dms = dmMap;
+
+        state.accessGrants = {};
+        (outReqs || []).forEach(r => { state.accessGrants[r.target_agent_id] = r.status; });
+        state.incomingAccessReqs = (inReqs || []).map(r => ({ requesterId: r.requester_id, status: r.status }));
+
+        state.flags = (flags || []).map(f => ({
+          id: f.id,
+          sightingId: f.sighting_id || f.archival_sighting_id || '',
+          reasonCategory: f.reason_category || 'Reported Pin',
+          reporterId: f.reporter_id,
+          reason: f.reason,
+          date: (f.created_at || '').slice(0, 10)
+        }));
+
+        if (activePartyChatId) await loadPartyMessagesLive(activePartyChatId);
+      } else {
+        state.logs = [];
+        state.dms = {};
+        state.flags = [];
+        state.incomingAccessReqs = [];
+        if (typeof resetQuotaForGuest === 'function') resetQuotaForGuest();
+      }
+
+      // Live Feedback, Suggestion Voting & Community Lexicon
+      try {
+        const [
+          { data: fbRows, error: fbErr },
+          { data: fbVotes },
+          { data: commLex, error: lexErr }
+        ] = await Promise.all([
+          sb.from('feedback_items').select('*').order('created_at', { ascending: false }),
+          sb.from('feedback_upvotes').select('*'),
+          sb.from('community_lexicon').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (!fbErr && fbRows) {
+          const fbCounts = {};
+          const myFbVotes = [];
+          (fbVotes || []).forEach(v => {
+            fbCounts[v.feedback_id] = (fbCounts[v.feedback_id] || 0) + 1;
+            if (state.currentUserId && v.user_id === state.currentUserId) myFbVotes.push(v.feedback_id);
+          });
+          state.feedbackUpvotedIds = myFbVotes;
+          state.feedbackItems = fbRows.map(r => ({
+            id: r.id,
+            userId: r.user_id,
+            kind: r.kind,
+            category: r.category || 'General',
+            severity: r.severity || 'Normal',
+            title: r.title,
+            description: r.description,
+            deviceInfo: r.device_info || '',
+            status: r.status || (r.kind === 'bug' ? 'open' : 'submitted'),
+            adminResponse: r.admin_response || '',
+            upvotes: fbCounts[r.id] || 0,
+            date: (r.created_at || '').slice(0, 10)
+          }));
+        }
+
+        if (!lexErr && commLex) {
+          state.communityLexicon = commLex.map(l => ({
+            id: l.id,
+            authorId: l.author_id,
+            name: l.name,
+            subtitle: l.subtitle,
+            group: l.entry_group || 'Community Lore',
+            category: l.category || 'uncatalogued',
+            matchQuery: l.match_query || l.name,
+            color: l.color || '#38bdf8',
+            threat: l.threat || 'Moderate',
+            region: l.region || 'Global',
+            era: l.era || 'Historical & Modern',
+            etymology: l.etymology || '',
+            morphology: l.morphology || '',
+            summary: l.summary,
+            lore: l.lore,
+            strengths: Array.isArray(l.strengths) ? l.strengths : [],
+            warnings: Array.isArray(l.warnings) ? l.warnings : [],
+            weaknesses: Array.isArray(l.weaknesses) ? l.weaknesses : [],
+            imageUrl: l.image_url || '',
+            imageCaption: l.image_caption || '',
+            status: l.status || 'pending',
+            isCommunity: true,
+            date: (l.created_at || '').slice(0, 10)
+          }));
+        }
+      } catch (v5Err) {
+        console.warn('Optional community tables sync skipped:', v5Err);
+      }
+
+      renderAllUI();
+    } catch (err) {
+      console.error('Supabase sync error:', err);
+      showToast('⚠️ Could not reach Supabase. Check config.js and run supabase-schema.sql.');
+    } finally {
+      _refreshInFlight = null;
+      if (_refreshQueued) {
+        _refreshQueued = false;
+        scheduleSupabaseRefresh(180);
+      }
+    }
+  })();
+  return _refreshInFlight;
 }
 
 async function loadPartyMessagesLive(partyId) {
@@ -523,17 +607,19 @@ function setupRealtime() {
   if (!IS_LIVE) return;
   if (realtimeChannel) sb.removeChannel(realtimeChannel);
   realtimeChannel = sb
-    .channel('cc-live-feed-v6')
+    .channel('cc-live-feed-v66')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sightings' }, (payload) => {
       if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
         const msg = `"${payload.new.title}" logged in ${payload.new.location}`;
         showToast(`📡 Live map updated: ${msg}`);
         pushAlertNotification('sightings', '📍 New Anomaly Sighting', msg, `/?view=map`);
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(260);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_upvotes' }, () => scheduleSupabaseRefresh(260))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_flags' }, () => scheduleSupabaseRefresh(300))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_comments' }, () => scheduleSupabaseRefresh(220))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_checklist' }, () => scheduleSupabaseRefresh(220))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'party_messages' }, async (payload) => {
       const pid = (payload.new && payload.new.party_id) || (payload.old && payload.old.party_id);
       if (payload.eventType === 'INSERT' && payload.new && payload.new.agent_id !== state.currentUserId) {
@@ -559,20 +645,20 @@ function setupRealtime() {
         const sender = getAgent(payload.new.sender_id);
         pushAlertNotification('dms', `💬 DM from ${sender.handle}`, payload.new.body || 'New direct message', `/?dm=${sender.id}`);
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(220);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'hunting_parties' }, () => scheduleSupabaseRefresh(280))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'party_members' }, () => scheduleSupabaseRefresh(280))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_items' }, (payload) => {
       const me = getMe();
       if (me && me.isAdmin && payload.eventType === 'INSERT' && payload.new && payload.new.user_id !== state.currentUserId) {
         const label = payload.new.kind === 'bug' ? '🐛 New Bug Report' : '💡 New Community Suggestion';
         pushAlertNotification('system', label, payload.new.title || 'New feedback item', '/');
       }
-      refreshFromSupabase();
+      scheduleSupabaseRefresh(350);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => refreshFromSupabase())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => refreshFromSupabase())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => scheduleSupabaseRefresh(350))
     .subscribe();
 }
 
@@ -656,6 +742,28 @@ function compressImageFile(file, maxW = 800, quality = 0.78) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+async function uploadCompressedImage(file, folder = 'uploads', maxW = 880, quality = 0.78) {
+  const dataUrl = await compressImageFile(file, maxW, quality);
+  if (!IS_LIVE || !state.currentUserId) return dataUrl;
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const uid = state.currentUserId;
+    const rand = Math.random().toString(36).slice(2, 8);
+    const path = `${folder}/${uid}/${Date.now()}_${rand}.jpg`;
+    const { error } = await sb.storage.from('cc-media').upload(path, blob, {
+      contentType: 'image/jpeg',
+      cacheControl: '31536000',
+      upsert: false
+    });
+    if (error) return dataUrl;
+    const { data } = sb.storage.from('cc-media').getPublicUrl(path);
+    return (data && data.publicUrl) ? data.publicUrl : dataUrl;
+  } catch (e) {
+    return dataUrl;
+  }
 }
 
 function openImageLightbox(src, caption = '') {
@@ -880,19 +988,23 @@ function getAdminAttentionCount() {
 
 function renderAllUI() {
   renderHeaderUI();
-  renderHome();
-  if (map) {
+  if (activeView === 'home') {
+    renderHome();
+  } else if (activeView === 'map' && map) {
     populateMapCategorySelect();
     renderMapMarkers(false);
     if (dossierOpen) renderDossier();
+  } else if (activeView === 'lexicon') {
+    renderLexicon();
+  } else if (activeView === 'logs') {
+    renderLogsView();
+  } else if (activeView === 'reports') {
+    renderReportsView();
   }
-  if (document.getElementById('sideMenuDrawer') && document.getElementById('sideMenuDrawer').classList.contains('open')) renderSideMenu();
-  if (document.getElementById('partiesDrawer').classList.contains('open')) renderPartiesDrawer();
-  if (document.getElementById('dmDrawer').classList.contains('open')) renderDmDrawer();
-  if (document.getElementById('notifDrawer') && document.getElementById('notifDrawer').classList.contains('open')) renderNotifDrawer();
-  if (activeView === 'lexicon') renderLexicon();
-  if (activeView === 'logs') renderLogsView();
-  if (activeView === 'reports') renderReportsView();
+  if (document.getElementById('sideMenuDrawer')?.classList.contains('open')) renderSideMenu();
+  if (document.getElementById('partiesDrawer')?.classList.contains('open')) renderPartiesDrawer();
+  if (document.getElementById('dmDrawer')?.classList.contains('open')) renderDmDrawer();
+  if (document.getElementById('notifDrawer')?.classList.contains('open')) renderNotifDrawer();
 }
 
 function renderHeaderUI() {
@@ -1137,6 +1249,7 @@ async function handleAuthSubmit(e, mode) {
 async function signOutLive() {
   if (!IS_LIVE) return;
   await sb.auth.signOut();
+  if (typeof resetQuotaForGuest === 'function') resetQuotaForGuest();
   closeModal();
   showToast('Signed out.');
 }
@@ -1733,7 +1846,7 @@ function renderDossierSightingRow(s) {
 
   return `
     <div class="sighting-item" onclick="flyToSighting('${s.id}')">
-      <img class="sighting-thumb" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
+      <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumbSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallbackSrc)}'" />
       <div class="sighting-item-body">
         <div class="sighting-item-top">
           <div class="sighting-item-title">${escapeHtml(s.title)}</div>
@@ -1741,6 +1854,7 @@ function renderDossierSightingRow(s) {
         </div>
         <div class="sighting-item-meta">
           <span class="era-badge ${eraClass}">${eraLabel}</span>
+          ${typeof renderEvidenceBadgeHtml === 'function' ? renderEvidenceBadgeHtml(s) : ''}
           ${subTag}${uncatTag}
           <span>📍 ${escapeHtml(s.location)}</span>
           <span>&bull; ${s.date}</span>
@@ -1772,7 +1886,7 @@ function registerLinkedLogCard(logRef) {
   const thumb = (Array.isArray(logRef.images) && logRef.images[0]) || logRef.imageUrl || '';
   return `
     <div class="linked-log-card" onclick="openLinkedLogPreview('${key}')">
-      ${thumb ? `<img class="linked-log-thumb" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
+      ${thumb ? `<img class="linked-log-thumb" loading="lazy" decoding="async" src="${escapeAttr(thumb)}" alt="Log photo" />` : `<div class="linked-log-thumb" style="display:grid;place-items:center;background:var(--bg-0);font-size:20px">📓</div>`}
       <div class="linked-log-info">
         <div class="linked-log-eyebrow">📓 Linked Field Log &bull; ${escapeHtml(logRef.hours || 0)}h</div>
         <div class="linked-log-title">${escapeHtml(logRef.title || 'Field Investigation Log')}</div>
@@ -1809,7 +1923,7 @@ function openLinkedLogPreview(cacheKey) {
         <div>
           <div class="mini-stat-lbl" style="margin-bottom:6px">Attached Journal Photos (${imgs.length})</div>
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" style="width:110px;height:86px" src="${escapeAttr(src)}" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         </div>
       ` : ''}
@@ -1821,7 +1935,7 @@ async function handlePartyChatPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingPartyPhotoDataUrl = await compressImageFile(file, 760, 0.76);
+    pendingPartyPhotoDataUrl = await uploadCompressedImage(file, 'party', 820, 0.76);
     renderPartiesDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -2108,7 +2222,7 @@ function renderPartiesDrawer() {
                 ` : `
                   ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
                 `}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', '${escapeAttr(a.handle)} in ${escapeAttr(party.name)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
                 ${!isEditing ? `
@@ -2696,7 +2810,7 @@ async function handleDmPhotoSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingDmPhotoDataUrl = await compressImageFile(file, 760, 0.76);
+    pendingDmPhotoDataUrl = await uploadCompressedImage(file, 'dm', 820, 0.76);
     renderDmDrawer();
   } catch (e) {
     showToast('❌ Could not load image file.');
@@ -2772,7 +2886,7 @@ function renderDmDrawer(searchQuery = '') {
               <div class="chat-msg ${mine ? 'mine' : ''}">
                 <div class="chat-msg-head"><span class="agent-link" onclick="openAgentProfile('${sender.id}')">${escapeHtml(sender.handle)}</span><span style="color:var(--text-2)">• ${m.time}</span></div>
                 ${m.text ? `<div class="chat-msg-body">${escapeHtml(m.text)}</div>` : ''}
-                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
+                ${m.imageUrl ? `<div class="chat-img-wrap" onclick="openImageLightbox('${escapeAttr(m.imageUrl)}', 'Shared by ${escapeAttr(sender.handle)}')"><img loading="lazy" decoding="async" src="${escapeAttr(m.imageUrl)}" alt="Shared DM photo" /></div>` : ''}
                 ${m.logRef ? registerLinkedLogCard(m.logRef) : ''}
                 ${m.coords ? `<div class="coord-pill ${(m.coords.label || '').includes('TRIANGULATED') ? 'tri-pill' : ''}" onclick="flyToCoords(${m.coords.lat},${m.coords.lng},'${escapeAttr(m.coords.label)}')">${(m.coords.label || '').includes('TRIANGULATED') ? '🎯' : '📍'} ${escapeHtml(m.coords.label)} (${m.coords.lat}, ${m.coords.lng})</div>` : ''}
               </div>
@@ -2965,7 +3079,7 @@ function openAgentProfile(agentId) {
       <div style="display:flex;align-items:center;gap:11px">
         ${renderAvatarHtml(agent, 44)}
         <div>
-          <div style="font-weight:800;font-size:16px">${escapeHtml(agent.name)} <span style="color:#7dd3fc;font-size:13px">${escapeHtml(agent.handle)}</span> ${agent.isBanned ? '<span class="badge-pill" style="color:#fca5a5">BANNED</span>' : ''}</div>
+          <div style="font-weight:800;font-size:16px">${escapeHtml(agent.name)} <span style="color:#7dd3fc;font-size:13px">${escapeHtml(agent.handle)}</span> ${(isMe && isUserProOrAdmin()) ? '<span class="pro-pulse-badge">✦ PRO</span>' : ''} ${agent.isBanned ? '<span class="badge-pill" style="color:#fca5a5">BANNED</span>' : ''}</div>
           <div style="font-size:12px;color:var(--gold);font-weight:700">${stats.rank.badge} ${stats.rank.name} &bull; "${getEquippedTitleName(agentId)}"</div>
         </div>
       </div>
@@ -3488,7 +3602,7 @@ function renderLogsView() {
         <div class="record-card-notes">${escapeHtml(l.notes)}</div>
         ${imgs.length ? `
           <div class="record-photos-row">
-            ${imgs.map(src => `<img class="record-photo-thumb" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
+            ${imgs.map(src => `<img class="record-photo-thumb" loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="Journal photo" onclick="openImageLightbox('${escapeAttr(src)}', '${escapeAttr(l.title)}')" />`).join('')}
           </div>
         ` : ''}
         <div class="record-card-actions">
@@ -3510,7 +3624,7 @@ async function handleLogPhotoUpload(input) {
       break;
     }
     try {
-      const dataUrl = await compressImageFile(file, 760, 0.76);
+      const dataUrl = await uploadCompressedImage(file, 'journal', 860, 0.76);
       pendingLogImages.push(dataUrl);
     } catch (e) {}
   }
@@ -3763,7 +3877,7 @@ function renderReportsView() {
     return `
       <article class="record-card">
         <div style="display:flex;gap:11px;align-items:flex-start">
-          <img class="sighting-thumb" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img class="sighting-thumb" loading="lazy" decoding="async" style="width:78px;height:78px" src="${escapeAttr(thumb)}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div style="flex:1;min-width:0">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
               <span style="font-size:10.5px;font-weight:800;color:${color};text-transform:uppercase">${escapeHtml(label)}</span>
@@ -3804,7 +3918,7 @@ async function handleReportImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingReportImageDataUrl = await compressImageFile(file, 760, 0.78);
+    pendingReportImageDataUrl = await uploadCompressedImage(file, 'sightings', 920, 0.78);
     const preview = document.getElementById('repImgPreview');
     const box = document.getElementById('repImgPreviewBox');
     if (preview && box) { preview.src = pendingReportImageDataUrl; box.classList.add('show'); }
@@ -4463,7 +4577,7 @@ function renderLexicon() {
     return `
       <article class="lex-card" style="--entity-color:${it.color}" onclick="openLexiconDetail('${it.id}')">
         <div class="lex-card-media">
-          <img src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
+          <img loading="lazy" decoding="async" src="${escapeAttr(src)}" alt="${escapeAttr(it.name)}" onerror="this.onerror=null;this.src='${escapeAttr(fallback)}'" />
           <div class="lex-card-media-overlay">
             <span class="cc-popup-cat-pill" style="--cat-color:${it.color};align-self:flex-start">${escapeHtml(it.group)}</span>
             <span style="font-size:10.5px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">Threat: ${escapeHtml(it.threat)}</span>
@@ -4526,7 +4640,7 @@ function openLexiconDetail(itemId) {
           <div style="display:flex;flex-direction:column;gap:7px">
             ${related.slice(0, 8).map(r => `
               <div class="sighting-item" onclick="closeModal();flyToSighting('${r.id}')">
-                <img class="sighting-thumb" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
+                <img class="sighting-thumb" loading="lazy" decoding="async" src="${escapeAttr(getSightingVisualSrc(r))}" alt="" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackPlateUri(r))}'" />
                 <div class="sighting-item-body">
                   <div class="sighting-item-title">${escapeHtml(r.title)}</div>
                   <div class="sighting-item-meta">📍 ${escapeHtml(r.location)} &bull; ${escapeHtml(r.date)}</div>
@@ -5100,7 +5214,11 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.4 — 2026 Declassified Archives Integration</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.6.2 — 152 Global Sightings, 10 New Bestiary Dossiers, Pro &amp; Credits Hub &amp; Speed Boost</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Added transparent Pro &amp; Credits hub inside App Settings (with Google Play Billing &amp; 3 free daily triangulations), Evidence Tier tags &amp; filters, Hunting Party shared Field Board checklists &amp; thread skins, Uncatalogued-to-Lore Queue shortcuts, cloud image storage, and coalesced real-time sync.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.4 — 2026 Declassified Archives Integration</strong><span class="status-chip shipped">Shipped</span></div>
         <div style="font-size:12px;color:var(--text-2)">Added dedicated Declassified Archives lexicon filter &amp; 7 verified map pins covering Pentagon PURSUE UAP Releases 7–9, unsealed Skinwalker Ranch DIA AAWSAP/BAASS records, USDA Forest Service Bigfoot FOIA memos, and the Dogman FOIA fact-check audit.</div>
       </div>
       <div class="roadmap-item">
@@ -5260,7 +5378,7 @@ async function handleLexiconImageFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   try {
-    pendingLexiconImageDataUrl = await compressImageFile(file, 760, 0.78);
+    pendingLexiconImageDataUrl = await uploadCompressedImage(file, 'lexicon', 880, 0.78);
     const prev = document.getElementById('lexImgPreview');
     const box = document.getElementById('lexImgPreviewBox');
     if (prev && box) { prev.src = pendingLexiconImageDataUrl; box.classList.add('show'); }
@@ -5756,70 +5874,7 @@ renderAllUI = function () {
   }
 };
 
-const _origRefreshFromSupabase = refreshFromSupabase;
-refreshFromSupabase = async function () {
-  await _origRefreshFromSupabase();
-  if (!IS_LIVE) return;
-  try {
-    const [
-      { data: sExtra },
-      { data: commentRows, error: cErr },
-      quotaRes
-    ] = await Promise.all([
-      sb.from('sightings').select('id, pulse_until, updated_at'),
-      sb.from('sighting_comments').select('*').order('created_at', { ascending: true }),
-      state.currentUserId ? sb.rpc('get_triangulation_quota') : Promise.resolve({ data: null })
-    ]);
-
-    if (sExtra) {
-      const extraMap = {};
-      sExtra.forEach(r => { extraMap[r.id] = r; });
-      state.sightings.forEach(s => {
-        if (extraMap[s.id]) {
-          s.pulseUntil = extraMap[s.id].pulse_until || null;
-          s.updatedAt = extraMap[s.id].updated_at || null;
-        }
-      });
-    }
-
-    if (!cErr && commentRows) {
-      state.comments = commentRows.map(c => ({
-        id: c.id,
-        sightingId: c.sighting_id || c.archival_sighting_id,
-        agentId: c.agent_id,
-        body: c.body,
-        time: formatTs(c.created_at),
-        date: (c.created_at || '').slice(0, 10)
-      }));
-    }
-
-    userIsPro = Boolean(quotaRes && quotaRes.data && quotaRes.data.is_pro);
-
-    if (map) renderMapMarkers(false);
-    if (activeView === 'reports') renderReportsView();
-    if (openCaseSightingId && document.getElementById('modalBackdrop')?.classList.contains('open')) {
-      openSightingCaseModal(openCaseSightingId, false);
-    }
-  } catch (e) {
-    console.warn('v6.5 sync skipped (run latest supabase-schema.sql):', e);
-  }
-};
-
-// Dedicated realtime channel for sighting_comments (avoids post-subscribe .on() error)
-const _origSetupRealtime = setupRealtime;
-setupRealtime = function () {
-  _origSetupRealtime();
-  if (!IS_LIVE) return;
-  try {
-    if (realtimeCommentsChannel) sb.removeChannel(realtimeCommentsChannel);
-    realtimeCommentsChannel = sb
-      .channel('cc-live-comments-v65')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sighting_comments' }, () => {
-        refreshFromSupabase();
-      })
-      .subscribe();
-  } catch (e) {}
-};
+// (v6.6: pulse_until, evidence_type, comments, party_checklist & quota unified inside primary refreshFromSupabase & setupRealtime)
 
 // --- E. SIGHTING COMMENTS ACTIONS ---
 async function submitSightingComment(e, sightingId) {
@@ -6540,6 +6595,1189 @@ handleAuthSubmit = async function (e, mode) {
 if (new URLSearchParams(window.location.search).get('action') === 'delete-account') {
   setTimeout(() => openDeleteAccountModal(), 650);
 }
+
+
+// ============================================================================
+// 19. CREATURE CARTOGRAPHY v6.6 COMMUNITY, PREMIUM SETTINGS & OPTIMIZATION ENGINE
+//     - Fair, Transparent Pro & Credits Hub under App Settings (Play Billing Ready)
+//     - Live 3/Day Free Triangulation Quota + Optional Pro/Credits Enforcement
+//     - Hunting Party Thread Skins + Shared Field Board Checklist + Color Crew Roles
+//     - Evidence Tier Tags & Reports Archive Filter
+//     - Uncatalogued -> Lore Queue One-Tap Proposal + My Submissions Status
+//     - Debounced Search & RAF-Coalesced Map Rendering
+// ============================================================================
+
+const DEMO_QUOTA_KEY = 'creature_cartography_v66_demo_quota';
+const PLAY_BILLING_METHOD = 'https://play.google.com/billing';
+
+let quotaState = {
+  logged_in: false,
+  free_limit: (CONFIG.BILLING && CONFIG.BILLING.FREE_DAILY_TRIANGULATIONS) || 3,
+  free_remaining: (CONFIG.BILLING && CONFIG.BILLING.FREE_DAILY_TRIANGULATIONS) || 3,
+  paid_credits: 0,
+  is_pro: false,
+  pro_expires_at: null
+};
+
+let playDigitalGoodsService = null;
+let playProductDetailsMap = {};
+let playBillingStatus = 'checking'; // checking | ready | unavailable
+
+// --- A. DEBOUNCED SEARCH HELPERS ---
+function debounce(fn, wait = 140) {
+  let t = null;
+  return (...args) => {
+    if (t) clearTimeout(t);
+    t = setTimeout(() => { t = null; fn(...args); }, wait);
+  };
+}
+
+const debouncedRenderLexicon = debounce(() => renderLexicon(), 140);
+const debouncedRenderLogs = debounce(() => renderLogsView(), 140);
+const debouncedRenderReports = debounce(() => renderReportsView(), 140);
+
+// RAF-coalesced marker re-renders when fitBounds is false (eliminates mobile scroll/filter jank)
+const _v65RenderMapMarkers = renderMapMarkers;
+renderMapMarkers = function (fitBounds = false) {
+  if (fitBounds) {
+    if (_markerRafId) { cancelAnimationFrame(_markerRafId); _markerRafId = null; }
+    _v65RenderMapMarkers(true);
+    return;
+  }
+  if (_markerRafId) return;
+  _markerRafId = requestAnimationFrame(() => {
+    _markerRafId = null;
+    _v65RenderMapMarkers(false);
+  });
+};
+
+// --- B. QUOTA SYNC & GOOGLE PLAY BILLING (DIGITAL GOODS + PAYMENT REQUEST API) ---
+function loadDemoQuota() {
+  const limit = (CONFIG.BILLING && CONFIG.BILLING.FREE_DAILY_TRIANGULATIONS) || 3;
+  const today = todayIso();
+  try {
+    const raw = localStorage.getItem(DEMO_QUOTA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const usedToday = parsed.date === today ? (parsed.used || 0) : 0;
+      quotaState = {
+        logged_in: true,
+        free_limit: limit,
+        free_remaining: Math.max(0, limit - usedToday),
+        paid_credits: Math.max(0, parsed.paid_credits || 0),
+        is_pro: Boolean(parsed.is_pro),
+        pro_expires_at: parsed.pro_expires_at || null
+      };
+      userIsPro = quotaState.is_pro;
+      return;
+    }
+  } catch (e) {}
+  quotaState = { logged_in: true, free_limit: limit, free_remaining: limit, paid_credits: 0, is_pro: false, pro_expires_at: null };
+  userIsPro = false;
+}
+
+function saveDemoQuota() {
+  if (IS_LIVE) return;
+  try {
+    const used = Math.max(0, quotaState.free_limit - quotaState.free_remaining);
+    localStorage.setItem(DEMO_QUOTA_KEY, JSON.stringify({
+      date: todayIso(),
+      used,
+      paid_credits: quotaState.paid_credits,
+      is_pro: quotaState.is_pro,
+      pro_expires_at: quotaState.pro_expires_at
+    }));
+  } catch (e) {}
+}
+
+function syncQuotaFromServer(data) {
+  if (!data) return;
+  quotaState = {
+    logged_in: Boolean(data.logged_in),
+    free_limit: Number(data.free_limit || 3),
+    free_remaining: Math.max(0, Number(data.free_remaining ?? 3)),
+    paid_credits: Math.max(0, Number(data.paid_credits || 0)),
+    is_pro: Boolean(data.is_pro),
+    pro_expires_at: data.pro_expires_at || null
+  };
+  userIsPro = quotaState.is_pro;
+}
+
+function resetQuotaForGuest() {
+  const limit = (CONFIG.BILLING && CONFIG.BILLING.FREE_DAILY_TRIANGULATIONS) || 3;
+  quotaState = { logged_in: false, free_limit: limit, free_remaining: limit, paid_credits: 0, is_pro: false, pro_expires_at: null };
+  userIsPro = false;
+}
+
+function isUserProOrAdmin() {
+  const me = getMe();
+  return Boolean(quotaState.is_pro || userIsPro || (me && me.isAdmin));
+}
+
+function getBillingProducts() {
+  const base = (CONFIG.BILLING && Array.isArray(CONFIG.BILLING.PRODUCTS)) ? CONFIG.BILLING.PRODUCTS : [];
+  return base.map(p => {
+    const live = playProductDetailsMap[p.sku];
+    let displayPrice = p.defaultPrice;
+    if (live && live.price && live.price.value && live.price.currency) {
+      try {
+        const formatted = new Intl.NumberFormat(navigator.language || 'en-US', {
+          style: 'currency',
+          currency: live.price.currency
+        }).format(Number(live.price.value));
+        displayPrice = p.type === 'subs' ? `${formatted} / mo` : formatted;
+      } catch (e) {
+        displayPrice = `${live.price.currency} ${live.price.value}`;
+      }
+    }
+    return {
+      ...p,
+      displayTitle: (live && live.title) ? live.title : p.title,
+      displayPrice,
+      fromPlayStore: Boolean(live)
+    };
+  });
+}
+
+async function initPlayBilling() {
+  if (!('getDigitalGoodsService' in window)) {
+    playBillingStatus = 'unavailable';
+    return;
+  }
+  try {
+    const service = await window.getDigitalGoodsService(PLAY_BILLING_METHOD);
+    if (!service) {
+      playBillingStatus = 'unavailable';
+      return;
+    }
+    playDigitalGoodsService = service;
+    playBillingStatus = 'ready';
+    const skus = ((CONFIG.BILLING && CONFIG.BILLING.PRODUCTS) || []).map(p => p.sku);
+    if (skus.length && typeof service.getDetails === 'function') {
+      const details = await service.getDetails(skus);
+      (details || []).forEach(item => {
+        if (item && item.itemId) playProductDetailsMap[item.itemId] = item;
+      });
+    }
+  } catch (e) {
+    playBillingStatus = 'unavailable';
+  }
+}
+
+async function verifyPurchaseWithServer(productId, purchaseToken) {
+  const endpoint = CONFIG.BILLING && CONFIG.BILLING.VERIFY_ENDPOINT;
+  if (!endpoint || !IS_LIVE) return { ok: false, error: 'Server verification endpoint not configured.' };
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session || !session.access_token) return { ok: false, error: 'Please sign in first.' };
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`
+    },
+    body: JSON.stringify({ productId, purchaseToken })
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: json.error || `Server error (${res.status})` };
+  return { ok: true, data: json };
+}
+
+async function purchasePlayProduct(sku) {
+  if (!requireSignedInActive()) return;
+  const prod = getBillingProducts().find(p => p.sku === sku);
+  if (!prod) return;
+
+  // Offline Demo Mode preview
+  if (!IS_LIVE) {
+    if (prod.isPro) {
+      quotaState.is_pro = true;
+      quotaState.pro_expires_at = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
+      userIsPro = true;
+    } else if (prod.credits > 0) {
+      quotaState.paid_credits += prod.credits;
+    }
+    saveDemoQuota();
+    showToast(`✅ Demo Preview: Activated "${prod.title}"!`, true);
+    renderAllUI();
+    openSettingsModal('premium');
+    return;
+  }
+
+  // Live Google Play Billing inside Android TWA
+  if (playDigitalGoodsService && 'PaymentRequest' in window) {
+    try {
+      const methodData = [{ supportedMethods: PLAY_BILLING_METHOD, data: { sku } }];
+      const request = new PaymentRequest(methodData);
+      const response = await request.show();
+      const { purchaseToken } = response.details || {};
+      await response.complete('success');
+
+      if (!purchaseToken) {
+        showToast('⚠️ Play Store did not return a purchase token. Try Restore Purchases.');
+        return;
+      }
+
+      showToast('⏳ Verifying Google Play purchase...');
+      const verified = await verifyPurchaseWithServer(sku, purchaseToken);
+      if (!verified.ok) {
+        showToast(`⚠️ Purchase received, waiting on server verification: ${verified.error}`);
+        return;
+      }
+
+      await refreshFromSupabase();
+      showToast(`✦ Thank you! "${prod.title}" is now active on your account.`, true);
+      openSettingsModal('premium');
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        showToast('Checkout canceled — no charge was made.');
+        return;
+      }
+      showToast('⚠️ Google Play checkout could not start: ' + (err && err.message ? err.message : 'Ensure you installed from Google Play.'));
+      return;
+    }
+  }
+
+  // Standard Web Browser Fallback (honest & transparent)
+  showToast('📱 In-app purchases are handled securely through the Google Play Android app. Your free tier & 3 daily triangulations work everywhere!');
+}
+
+async function restorePlayPurchases() {
+  if (!requireSignedInActive()) return;
+  if (!IS_LIVE) {
+    loadDemoQuota();
+    showToast('🔄 Synced Demo membership status.');
+    openSettingsModal('premium');
+    return;
+  }
+  try {
+    let restoredCount = 0;
+    if (playDigitalGoodsService && typeof playDigitalGoodsService.listPurchases === 'function') {
+      const purchases = await playDigitalGoodsService.listPurchases();
+      for (const p of (purchases || [])) {
+        if (p && p.itemId && p.purchaseToken) {
+          const res = await verifyPurchaseWithServer(p.itemId, p.purchaseToken);
+          if (res.ok) restoredCount++;
+        }
+      }
+    }
+    await refreshFromSupabase();
+    showToast(restoredCount > 0 ? `✅ Restored ${restoredCount} Google Play purchase${restoredCount > 1 ? 's' : ''}!` : '✅ Account membership & credits synced with cloud.', true);
+    openSettingsModal('premium');
+  } catch (e) {
+    showToast('⚠️ Could not check Play Store purchases right now.');
+  }
+}
+
+function openPlaySubscriptions() {
+  const pkg = (CONFIG.BILLING && CONFIG.BILLING.PLAY_PACKAGE_NAME) || 'com.creaturecartography.app';
+  const url = `https://play.google.com/store/account/subscriptions?package=${encodeURIComponent(pkg)}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function consumeTriangulationQuota() {
+  if (!requireSignedInActive()) return { allowed: false, reason: 'login_required' };
+  const me = getMe();
+  if (me && me.isAdmin) return { allowed: true, source: 'admin' };
+
+  if (IS_LIVE) {
+    const { data, error } = await sb.rpc('consume_triangulation_run');
+    if (error) {
+      // Graceful fallback if RPC not deployed yet
+      return { allowed: true, source: 'fallback' };
+    }
+    syncQuotaFromServer(data);
+    return data || { allowed: false, reason: 'limit_reached' };
+  }
+
+  // Demo Mode local quota enforcement
+  if (quotaState.is_pro) return { allowed: true, source: 'pro' };
+  if (quotaState.free_remaining > 0) {
+    quotaState.free_remaining -= 1;
+    saveDemoQuota();
+    return { allowed: true, source: 'free' };
+  }
+  if (quotaState.paid_credits > 0) {
+    quotaState.paid_credits -= 1;
+    saveDemoQuota();
+    return { allowed: true, source: 'paid_credit' };
+  }
+  return { allowed: false, reason: 'limit_reached' };
+}
+
+function showQuotaExhaustedModal() {
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(245,158,11,0.22), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">🎯 Daily Free Triangulations Used (3 / 3)</div>
+        <div style="font-size:12px;color:var(--text-2)">Your 3 free runs reset automatically at midnight UTC</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="free-promise-box">
+        <strong>Everything else stays 100% free:</strong> browsing the global map, dossiers, reporting sightings, Field Journal, Hunting Parties, and DMs never require payment.
+      </div>
+      <p style="font-size:13px;color:var(--text-1);line-height:1.5">
+        Want to run more triangulations today? You can wait for tomorrow's 3 free runs, grab a low-cost one-time credit pack (never expires), or unlock unlimited runs with the optional <strong>Pro Field Pass</strong> inside App Settings.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="flex:1" onclick="closeModal()">Wait Until Reset</button>
+        <button class="btn btn-gold" style="flex:1" onclick="openSettingsModal('premium')">✦ View Pro &amp; Credits</button>
+      </div>
+    </div>
+  `);
+}
+
+// --- C. EVIDENCE TIER HELPERS ---
+function getEvidenceTierObj(rawType) {
+  const tiers = EVIDENCE_TIERS.length ? EVIDENCE_TIERS : [
+    { id: 'Eyewitness', label: 'Eyewitness', icon: '👁️', color: '#38bdf8' },
+    { id: 'Audio/Photo', label: 'Audio / Photo', icon: '📷', color: '#22c55e' },
+    { id: 'Track/Trace', label: 'Track / Trace', icon: '🐾', color: '#f59e0b' },
+    { id: 'Historical/Declassified', label: 'Historical / Declassified', icon: '📂', color: '#a855f7' }
+  ];
+  const val = String(rawType || '').trim();
+  const exact = tiers.find(t => t.id.toLowerCase() === val.toLowerCase());
+  if (exact) return exact;
+
+  const low = val.toLowerCase();
+  if (/declass|foia|archival|archive|historic|chronicle|registry|memo|press|clipping|folklore/.test(low)) {
+    return tiers.find(t => t.id === 'Historical/Declassified') || tiers[3];
+  }
+  if (/photo|film|cctv|video|audio|acoustic|thermal|flir|optical|night-vision|plate|capture|low-light/.test(low)) {
+    return tiers.find(t => t.id === 'Audio/Photo') || tiers[1];
+  }
+  if (/track|cast|sonar|hydrophone|emf|rf|geomagnetic|physical|sketch|dispatch|marine|expedition/.test(low)) {
+    return tiers.find(t => t.id === 'Track/Trace') || tiers[2];
+  }
+  return tiers[0];
+}
+
+function renderEvidenceBadgeHtml(s) {
+  const tier = getEvidenceTierObj(s && s.evidenceType);
+  return `<span class="evidence-chip" style="--ev-color:${tier.color}">${tier.icon} ${escapeHtml(tier.label)}</span>`;
+}
+
+// --- D. CREW ROLE COLORS, PARTY THREAD SKINS & SHARED FIELD BOARD ---
+const PARTY_ROLE_COLORS = {
+  Leader: '#fbbf24',
+  'Field Lead': '#f97316',
+  Triangulator: '#38bdf8',
+  Archivist: '#c084fc',
+  Scout: '#4ade80',
+  Tracker: '#22c55e',
+  Comms: '#06b6d4',
+  Guard: '#ef4444',
+  Recon: '#eab308'
+};
+
+function renderRolePill(role) {
+  const col = PARTY_ROLE_COLORS[role] || '#94a3b8';
+  return `<span class="role-pill" style="--role-color:${col}">${escapeHtml(role)}</span>`;
+}
+
+function clearPartyDrawerSkin() {
+  const drawer = document.getElementById('partiesDrawer');
+  if (!drawer) return;
+  Array.from(drawer.classList).forEach(cls => {
+    if (cls.startsWith('party-skin-')) drawer.classList.remove(cls);
+  });
+}
+
+function applyPartyDrawerSkin(skinId) {
+  clearPartyDrawerSkin();
+  if (!skinId || skinId === 'default') return;
+  const drawer = document.getElementById('partiesDrawer');
+  if (drawer) drawer.classList.add(`party-skin-${skinId}`);
+}
+
+const _v65CloseAllDrawers = closeAllDrawers;
+closeAllDrawers = function () {
+  clearPartyDrawerSkin();
+  _v65CloseAllDrawers();
+};
+
+function renderSkinPickerHtml(selectedId, onSelectFnName) {
+  const hasPro = isUserProOrAdmin();
+  const skins = PARTY_SKINS.length ? PARTY_SKINS : [
+    { id: 'default', name: 'Atlas Slate', tag: 'Free', proOnly: false, swatch: 'linear-gradient(135deg,#0d131c,#1b2738)' }
+  ];
+  return `
+    <div class="skin-picker-grid">
+      ${skins.map(sk => {
+        const locked = sk.proOnly && !hasPro;
+        const selected = selectedId === sk.id;
+        return `
+          <button type="button" class="skin-option ${selected ? 'selected' : ''} ${locked ? 'locked' : ''}" onclick="${onSelectFnName}('${sk.id}')">
+            <span class="skin-swatch" style="background:${sk.swatch}"></span>
+            <span style="flex:1;min-width:0">
+              <span style="display:block;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(sk.name)}</span>
+              <span class="skin-tag ${sk.proOnly ? 'pro' : 'free'}">${locked ? '🔒 Pro' : sk.tag}</span>
+            </span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function selectPartySkinDraft(skinId) {
+  const sk = PARTY_SKINS.find(x => x.id === skinId);
+  if (sk && sk.proOnly && !isUserProOrAdmin()) {
+    showToast('✦ Custom Hunting Party Skins are a Pro perk — view them in App Settings → Pro & Credits!', true);
+    return;
+  }
+  selectedPartySkinDraft = skinId;
+  const wrap = document.getElementById('partySkinPickerWrap');
+  if (wrap) wrap.innerHTML = renderSkinPickerHtml(selectedPartySkinDraft, 'selectPartySkinDraft');
+}
+
+function togglePartyBoardPanel() {
+  partyBoardExpanded = !partyBoardExpanded;
+  renderPartiesDrawer();
+}
+
+async function addPartyChecklistItem(e, partyId) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const inp = document.getElementById('partyBoardInput');
+  const tagSel = document.getElementById('partyBoardTag');
+  const label = (inp?.value || '').trim();
+  const tag = (tagSel?.value || 'Objective');
+  if (!label) return;
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('party_checklist').insert({
+      party_id: partyId,
+      author_id: state.currentUserId,
+      label,
+      tag,
+      is_done: false
+    });
+    if (error) {
+      showToast('⚠️ Run the v6.6 supabase-schema.sql in Supabase to enable shared Field Boards.');
+      return;
+    }
+    if (inp) inp.value = '';
+    await refreshFromSupabase();
+  } else {
+    const p = state.parties.find(x => x.id === partyId);
+    if (p) {
+      p.checklist = p.checklist || [];
+      p.checklist.push({ id: 'ck_' + Date.now(), authorId: state.currentUserId, label, tag, isDone: false });
+      saveDemoState();
+    }
+    if (inp) inp.value = '';
+    renderPartiesDrawer();
+  }
+}
+
+async function togglePartyChecklistItem(partyId, itemId) {
+  if (!requireSignedInActive()) return;
+  const p = state.parties.find(x => x.id === partyId);
+  const item = p && (p.checklist || []).find(x => x.id === itemId);
+  if (!item) return;
+  const nextDone = !item.isDone;
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('party_checklist').update({
+      is_done: nextDone,
+      done_by: nextDone ? state.currentUserId : null
+    }).eq('id', itemId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    item.isDone = nextDone;
+    saveDemoState();
+    renderPartiesDrawer();
+  }
+}
+
+async function deletePartyChecklistItem(partyId, itemId) {
+  if (!requireSignedInActive()) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('party_checklist').delete().eq('id', itemId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    const p = state.parties.find(x => x.id === partyId);
+    if (p) p.checklist = (p.checklist || []).filter(x => x.id !== itemId);
+    saveDemoState();
+    renderPartiesDrawer();
+  }
+}
+
+// --- E. UPGRADED SIDE MENU (PREMIUM STATUS INDICATOR) ---
+const _v65RenderSideMenu = renderSideMenu;
+renderSideMenu = function () {
+  _v65RenderSideMenu();
+  const el = document.getElementById('sideMenuContent');
+  if (!el) return;
+  const settingsBtn = el.querySelector('button[onclick*="openSettingsModal"]');
+  if (settingsBtn && !settingsBtn.querySelector('.pro-tier-badge')) {
+    const badge = document.createElement('span');
+    const isPro = isUserProOrAdmin();
+    badge.className = `pro-tier-badge ${isPro ? 'active' : ''}`;
+    badge.style.fontSize = '9.5px';
+    badge.style.padding = '2px 7px';
+    badge.textContent = isPro ? '✦ PRO' : 'Pro / Credits';
+    settingsBtn.appendChild(badge);
+  }
+};
+
+// --- F. UPGRADED APP SETTINGS MODAL (GENERAL & AUDIO | PRO & CREDITS) ---
+openSettingsModal = function (tab = null) {
+  if (tab) activeSettingsTab = tab;
+  const me = getMe();
+  const isPro = isUserProOrAdmin();
+  const expText = quotaState.pro_expires_at ? `Active through ${String(quotaState.pro_expires_at).slice(0, 10)}` : (me && me.isAdmin ? 'Admin Pro Access Active' : 'Active Subscription');
+  const products = getBillingProducts();
+
+  let tabBody = '';
+
+  if (activeSettingsTab === 'premium') {
+    const platformNote = !IS_LIVE
+      ? '🧪 <strong>Demo Preview Mode:</strong> Tapping a plan below lets you test Pro perks &amp; credit balances locally without charging anything.'
+      : playBillingStatus === 'ready'
+        ? '✅ <strong>Google Play Billing Connected:</strong> Purchases are processed securely by Google Play. Subscriptions can be canceled anytime in Play Store.'
+        : '📱 <strong>Play Store Billing Info:</strong> To complete purchases or manage subscriptions, open Creature Cartography from the Google Play Android app. Your free access and 3 daily triangulations work on every device.';
+
+    tabBody = `
+      <div class="pro-status-hero">
+        <div class="pro-status-top">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.06em">Membership &amp; Field Credits</div>
+            <div style="font-size:16px;font-weight:850;margin-top:2px">${isPro ? '✦ Pro Field Investigator' : '🧭 Free Field Agent'}</div>
+            ${isPro ? `<div style="font-size:11px;color:#fde68a;margin-top:2px">${escapeHtml(expText)}</div>` : `<div style="font-size:11px;color:var(--text-2);margin-top:2px">Full Atlas access + ${quotaState.free_limit} free triangulations daily</div>`}
+          </div>
+          <span class="pro-tier-badge ${isPro ? 'active' : ''}">${isPro ? '✦ PRO ACTIVE' : 'FREE TIER'}</span>
+        </div>
+        <div class="tri-metrics-grid">
+          <div class="tri-metric">
+            <div class="tri-metric-val">${isPro ? '∞' : `${quotaState.free_remaining}/${quotaState.free_limit}`}</div>
+            <div class="tri-metric-lbl">Free Today</div>
+          </div>
+          <div class="tri-metric">
+            <div class="tri-metric-val">${quotaState.paid_credits}</div>
+            <div class="tri-metric-lbl">Paid Credits</div>
+          </div>
+          <div class="tri-metric">
+            <div class="tri-metric-val">${isPro ? '6 / 6' : '1 / 6'}</div>
+            <div class="tri-metric-lbl">Party Skins</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="free-promise-box">
+        <strong>🤝 Accessible to Everyone:</strong> The live map, all 10 dossiers &amp; declassified archives, sighting reports, Field Journal, Hunting Parties, DMs, Field Boards, and <strong>3 daily triangulations</strong> are free forever. Optional upgrades help fund servers &amp; keep the app ad-free.
+      </div>
+
+      ${!me ? `<button class="btn btn-gold" onclick="openAuthModal('signin')">🔐 Sign In to Sync Purchases &amp; Credits</button>` : ''}
+
+      <div class="billing-card-list">
+        ${products.map(p => {
+          const alreadyPro = p.isPro && isPro;
+          return `
+            <div class="billing-card ${p.featured ? 'featured' : ''}">
+              <div class="billing-card-head">
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <strong style="font-size:14.5px">${escapeHtml(p.displayTitle)}</strong>
+                    ${p.badge ? `<span class="paywall-badge">${escapeHtml(p.badge)}</span>` : ''}
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-2);margin-top:2px">${escapeHtml(p.desc || '')}</div>
+                </div>
+                <div class="paywall-price" style="font-size:17px;flex-shrink:0">${escapeHtml(p.displayPrice)}</div>
+              </div>
+              ${Array.isArray(p.perks) && p.perks.length ? `
+                <ul class="billing-perks">
+                  ${p.perks.map(pk => `<li>${escapeHtml(pk)}</li>`).join('')}
+                </ul>
+              ` : ''}
+              <button class="btn ${p.featured ? 'btn-gold' : 'btn-primary'}" ${alreadyPro ? 'disabled style="opacity:0.7;cursor:default"' : ''} onclick="purchasePlayProduct('${escapeAttr(p.sku)}')">
+                ${alreadyPro ? '✓ Pro Pass Active' : (p.isPro ? `✦ Unlock Pro Pass (${escapeHtml(p.displayPrice)})` : `🎯 Get ${p.credits} Credits (${escapeHtml(p.displayPrice)})`)}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="flex:1" onclick="restorePlayPurchases()">🔄 Restore Purchases</button>
+        <button class="btn btn-sm" style="flex:1" onclick="openPlaySubscriptions()">💳 Manage Subscription</button>
+      </div>
+
+      <div class="billing-footer-note">${platformNote}</div>
+    `;
+  } else {
+    tabBody = `
+      ${me ? `
+        <div class="side-profile-card" onclick="openEditProfileModal()">
+          ${renderAvatarHtml(me, 44)}
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:14px">${escapeHtml(me.name)} (${escapeHtml(me.handle)})</div>
+            <div style="font-size:11.5px;color:#7dd3fc">Tap to change your Themed Profile Picture, Name &amp; Gear →</div>
+          </div>
+        </div>
+      ` : `<button class="btn btn-gold" onclick="openAuthModal('signin')">🔐 Sign In or Create Field Account</button>`}
+
+      <div class="quota-banner ${isPro ? 'pro' : ''}" style="cursor:pointer" onclick="openSettingsModal('premium')">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:12.5px;font-weight:800;color:${isPro ? '#fde68a' : 'var(--text-0)'}">${isPro ? '✦ Pro Field Pass Active' : '✦ Pro Pass &amp; Triangulation Credits'}</div>
+          <div style="font-size:11px;color:var(--text-2)">${isPro ? 'Unlimited triangulations • 24h Pulse Pins • All 6 Party Skins' : `${quotaState.free_remaining}/${quotaState.free_limit} free triangulations left today • ${quotaState.paid_credits} paid credits`}</div>
+        </div>
+        <span class="btn btn-xs btn-gold">Manage →</span>
+      </div>
+
+      ${me ? `
+        <div class="switch-row">
+          <div><div style="font-size:13px;font-weight:700">🔒 Private Field Dossier</div><div style="font-size:11px;color:var(--text-2)">Require approval before others view your profile</div></div>
+          <div class="switch ${me.isPrivate ? 'on' : ''}" onclick="toggleMyPrivacy();openSettingsModal('general')"></div>
+        </div>
+      ` : ''}
+
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🔊 Tactile Button Clicks</div><div style="font-size:11px;color:var(--text-2)">Subtle mechanical click feedback on taps</div></div>
+        <div class="switch ${soundPrefs.clicks ? 'on' : ''}" onclick="toggleSoundPref('clicks')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🦖 Eerie Startup Roar</div><div style="font-size:11px;color:var(--text-2)">Plays eerie roar when returning after 2+ hours</div></div>
+        <div class="switch ${soundPrefs.roar ? 'on' : ''}" onclick="toggleSoundPref('roar')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🐺 Growl Notification Alerts</div><div style="font-size:11px;color:var(--text-2)">Play beast growl on live incoming alerts</div></div>
+        <div class="switch ${soundPrefs.growl ? 'on' : ''}" onclick="toggleSoundPref('growl')"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="flex:1" onclick="CCAudio.playStartupRoar(true)">🔊 Test Roar</button>
+        <button class="btn btn-sm" style="flex:1" onclick="CCAudio.playGrowlAlert(true)">🐺 Test Growl</button>
+        <button class="btn btn-sm" style="flex:1" onclick="toggleFullscreenMode()">⛶ Fullscreen</button>
+      </div>
+
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">📍 Sighting Notifications</div><div style="font-size:11px;color:var(--text-2)">Live alerts for new map pins</div></div>
+        <div class="switch ${notifPrefs.sightings ? 'on' : ''}" onclick="toggleNotifPref('sightings');openSettingsModal('general')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🧭 Hunting Party Alerts</div><div style="font-size:11px;color:var(--text-2)">Squad messages &amp; triangulated target zones</div></div>
+        <div class="switch ${notifPrefs.parties ? 'on' : ''}" onclick="toggleNotifPref('parties');openSettingsModal('general')"></div>
+      </div>
+      <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">💬 Direct Message Alerts</div><div style="font-size:11px;color:var(--text-2)">Incoming 1-on-1 agent messages</div></div>
+        <div class="switch ${notifPrefs.dms ? 'on' : ''}" onclick="toggleNotifPref('dms');openSettingsModal('general')"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" style="flex:1" onclick="openTutorialModal(0)">🎓 Replay Tutorial</button>
+        <button class="btn" style="flex:1" onclick="openHelpHubModal('guide')">❓ Help &amp; Bugs</button>
+      </div>
+      <button class="btn" onclick="openTermsModal()">⚖️ Terms of Use, Copyright &amp; Anti-Doxxing Policy</button>
+
+      ${me ? `
+        <div class="danger-zone-box">
+          <div style="font-size:12px;font-weight:800;color:#fca5a5">⚠️ Account Controls</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${IS_LIVE ? `<button class="btn btn-sm" style="flex:1" onclick="signOutLive()">Sign Out</button>` : ''}
+            <button class="btn btn-sm btn-danger" style="flex:1" onclick="openDeleteAccountModal()">🗑️ Delete My Account</button>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <div style="font-weight:850;font-size:16px">⚙️ App Settings &amp; Membership</div>
+        <div style="font-size:12px;color:var(--text-2)">Profile, Pro perks, credits, audio, alerts &amp; account</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button class="tab-btn ${activeSettingsTab === 'general' ? 'active' : ''}" onclick="openSettingsModal('general')">⚙️ General &amp; Audio</button>
+        <button class="tab-btn ${activeSettingsTab === 'premium' ? 'active' : ''}" onclick="openSettingsModal('premium')">✦ Pro &amp; Credits</button>
+      </div>
+      ${tabBody}
+    </div>
+  `);
+};
+
+// --- G. TRIANGULATE MODAL WITH LIVE QUOTA BANNER & ATOMIC ENFORCEMENT ---
+const _v65OpenTriangulateModal = openTriangulateModal;
+openTriangulateModal = function (partyId = null, prefillTarget = null) {
+  _v65OpenTriangulateModal(partyId, prefillTarget);
+  const modalBody = document.querySelector('#modalContainer .modal-body');
+  if (!modalBody) return;
+  const isPro = isUserProOrAdmin();
+  const isEmpty = !isPro && quotaState.free_remaining <= 0 && quotaState.paid_credits <= 0;
+  const banner = document.createElement('div');
+  banner.className = `quota-banner ${isPro ? 'pro' : ''}`;
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="quota-pill ${isPro ? 'pro' : isEmpty ? 'empty' : ''}">
+        ${isPro ? '✦ Pro Unlimited Runs' : `🎯 ${quotaState.free_remaining}/${quotaState.free_limit} Free Today`}
+      </span>
+      ${(!isPro && quotaState.paid_credits > 0) ? `<span class="quota-pill">🎟️ ${quotaState.paid_credits} Paid Credits</span>` : ''}
+    </div>
+    <button type="button" class="btn btn-xs btn-gold" onclick="openSettingsModal('premium')">${isPro ? '✦ Pro Settings' : '✦ Upgrade / Credits'}</button>
+  `;
+  modalBody.insertBefore(banner, modalBody.firstChild);
+};
+
+applyTriangulationToMap = async function () {
+  if (!lastComputedTriangulation) return;
+  if (!lastComputedTriangulation._quotaConsumed) {
+    const check = await consumeTriangulationQuota();
+    if (!check.allowed) {
+      if (check.reason === 'limit_reached') showQuotaExhaustedModal();
+      return;
+    }
+    lastComputedTriangulation._quotaConsumed = true;
+  }
+  const tri = lastComputedTriangulation;
+  closeModal();
+  openMapView('all');
+  setTimeout(() => plotTriangulationOnMap(tri), 180);
+};
+
+const _v65BroadcastTriangulation = broadcastTriangulationToParty;
+broadcastTriangulationToParty = async function (partyId) {
+  if (!requireSignedInActive() || !lastComputedTriangulation) return;
+  if (!lastComputedTriangulation._quotaConsumed) {
+    const check = await consumeTriangulationQuota();
+    if (!check.allowed) {
+      if (check.reason === 'limit_reached') showQuotaExhaustedModal();
+      return;
+    }
+    lastComputedTriangulation._quotaConsumed = true;
+  }
+  return _v65BroadcastTriangulation(partyId);
+};
+
+// --- H. EVIDENCE TIER + UNCATALOGUED LORE QUEUE IN REPORT, POPUP, CASE & ARCHIVE ---
+const _v65CaptureReportDraft = captureReportFormDraft;
+captureReportFormDraft = function () {
+  return {
+    ..._v65CaptureReportDraft(),
+    evidenceType: document.getElementById('repEvidenceType')?.value || 'Eyewitness'
+  };
+};
+
+const _v65OpenEditSighting = openEditSightingModal;
+openEditSightingModal = function (sightingId) {
+  const s = getSightingById(sightingId);
+  _v65OpenEditSighting(sightingId);
+  if (s && reportFormDraft) {
+    reportFormDraft.evidenceType = getEvidenceTierObj(s.evidenceType).id;
+    const sel = document.getElementById('repEvidenceType');
+    if (sel) sel.value = reportFormDraft.evidenceType;
+  }
+};
+
+const _v65OpenReportModal = openReportModal;
+openReportModal = function (prefillLat = 34.565, prefillLng = -83.545, preserveDraft = false) {
+  _v65OpenReportModal(prefillLat, prefillLng, preserveDraft);
+  const locInput = document.getElementById('repLocation');
+  const locField = locInput ? locInput.closest('.field') : null;
+  if (!locField || document.getElementById('repEvidenceType')) return;
+  const selEv = (reportFormDraft && reportFormDraft.evidenceType) || 'Eyewitness';
+  const tiers = EVIDENCE_TIERS.length ? EVIDENCE_TIERS : [
+    { id: 'Eyewitness', label: 'Eyewitness', icon: '👁️', desc: 'Direct visual or auditory sighting' },
+    { id: 'Audio/Photo', label: 'Audio / Photo', icon: '📷', desc: 'Photo, video, thermal, or audio capture' },
+    { id: 'Track/Trace', label: 'Track / Trace', icon: '🐾', desc: 'Footprints, casts, fur, EMF/RF readings' },
+    { id: 'Historical/Declassified', label: 'Historical / Declassified', icon: '📂', desc: 'Archival press, FOIA, or primary record' }
+  ];
+  const evDiv = document.createElement('div');
+  evDiv.className = 'field';
+  evDiv.innerHTML = `
+    <label>Evidence Tier</label>
+    <select class="select" id="repEvidenceType">
+      ${tiers.map(t => `<option value="${escapeAttr(t.id)}" ${selEv === t.id ? 'selected' : ''}>${t.icon} ${escapeHtml(t.label)} — ${escapeHtml(t.desc)}</option>`).join('')}
+    </select>
+  `;
+  locField.parentNode.insertBefore(evDiv, locField);
+};
+
+submitSighting = async function (e) {
+  e.preventDefault();
+  if (!requireSignedInActive()) return;
+  const cat = document.getElementById('repCategory').value;
+  const subType = cat === 'spirits' ? document.getElementById('repSubType').value : null;
+  const lat = parseFloat(document.getElementById('repLat').value);
+  const lng = parseFloat(document.getElementById('repLng').value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    showToast('❌ Invalid coordinates. Latitude must be -90..90 and Longitude -180..180.');
+    return;
+  }
+  const title = document.getElementById('repTitle').value.trim();
+  const location = document.getElementById('repLocation').value.trim();
+  const date = document.getElementById('repDate').value;
+  const desc = document.getElementById('repDesc').value.trim();
+  const evidenceType = document.getElementById('repEvidenceType')?.value || 'Eyewitness';
+  const uncatName = cat === 'uncatalogued' ? (document.getElementById('repUncatName').value.trim() || 'Unknown Anomaly') : null;
+  const imageUrl = pendingReportImageDataUrl || (document.getElementById('repImgUrl').value.trim() || null);
+  const wantsPulse = Boolean(document.getElementById('repProPulse')?.checked && canUserUseProPulse());
+  const pulseUntil = wantsPulse ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null;
+  const isEditing = Boolean(editingSightingId);
+
+  if (IS_LIVE) {
+    const payload = {
+      category: cat, sub_type: subType, uncat_name: uncatName, evidence_type: evidenceType,
+      title, location, lat, lng, sighting_date: date, description: desc,
+      image_url: imageUrl, pulse_until: pulseUntil
+    };
+    const runWrite = async (row) => isEditing
+      ? sb.from('sightings').update(row).eq('id', editingSightingId)
+      : sb.from('sightings').insert({ ...row, agent_id: state.currentUserId });
+
+    let { error } = await runWrite(payload);
+    if (error && /pulse_until|evidence_type/i.test(String(error.message || ''))) {
+      if (String(error.message).includes('pulse_until')) delete payload.pulse_until;
+      if (String(error.message).includes('evidence_type')) delete payload.evidence_type;
+      ({ error } = await runWrite(payload));
+    }
+    if (error) { showToast('❌ ' + error.message); return; }
+    await refreshFromSupabase();
+  } else {
+    if (isEditing) {
+      const idx = state.sightings.findIndex(x => x.id === editingSightingId);
+      if (idx >= 0) {
+        state.sightings[idx] = {
+          ...state.sightings[idx],
+          category: cat, subType, uncatName, evidenceType, title, location, lat, lng,
+          date, desc, imageUrl: imageUrl || '', pulseUntil
+        };
+      }
+    } else {
+      state.sightings.push({
+        id: 's_' + Date.now(), isArchival: false, era: 'Live',
+        category: cat, subType, uncatName, evidenceType, title, location, lat, lng,
+        date, agentId: state.currentUserId, upvotes: 1, desc,
+        imageUrl: imageUrl || '', pulseUntil
+      });
+    }
+    saveDemoState();
+  }
+
+  editingSightingId = null;
+  reportFormDraft = null;
+  pendingReportImageDataUrl = '';
+  closeModal();
+  showToast(isEditing ? `✏️ Updated "${title}"!` : `📍 Published "${title}" to the live map!`, true);
+  checkProgressionUnlocks();
+  renderAllUI();
+  openMapView(cat, { lat, lng, zoom: 9 }, subType);
+};
+
+// Inject Evidence Tier badge & Uncatalogued Lore Queue shortcut into Popup + Case Modal + Reports View
+const _v65BuildPopup = buildSightingPopupHTML;
+buildSightingPopupHTML = function (s) {
+  let html = _v65BuildPopup(s);
+  const evBadge = renderEvidenceBadgeHtml(s);
+  html = html.replace('<div class="cc-popup-badges">', `<div class="cc-popup-badges">${evBadge}`);
+  if (s.category === 'uncatalogued') {
+    const loreBtn = `<button class="btn btn-xs btn-gold" onclick="proposeUncatSightingToLore('${escapeAttr(s.id)}')">📖 Lore Queue</button>`;
+    html = html.replace('<div class="popup-actions">', `<div class="popup-actions">${loreBtn}`);
+  }
+  return html;
+};
+
+const _v65OpenCaseModal = openSightingCaseModal;
+openSightingCaseModal = function (sightingId, scrollToComments = false) {
+  _v65OpenCaseModal(sightingId, scrollToComments);
+  const s = getSightingById(sightingId);
+  if (!s) return;
+  const modalBody = document.querySelector('#modalContainer .modal-body');
+  if (!modalBody) return;
+  const statsBars = modalBody.querySelector('.stat-bars');
+  if (statsBars && !statsBars.querySelector('.evidence-chip')) {
+    const secondVal = statsBars.querySelectorAll('.mini-stat-val')[1];
+    if (secondVal) {
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '4px';
+      wrap.innerHTML = renderEvidenceBadgeHtml(s);
+      secondVal.appendChild(wrap);
+    }
+  }
+  if (s.category === 'uncatalogued') {
+    const actionBar = modalBody.querySelector('.upvote-btn')?.parentElement;
+    if (actionBar && !actionBar.querySelector('[data-lore-queue-btn]')) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-gold';
+      btn.setAttribute('data-lore-queue-btn', '1');
+      btn.textContent = '📖 Propose to Lore Queue';
+      btn.onclick = () => proposeUncatSightingToLore(s.id);
+      actionBar.appendChild(btn);
+    }
+  }
+};
+
+function proposeUncatSightingToLore(sightingId) {
+  const s = getSightingById(sightingId);
+  if (!s) return;
+  openProposeLexiconModal({
+    name: s.uncatName || s.title,
+    region: s.location,
+    summary: s.title,
+    lore: s.desc,
+    imageUrl: (s.imageUrl && !s.imageUrl.startsWith('data:')) ? s.imageUrl : ''
+  });
+}
+
+const _v65OpenProposeLexicon = openProposeLexiconModal;
+openProposeLexiconModal = function (prefill = null) {
+  _v65OpenProposeLexicon();
+  if (!prefill) return;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+  setVal('lexName', prefill.name);
+  setVal('lexRegion', prefill.region);
+  setVal('lexSummary', prefill.summary);
+  setVal('lexLore', prefill.lore);
+  setVal('lexImgUrl', prefill.imageUrl);
+  setVal('lexGroup', 'Community Lore');
+};
+
+// Show Contributor's Own Pending/Reviewed Lore Submissions inside Lexicon
+const _v65RenderLexicon = renderLexicon;
+renderLexicon = function () {
+  _v65RenderLexicon();
+  const slot = document.getElementById('lexiconMyQueueSlot');
+  if (!slot) return;
+  const me = getMe();
+  if (!me) { slot.innerHTML = ''; return; }
+  const mine = (state.communityLexicon || []).filter(l => l.authorId === me.id);
+  if (!mine.length) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `
+    <div class="lore-queue-banner">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-size:12px;color:#fde68a">⏳ Your Uncatalogued Lore Queue (${mine.length})</strong>
+        <span style="font-size:11px;color:var(--text-2)">Approved entries publish live to the global Bestiary</span>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        ${mine.slice(0, 6).map(l => `
+          <span class="badge-pill" style="gap:6px">
+            <span>📖 ${escapeHtml(l.name)}</span>
+            <span class="status-chip ${escapeAttr(l.status)}">${escapeHtml(l.status)}</span>
+          </span>
+        `).join('')}
+      </div>
+    </div>
+  `;
+};
+
+// Reports Archive: Evidence Tier Filter + Badge on Every Card
+const _v65OpenReportsView = openReportsView;
+openReportsView = function (tab = 'mine') {
+  const evSel = document.getElementById('reportsEvidenceFilter');
+  if (evSel && evSel.options.length === 0) {
+    const tiers = EVIDENCE_TIERS.length ? EVIDENCE_TIERS : [
+      { id: 'Eyewitness', label: 'Eyewitness', icon: '👁️' },
+      { id: 'Audio/Photo', label: 'Audio / Photo', icon: '📷' },
+      { id: 'Track/Trace', label: 'Track / Trace', icon: '🐾' },
+      { id: 'Historical/Declassified', label: 'Historical / Declassified', icon: '📂' }
+    ];
+    evSel.innerHTML = `<option value="all">All Evidence Tiers</option>` +
+      tiers.map(t => `<option value="${escapeAttr(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
+  }
+  _v65OpenReportsView(tab);
+};
+
+const _v65RenderReportsView = renderReportsView;
+renderReportsView = function () {
+  _v65RenderReportsView();
+  const gridEl = document.getElementById('reportsListGrid');
+  if (!gridEl) return;
+  const evFilter = document.getElementById('reportsEvidenceFilter')?.value || 'all';
+  let visibleCount = 0;
+
+  gridEl.querySelectorAll('.record-card').forEach(card => {
+    const pinBtn = card.querySelector('button[onclick^="flyToSighting"]');
+    if (!pinBtn) return;
+    const match = pinBtn.getAttribute('onclick').match(/flyToSighting\('([^']+)'\)/);
+    if (!match) return;
+    const s = getSightingById(match[1]);
+    if (!s) return;
+    const tier = getEvidenceTierObj(s.evidenceType);
+    if (evFilter !== 'all' && tier.id !== evFilter) {
+      card.style.display = 'none';
+      return;
+    }
+    visibleCount++;
+    const meta = card.querySelector('.record-card-meta');
+    if (meta && !meta.querySelector('.evidence-chip')) {
+      const span = document.createElement('span');
+      span.innerHTML = renderEvidenceBadgeHtml(s);
+      meta.appendChild(span);
+    }
+  });
+
+  if (evFilter !== 'all' && visibleCount === 0 && !gridEl.querySelector('.lore-box')) {
+    gridEl.innerHTML = `<div class="lore-box" style="grid-column:1/-1;text-align:center;padding:24px">No reports match the <strong>${escapeHtml(evFilter)}</strong> evidence tier filter.</div>`;
+  }
+};
+
+// --- I. HUNTING PARTY THREAD SKINS + SHARED FIELD BOARD + COLOR ROLE BADGES ---
+const _v65RenderPartiesDrawer = renderPartiesDrawer;
+renderPartiesDrawer = function () {
+  _v65RenderPartiesDrawer();
+  const container = document.getElementById('partiesDrawerContent');
+  if (!container) return;
+
+  if (!activePartyChatId) {
+    clearPartyDrawerSkin();
+    return;
+  }
+
+  const party = state.parties.find(p => p.id === activePartyChatId);
+  if (!party) {
+    clearPartyDrawerSkin();
+    return;
+  }
+
+  // Apply Pro/default party skin to drawer
+  applyPartyDrawerSkin(party.threadSkin || 'default');
+
+  const myId = state.currentUserId;
+  const me = getMe();
+  const isLeader = Boolean(myId && party.leaderId === myId);
+  const isAdmin = Boolean(me && me.isAdmin);
+  const canManage = isLeader || isAdmin;
+  const checklist = Array.isArray(party.checklist) ? party.checklist : [];
+  const doneCount = checklist.filter(i => i.isDone).length;
+
+  // Upgrade role badges in chat messages & roster to color-coded crew role pills
+  container.querySelectorAll('.chat-msg-head .badge-pill, .roster-row-top .badge-pill').forEach(pill => {
+    const txt = pill.textContent.trim();
+    if (PARTY_ROLE_COLORS[txt]) {
+      pill.className = 'role-pill';
+      pill.style.setProperty('--role-color', PARTY_ROLE_COLORS[txt]);
+    }
+  });
+
+  // Add Field Board toggle button to thread toolbar
+  const toolbarGroups = container.querySelectorAll('.thread-toolbar > div');
+  const rightGroup = toolbarGroups[1];
+  if (rightGroup && !rightGroup.querySelector('[data-board-toggle]')) {
+    const btn = document.createElement('button');
+    btn.className = `btn btn-xs ${partyBoardExpanded ? 'btn-primary' : ''}`;
+    btn.setAttribute('data-board-toggle', '1');
+    btn.textContent = `📋 Board (${doneCount}/${checklist.length})`;
+    btn.onclick = togglePartyBoardPanel;
+    rightGroup.insertBefore(btn, rightGroup.firstChild);
+  }
+
+  // Inject collapsible Shared Field Board right above chat messages
+  if (partyBoardExpanded) {
+    const chatList = document.getElementById('partyChatList');
+    if (chatList && !container.querySelector('.field-board-panel')) {
+      const boardEl = document.createElement('div');
+      boardEl.className = 'field-board-panel';
+      boardEl.innerHTML = `
+        <div class="field-board-head">
+          <div style="font-size:11.5px;font-weight:800;color:#7dd3fc">📋 Shared Field Board (${doneCount}/${checklist.length} Done)</div>
+          <button class="btn btn-xs" onclick="togglePartyBoardPanel()">Hide</button>
+        </div>
+        <div class="field-board-list">
+          ${checklist.length === 0 ? `<div style="font-size:11.5px;color:var(--text-2)">No checklist items yet. Add gear checks, bearings, safety rules, or active leads below.</div>` : checklist.map(item => {
+            const canDel = canManage || (myId && item.authorId === myId);
+            return `
+              <div class="board-item ${item.isDone ? 'done' : ''}">
+                <label class="board-item-left">
+                  <input type="checkbox" ${item.isDone ? 'checked' : ''} onchange="togglePartyChecklistItem('${escapeAttr(party.id)}','${escapeAttr(item.id)}')" style="accent-color:var(--success);width:15px;height:15px;flex-shrink:0" />
+                  <span class="board-item-label">${escapeHtml(item.label)}</span>
+                </label>
+                <span class="board-tag ${escapeAttr(item.tag || 'Objective')}">${escapeHtml(item.tag || 'Objective')}</span>
+                ${canDel ? `<button class="btn btn-xs btn-danger" style="padding:2px 5px" onclick="deletePartyChecklistItem('${escapeAttr(party.id)}','${escapeAttr(item.id)}')">✕</button>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <form class="board-form" onsubmit="addPartyChecklistItem(event, '${escapeAttr(party.id)}')">
+          <input class="input" id="partyBoardInput" placeholder="Add gear, bearing, or task..." required />
+          <select class="select" id="partyBoardTag">
+            <option value="Objective">Objective</option>
+            <option value="Gear">Gear</option>
+            <option value="Safety">Safety</option>
+            <option value="Lead">Lead</option>
+          </select>
+          <button type="submit" class="btn btn-xs btn-primary">+ Add</button>
+        </form>
+      `;
+      chatList.parentNode.insertBefore(boardEl, chatList);
+    }
+  }
+};
+
+// Inject Party Thread Skin picker into Create Party & Edit Party modals
+const _v65OpenCreateParty = openCreatePartyModal;
+openCreatePartyModal = function () {
+  selectedPartySkinDraft = 'default';
+  _v65OpenCreateParty();
+  const briefField = document.getElementById('partyDesc')?.closest('.field');
+  if (!briefField || document.getElementById('partySkinPickerWrap')) return;
+  const skinField = document.createElement('div');
+  skinField.className = 'field';
+  skinField.innerHTML = `
+    <label>Hunting Party Thread Skin ${isUserProOrAdmin() ? '<span class="pro-pulse-badge">PRO UNLOCKED</span>' : '<span class="pro-pulse-badge">PRO PERK</span>'}</label>
+    <div id="partySkinPickerWrap">${renderSkinPickerHtml(selectedPartySkinDraft, 'selectPartySkinDraft')}</div>
+  `;
+  briefField.parentNode.insertBefore(skinField, briefField);
+};
+
+const _v65SubmitNewParty = submitNewParty;
+submitNewParty = async function (e) {
+  const chosenSkin = isUserProOrAdmin() ? (selectedPartySkinDraft || 'default') : 'default';
+  const beforeIds = new Set(state.parties.map(p => p.id));
+  await _v65SubmitNewParty(e);
+  const createdParty = state.parties.find(p => !beforeIds.has(p.id));
+  if (chosenSkin !== 'default' && createdParty) {
+    if (IS_LIVE) {
+      try { await sb.from('hunting_parties').update({ thread_skin: chosenSkin }).eq('id', createdParty.id); } catch (skinErr) {}
+      await refreshFromSupabase();
+    } else {
+      createdParty.threadSkin = chosenSkin;
+      saveDemoState();
+      renderPartiesDrawer();
+    }
+  }
+};
+
+const _v65OpenEditParty = openEditPartyModal;
+openEditPartyModal = function (partyId) {
+  const party = state.parties.find(p => p.id === partyId);
+  selectedPartySkinDraft = (party && party.threadSkin) || 'default';
+  _v65OpenEditParty(partyId);
+  const descField = document.getElementById('editPartyDesc')?.closest('.field');
+  if (!descField || document.getElementById('partySkinPickerWrap')) return;
+  const skinField = document.createElement('div');
+  skinField.className = 'field';
+  skinField.innerHTML = `
+    <label>Hunting Party Thread Skin ${isUserProOrAdmin() ? '<span class="pro-pulse-badge">PRO UNLOCKED</span>' : '<span class="pro-pulse-badge">PRO PERK</span>'}</label>
+    <div id="partySkinPickerWrap">${renderSkinPickerHtml(selectedPartySkinDraft, 'selectPartySkinDraft')}</div>
+  `;
+  descField.parentNode.insertBefore(skinField, descField);
+};
+
+const _v65SubmitEditParty = submitEditParty;
+submitEditParty = async function (e, partyId) {
+  const chosenSkin = isUserProOrAdmin() ? (selectedPartySkinDraft || 'default') : 'default';
+  await _v65SubmitEditParty(e, partyId);
+  if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
+  if (IS_LIVE) {
+    try { await sb.from('hunting_parties').update({ thread_skin: chosenSkin }).eq('id', partyId); } catch (skinErr) {}
+    await refreshFromSupabase();
+  } else {
+    const p = state.parties.find(x => x.id === partyId);
+    if (p) { p.threadSkin = chosenSkin; saveDemoState(); renderAllUI(); }
+  }
+};
+
+// --- J. BOOT v6.6 BILLING & DEMO QUOTA ---
+if (!IS_LIVE) loadDemoQuota();
+initPlayBilling();
 
 CCAudio.initAudioHooks();
 initBackButtonNav();
