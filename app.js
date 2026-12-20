@@ -1385,27 +1385,7 @@ function initMapIfNeeded() {
   }).addTo(map);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-  if (typeof L.markerClusterGroup === 'function') {
-    markersLayer = L.markerClusterGroup({
-      maxClusterRadius: 46,
-      spiderfyOnMaxZoom: true,
-      showCoverageOnHover: false,
-      zoomToBoundsOnClick: true,
-      disableClusteringAtZoom: 12,
-      iconCreateFunction: (cluster) => {
-        const count = cluster.getChildCount();
-        const sizeClass = count >= 25 ? 'large' : count >= 8 ? 'medium' : 'small';
-        const px = count >= 25 ? 42 : count >= 8 ? 36 : 30;
-        return L.divIcon({
-          html: `<div class="cc-cluster ${sizeClass}" style="width:${px}px;height:${px}px">${count}</div>`,
-          className: '',
-          iconSize: [px, px]
-        });
-      }
-    }).addTo(map);
-  } else {
-    markersLayer = L.layerGroup().addTo(map);
-  }
+  markersLayer = createMarkersLayer().addTo(map);
   partyMarkersLayer = L.layerGroup().addTo(map);
   triangulationLayer = L.layerGroup().addTo(map);
   nearMeLayer = L.layerGroup().addTo(map);
@@ -5346,7 +5326,7 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.7.0 — Security Hardening, Marker Clustering, Near Me Radar &amp; Weekly Spotlight</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.7.1 — Security Hardening, Toggleable Pin Clustering, Near Me Radar &amp; Weekly Spotlight</strong><span class="status-chip shipped">Live Now</span></div>
         <div style="font-size:12px;color:var(--text-2)">Locked down private party invite codes server-side, added database anti-spam rate limits &amp; 3-flag auto-hide protection, fixed automatic Play subscription renewals + public ✦ PRO badges, added Leaflet Marker Clustering, 50-mile Near Me Radar, and an Admin-editable Weekly Regional Spotlight.</div>
       </div>
       <div class="roadmap-item">
@@ -7388,6 +7368,11 @@ openSettingsModal = function (tab = null) {
       ` : ''}
 
       <div class="switch-row">
+        <div><div style="font-size:13px;font-weight:700">🗺️ Group Nearby Pins (Clustering)</div><div style="font-size:11px;color:var(--text-2)">Clump overlapping map pins into numbered circles when zoomed out</div></div>
+        <div class="switch ${mapPrefs.clusterPins ? 'on' : ''}" onclick="toggleMapClustering()"></div>
+      </div>
+
+      <div class="switch-row">
         <div><div style="font-size:13px;font-weight:700">🔊 Tactile Button Clicks</div><div style="font-size:11px;color:var(--text-2)">Subtle mechanical click feedback on taps</div></div>
         <div class="switch ${soundPrefs.clicks ? 'on' : ''}" onclick="toggleSoundPref('clicks')"></div>
       </div>
@@ -8240,6 +8225,61 @@ function renderNearMeModal() {
       <button class="btn btn-primary" onclick="closeModal();openReportModal(${lat}, ${lng})">+ Report a New Sighting Here</button>
     </div>
   `);
+}
+
+// --- F. MAP PIN CLUSTERING PREFERENCE & LIVE LAYER SWAP ---
+const MAP_PREFS_KEY = 'creature_cartography_v67_map_prefs';
+
+let mapPrefs = (() => {
+  try {
+    const raw = localStorage.getItem(MAP_PREFS_KEY);
+    if (raw) return { clusterPins: true, ...JSON.parse(raw) };
+  } catch (e) {}
+  return { clusterPins: true };
+})();
+
+function saveMapPrefs() {
+  try { localStorage.setItem(MAP_PREFS_KEY, JSON.stringify(mapPrefs)); } catch (e) {}
+}
+
+function createMarkersLayer() {
+  if (mapPrefs.clusterPins && typeof L.markerClusterGroup === 'function') {
+    return L.markerClusterGroup({
+      maxClusterRadius: 46,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      disableClusteringAtZoom: 12,
+      iconCreateFunction: (cluster) => {
+        const count = cluster.getChildCount();
+        const sizeClass = count >= 25 ? 'large' : count >= 8 ? 'medium' : 'small';
+        const px = count >= 25 ? 42 : count >= 8 ? 36 : 30;
+        return L.divIcon({
+          html: `<div class="cc-cluster ${sizeClass}" style="width:${px}px;height:${px}px">${count}</div>`,
+          className: '',
+          iconSize: [px, px]
+        });
+      }
+    });
+  }
+  return L.layerGroup();
+}
+
+function toggleMapClustering() {
+  mapPrefs.clusterPins = !mapPrefs.clusterPins;
+  saveMapPrefs();
+  if (map) {
+    if (markersLayer) {
+      markersLayer.clearLayers();
+      map.removeLayer(markersLayer);
+    }
+    markersLayer = createMarkersLayer().addTo(map);
+    renderMapMarkers(false);
+  }
+  showToast(mapPrefs.clusterPins ? '🗺️ Pin clumping (clustering) turned ON.' : '🗺️ Pin clumping turned OFF — showing all individual pins.');
+  if (document.getElementById('modalBackdrop')?.classList.contains('open')) {
+    openSettingsModal('general');
+  }
 }
 
 // --- BOOT v6.7 BILLING, AUDIO, BACK-BUTTON NAV & APP ---
