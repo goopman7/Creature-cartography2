@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v6.6 — CONFIGURATION & GOOGLE PLAY BILLING DEFAULTS
+ * CREATURE CARTOGRAPHY v6.7 — CONFIGURATION & GOOGLE PLAY BILLING DEFAULTS
  * ============================================================================
  * Connected to your Live Supabase Cloud project & CARTO Basemaps Dark Atlas.
  * Leave SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY blank only if you want
@@ -12,7 +12,7 @@
  */
 window.CC_CONFIG = {
   APP_NAME: 'Creature Cartography',
-  APP_VERSION: '6.6.2',
+  APP_VERSION: '6.7.0',
   COPYRIGHT_YEAR: '2026',
   SUPABASE_URL: 'https://ldaombfmsflnssbgfhtd.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_tGGUlTDuru71uX5mbcZMrg_LXKi0Hsi',

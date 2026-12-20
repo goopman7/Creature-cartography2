@@ -1440,3 +1440,433 @@ end;
 $$;
 
 grant execute on function public.get_triangulation_quota() to anon, authenticated;
+-- ============================================================================
+-- v6.7 ADDITIONS: PRIVATE PARTY INVITE CODES, ANTI-SPAM RATE LIMITS,
+-- AUTO-HIDE FLAGGED PINS, PUBLIC PRO BADGE, SUBSCRIPTION RENEWALS & SPOTLIGHTS
+-- ============================================================================
+
+-- 31. PRIVATE PARTY INVITE CODES (NEVER LEAKED TO NON-LEADERS OVER NETWORK)
+create table if not exists public.party_secrets (
+  party_id uuid primary key references public.hunting_parties(id) on delete cascade,
+  invite_code text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.party_secrets enable row level security;
+
+drop policy if exists "Leaders or admins manage party secrets" on public.party_secrets;
+create policy "Leaders or admins manage party secrets" on public.party_secrets
+  for all
+  using (public.is_party_leader(party_id) or public.is_admin())
+  with check (public.is_party_leader(party_id) or public.is_admin());
+
+-- Migrate existing invite codes out of public hunting_parties rows into party_secrets
+insert into public.party_secrets (party_id, invite_code)
+select id, trim(invite_code)
+from public.hunting_parties
+where coalesce(trim(invite_code), '') <> ''
+on conflict (party_id) do update
+  set invite_code = excluded.invite_code, updated_at = now();
+
+update public.hunting_parties
+set invite_code = ''
+where coalesce(invite_code, '') <> '';
+
+-- Server-side invite code verification checking private party_secrets table
+create or replace function public.join_party_with_code(p_party_id uuid, p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  matched boolean;
+begin
+  if auth.uid() is null or not public.is_not_banned() or public.is_banned_from_party(p_party_id) then
+    return false;
+  end if;
+
+  select exists (
+    select 1
+    from public.hunting_parties hp
+    left join public.party_secrets ps on ps.party_id = hp.id
+    where hp.id = p_party_id
+      and (
+        hp.invite_only = false
+        or (
+          coalesce(nullif(trim(ps.invite_code), ''), nullif(trim(hp.invite_code), ''), '') <> ''
+          and upper(coalesce(nullif(trim(ps.invite_code), ''), nullif(trim(hp.invite_code), ''))) = upper(trim(coalesce(p_code, '')))
+        )
+      )
+  ) into matched;
+
+  if not matched then
+    return false;
+  end if;
+
+  insert into public.party_members (party_id, agent_id, status, role, ban_reason)
+  values (p_party_id, auth.uid(), 'member', 'Scout', null)
+  on conflict (party_id, agent_id)
+  do update set status = 'member', ban_reason = null
+  where public.party_members.status <> 'banned';
+
+  return true;
+end;
+$$;
+
+-- 32. DATABASE ANTI-SPAM / FLOOD RATE LIMITS (ADMINS EXEMPT)
+create or replace function public.enforce_sightings_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent_count integer;
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    select count(*) into recent_count
+    from public.sightings
+    where agent_id = new.agent_id
+      and created_at > now() - interval '1 hour';
+    if recent_count >= 5 then
+      raise exception 'Rate limit reached: You can submit up to 5 sightings per hour to prevent map spam.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_sightings_rate_limit on public.sightings;
+create trigger trg_enforce_sightings_rate_limit
+  before insert on public.sightings
+  for each row execute function public.enforce_sightings_rate_limit();
+
+create or replace function public.enforce_comments_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent_count integer;
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    select count(*) into recent_count
+    from public.sighting_comments
+    where agent_id = new.agent_id
+      and created_at > now() - interval '1 hour';
+    if recent_count >= 15 then
+      raise exception 'Rate limit reached: Please wait a few minutes before posting more comments (max 15/hour).';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_comments_rate_limit on public.sighting_comments;
+create trigger trg_enforce_comments_rate_limit
+  before insert on public.sighting_comments
+  for each row execute function public.enforce_comments_rate_limit();
+
+create or replace function public.enforce_party_messages_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent_count integer;
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    select count(*) into recent_count
+    from public.party_messages
+    where agent_id = new.agent_id
+      and created_at > now() - interval '10 minutes';
+    if recent_count >= 40 then
+      raise exception 'Rate limit reached: Slow down slightly before sending more squad messages.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_party_messages_rate_limit on public.party_messages;
+create trigger trg_enforce_party_messages_rate_limit
+  before insert on public.party_messages
+  for each row execute function public.enforce_party_messages_rate_limit();
+
+-- 33. AUTO-HIDE FLAGGED SIGHTINGS (3+ DISTINCT REPORTERS HIDE PIN UNTIL ADMIN REVIEW)
+alter table public.sightings add column if not exists is_hidden boolean not null default false;
+alter table public.sightings add column if not exists flag_count integer not null default 0;
+
+create index if not exists idx_sightings_is_hidden on public.sightings (is_hidden);
+
+drop policy if exists "Sightings readable by everyone" on public.sightings;
+create policy "Sightings readable by everyone" on public.sightings
+  for select using (
+    coalesce(is_hidden, false) = false
+    or auth.uid() = agent_id
+    or public.is_admin()
+  );
+
+create or replace function public.sync_sighting_flag_autohide()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_sid uuid;
+  v_distinct integer;
+begin
+  v_sid := coalesce(new.sighting_id, old.sighting_id);
+  if v_sid is null then
+    return null;
+  end if;
+
+  select count(distinct reporter_id) into v_distinct
+  from public.sighting_flags
+  where sighting_id = v_sid;
+
+  update public.sightings
+  set
+    flag_count = v_distinct,
+    is_hidden = case when v_distinct >= 3 then true else is_hidden end
+  where id = v_sid;
+
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_sync_sighting_flag_autohide on public.sighting_flags;
+create trigger trg_sync_sighting_flag_autohide
+  after insert or delete on public.sighting_flags
+  for each row execute function public.sync_sighting_flag_autohide();
+
+-- Prevent non-admins from unhiding their own auto-hidden pin
+create or replace function public.protect_sighting_moderation_cols()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    new.is_hidden := old.is_hidden;
+    new.flag_count := old.flag_count;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_sighting_moderation_cols on public.sightings;
+create trigger trg_protect_sighting_moderation_cols
+  before update on public.sightings
+  for each row execute function public.protect_sighting_moderation_cols();
+
+-- 34. PUBLIC PRO FLAIR BADGE + SUBSCRIPTION AUTO-RENEWAL SUPPORT
+alter table public.profiles add column if not exists is_pro_badge boolean not null default false;
+
+create or replace function public.protect_admin_columns()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    new.is_admin := old.is_admin;
+    new.is_banned := old.is_banned;
+    new.ban_reason := old.ban_reason;
+    new.is_pro_badge := old.is_pro_badge;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.sync_profile_pro_badge()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_active boolean := false;
+begin
+  v_uid := coalesce(new.user_id, old.user_id);
+  if tg_op <> 'DELETE' then
+    v_active := coalesce(new.is_pro, false) and (new.pro_expires_at is null or new.pro_expires_at > now());
+  end if;
+  update public.profiles set is_pro_badge = v_active where id = v_uid;
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_sync_profile_pro_badge on public.triangulation_quotas;
+create trigger trg_sync_profile_pro_badge
+  after insert or update or delete on public.triangulation_quotas
+  for each row execute function public.sync_profile_pro_badge();
+
+-- Backfill existing active Pro accounts
+update public.profiles p
+set is_pro_badge = exists (
+  select 1 from public.triangulation_quotas tq
+  where tq.user_id = p.id
+    and tq.is_pro = true
+    and (tq.pro_expires_at is null or tq.pro_expires_at > now())
+);
+
+-- Keep profiles.is_pro_badge accurate when reading quota (clears expired badges automatically)
+create or replace function public.get_triangulation_quota()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.triangulation_quotas%rowtype;
+  v_used integer := 0;
+  v_pro boolean := false;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'logged_in', false, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false, 'pro_expires_at', null
+    );
+  end if;
+
+  select * into v_row from public.triangulation_quotas where user_id = v_uid;
+  if not found then
+    return jsonb_build_object(
+      'logged_in', true, 'free_limit', 3, 'free_remaining', 3, 'paid_credits', 0, 'is_pro', false, 'pro_expires_at', null
+    );
+  end if;
+
+  v_used := case when v_row.last_reset_date < current_date then 0 else v_row.daily_free_used end;
+  v_pro := v_row.is_pro and (v_row.pro_expires_at is null or v_row.pro_expires_at > now());
+
+  update public.profiles
+  set is_pro_badge = v_pro
+  where id = v_uid and is_pro_badge is distinct from v_pro;
+
+  return jsonb_build_object(
+    'logged_in', true,
+    'free_limit', 3,
+    'free_remaining', greatest(0, 3 - v_used),
+    'paid_credits', greatest(0, v_row.paid_credits),
+    'is_pro', v_pro,
+    'pro_expires_at', case when v_pro then v_row.pro_expires_at else null end
+  );
+end;
+$$;
+
+-- Upgraded purchase fulfillment: handles recurring Play Subscription renewals cleanly
+-- (same purchase_token with newer expiry) while still blocking duplicate consumable credits!
+create or replace function public.grant_triangulation_purchase(
+  p_user_id uuid,
+  p_product_id text,
+  p_purchase_token text,
+  p_credits integer default 0,
+  p_is_pro boolean default false,
+  p_pro_days integer default 32,
+  p_pro_expires_at timestamptz default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_exists boolean;
+  v_target_expiry timestamptz;
+begin
+  select exists (select 1 from public.purchase_receipts where purchase_token = p_purchase_token)
+  into v_exists;
+
+  -- Consumable credit packs: strict one-time idempotency
+  if v_exists and not p_is_pro then
+    return jsonb_build_object('status', 'duplicate');
+  end if;
+
+  v_target_expiry := case
+    when p_is_pro then coalesce(p_pro_expires_at, now() + make_interval(days => p_pro_days))
+    else null
+  end;
+
+  if not v_exists then
+    insert into public.purchase_receipts (purchase_token, user_id, product_id, credits_granted)
+    values (p_purchase_token, p_user_id, p_product_id, greatest(0, p_credits));
+  end if;
+
+  insert into public.triangulation_quotas (user_id, paid_credits, is_pro, pro_expires_at)
+  values (
+    p_user_id,
+    case when v_exists then 0 else greatest(0, p_credits) end,
+    p_is_pro,
+    v_target_expiry
+  )
+  on conflict (user_id) do update set
+    paid_credits = public.triangulation_quotas.paid_credits + (case when v_exists then 0 else greatest(0, p_credits) end),
+    is_pro = case when p_is_pro then true else public.triangulation_quotas.is_pro end,
+    pro_expires_at = case
+      when p_is_pro then greatest(coalesce(public.triangulation_quotas.pro_expires_at, now()), v_target_expiry)
+      else public.triangulation_quotas.pro_expires_at
+    end,
+    updated_at = now();
+
+  return jsonb_build_object('status', case when v_exists and p_is_pro then 'renewed' else 'granted' end);
+end;
+$$;
+
+grant execute on function public.get_triangulation_quota() to anon, authenticated;
+revoke execute on function public.grant_triangulation_purchase(uuid, text, text, integer, boolean, integer, timestamptz) from public, anon, authenticated;
+grant execute on function public.grant_triangulation_purchase(uuid, text, text, integer, boolean, integer, timestamptz) to service_role;
+
+-- 35. CLOUD-DRIVEN WEEKLY REGIONAL SPOTLIGHT BANNER (ADMIN-EDITABLE LIVE)
+create table if not exists public.app_spotlights (
+  id text primary key default 'current',
+  eyebrow text not null default '🌟 Weekly Regional Spotlight',
+  title text not null,
+  body text not null,
+  category text not null default 'all',
+  lat double precision not null default 34.7393,
+  lng double precision not null default -83.3935,
+  zoom integer not null default 7,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.app_spotlights enable row level security;
+
+drop policy if exists "Spotlights readable by everyone" on public.app_spotlights;
+create policy "Spotlights readable by everyone" on public.app_spotlights
+  for select using (true);
+
+drop policy if exists "Admins manage spotlights" on public.app_spotlights;
+create policy "Admins manage spotlights" on public.app_spotlights
+  for all using (public.is_admin()) with check (public.is_admin());
+
+insert into public.app_spotlights (id, eyebrow, title, body, category, lat, lng, zoom, is_active)
+values (
+  'current',
+  '🌟 Weekly Regional Spotlight',
+  'Appalachian Ridge & Georgia Piedmont Watch',
+  'Log verified public-land sightings, corroborate regional reports, or team up with a local Hunting Party across Tallulah Gorge, Cohutta Wilderness, Chickamauga, and the Blue Ridge corridor.',
+  'all',
+  34.7393,
+  -83.3935,
+  7,
+  true
+)
+on conflict (id) do nothing;
+
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.app_spotlights;
+  exception when duplicate_object then
+    null;
+  end;
+end $$;

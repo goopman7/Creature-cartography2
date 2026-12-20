@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CREATURE CARTOGRAPHY v6.6 — DUAL-MODE APPLICATION ENGINE
+ * CREATURE CARTOGRAPHY v6.7 — DUAL-MODE APPLICATION ENGINE
  * ============================================================================
  * - Live Cloud Mode (Supabase) + Offline Demo Mode
  * - Slim Header + Slide-Out Side Menu (Settings, Logs, Reports, DMs, Alerts, Help, Terms)
@@ -60,6 +60,17 @@ let state = {
   communityLexicon: [],
   comments: [],
   partyChecklists: {},
+  spotlight: {
+    id: 'current',
+    eyebrow: '🌟 Weekly Regional Spotlight',
+    title: 'Appalachian Ridge & Georgia Piedmont Watch',
+    body: 'Log verified public-land sightings, corroborate regional reports, or team up with a local Hunting Party across Tallulah Gorge, Cohutta Wilderness, Chickamauga, and the Blue Ridge corridor.',
+    category: 'all',
+    lat: 34.7393,
+    lng: -83.3935,
+    zoom: 7,
+    isActive: true
+  },
   upvotedIds: [],
   archivalUpvotedIds: loadArchivalUpvotes(),
   accessGrants: {},
@@ -75,6 +86,9 @@ let map = null;
 let markersLayer = null;
 let partyMarkersLayer = null;
 let triangulationLayer = null;
+let nearMeLayer = null;
+let activeNearMe = null;
+let silentPlaySyncedForUser = null;
 let activeTriangulation = null;
 let lastComputedTriangulation = null;
 let lexiconFilter = 'all';
@@ -196,6 +210,19 @@ function loadDemoState() {
         if (!p.threadSkin) p.threadSkin = 'default';
         if (!Array.isArray(p.checklist)) p.checklist = [];
       });
+      if (!state.spotlight) {
+        state.spotlight = {
+          id: 'current',
+          eyebrow: '🌟 Weekly Regional Spotlight',
+          title: 'Appalachian Ridge & Georgia Piedmont Watch',
+          body: 'Log verified public-land sightings, corroborate regional reports, or team up with a local Hunting Party across Tallulah Gorge, Cohutta Wilderness, Chickamauga, and the Blue Ridge corridor.',
+          category: 'all',
+          lat: 34.7393,
+          lng: -83.3935,
+          zoom: 7,
+          isActive: true
+        };
+      }
       state.logs.forEach(l => {
         if (!Array.isArray(l.images)) l.images = l.imageUrl ? [l.imageUrl] : [];
       });
@@ -240,10 +267,12 @@ async function initSupabaseMode() {
     state.currentUserId = newSession ? newSession.user.id : null;
     await refreshFromSupabase();
     setupRealtime();
+    if (state.currentUserId && typeof silentRestorePlayPurchases === 'function') silentRestorePlayPurchases();
   });
 
   await refreshFromSupabase();
   setupRealtime();
+  if (state.currentUserId && typeof silentRestorePlayPurchases === 'function') silentRestorePlayPurchases();
 }
 
 function scheduleSupabaseRefresh(delayMs = 280) {
@@ -271,7 +300,9 @@ async function refreshFromSupabase() {
         { data: members },
         commentRes,
         checklistRes,
-        quotaRes
+        quotaRes,
+        secretsRes,
+        spotlightRes
       ] = await Promise.all([
         sb.from('profiles').select('*'),
         sb.from('sightings').select('*').order('created_at', { ascending: true }),
@@ -280,7 +311,9 @@ async function refreshFromSupabase() {
         sb.from('party_members').select('*'),
         sb.from('sighting_comments').select('*').order('created_at', { ascending: true }).then(r => r, e => ({ data: null, error: e })),
         sb.from('party_checklist').select('*').order('created_at', { ascending: true }).then(r => r, e => ({ data: null, error: e })),
-        state.currentUserId ? sb.rpc('get_triangulation_quota').then(r => r, e => ({ data: null, error: e })) : Promise.resolve({ data: null })
+        state.currentUserId ? sb.rpc('get_triangulation_quota').then(r => r, e => ({ data: null, error: e })) : Promise.resolve({ data: null }),
+        state.currentUserId ? sb.from('party_secrets').select('party_id, invite_code').then(r => r, e => ({ data: null, error: e })) : Promise.resolve({ data: null }),
+        sb.from('app_spotlights').select('*').eq('id', 'current').maybeSingle().then(r => r, e => ({ data: null, error: e }))
       ]);
 
       const upvoteCounts = {};
@@ -304,6 +337,7 @@ async function refreshFromSupabase() {
         isPrivate: Boolean(p.is_private),
         accessGranted: false,
         equippedTitle: p.equipped_title || 'night_owl',
+        isProBadge: Boolean(p.is_pro_badge),
         isAdmin: Boolean(p.is_admin),
         isBanned: Boolean(p.is_banned),
         banReason: p.ban_reason || '',
@@ -335,7 +369,9 @@ async function refreshFromSupabase() {
         desc: s.description,
         imageUrl: s.image_url || '',
         pulseUntil: s.pulse_until || null,
-        updatedAt: s.updated_at || null
+        updatedAt: s.updated_at || null,
+        isHidden: Boolean(s.is_hidden),
+        flagCount: Number(s.flag_count || 0)
       }));
 
       if (commentRes && !commentRes.error && commentRes.data) {
@@ -398,6 +434,28 @@ async function refreshFromSupabase() {
         oldChecklistMap[p.id] = p.checklist || [];
       });
 
+      const partySecretsMap = {};
+      if (secretsRes && !secretsRes.error && Array.isArray(secretsRes.data)) {
+        secretsRes.data.forEach(sec => {
+          if (sec && sec.party_id) partySecretsMap[sec.party_id] = sec.invite_code || '';
+        });
+      }
+
+      if (spotlightRes && !spotlightRes.error && spotlightRes.data) {
+        const sp = spotlightRes.data;
+        state.spotlight = {
+          id: sp.id || 'current',
+          eyebrow: sp.eyebrow || '🌟 Weekly Regional Spotlight',
+          title: sp.title || 'Regional Watch',
+          body: sp.body || '',
+          category: sp.category || 'all',
+          lat: Number(sp.lat ?? 34.7393),
+          lng: Number(sp.lng ?? -83.3935),
+          zoom: Number(sp.zoom || 7),
+          isActive: Boolean(sp.is_active)
+        };
+      }
+
       state.parties = (parties || []).map(p => {
         const mList = membersByParty[p.id] || [];
         if (p.leader_id && !mList.includes(p.leader_id)) mList.unshift(p.leader_id);
@@ -412,7 +470,7 @@ async function refreshFromSupabase() {
           lng: p.lng,
           leaderId: p.leader_id,
           inviteOnly: Boolean(p.invite_only),
-          inviteCode: p.invite_code || '',
+          inviteCode: partySecretsMap[p.id] || p.invite_code || '',
           pinnedTopic: p.pinned_topic || '',
           threadSkin: p.thread_skin || 'default',
           members: mList,
@@ -497,6 +555,7 @@ async function refreshFromSupabase() {
         state.flags = [];
         state.incomingAccessReqs = [];
         if (typeof resetQuotaForGuest === 'function') resetQuotaForGuest();
+  silentPlaySyncedForUser = null;
       }
 
       // Live Feedback, Suggestion Voting & Community Lexicon
@@ -659,6 +718,7 @@ function setupRealtime() {
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_upvotes' }, () => scheduleSupabaseRefresh(350))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'community_lexicon' }, () => scheduleSupabaseRefresh(350))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'app_spotlights' }, () => scheduleSupabaseRefresh(250))
     .subscribe();
 }
 
@@ -1264,6 +1324,7 @@ function renderHome() {
   const me = getMe();
   const myStats = me ? getAgentStats(me.id) : null;
 
+  if (typeof renderHomeSpotlight === 'function') renderHomeSpotlight();
   document.getElementById('homeStatsStrip').innerHTML = `
     <div class="stat-box" style="cursor:pointer" onclick="openReportsView('community')"><div class="stat-num">${allSightings.length}</div><div class="stat-lbl">Global Sightings</div></div>
     <div class="stat-box" style="cursor:pointer" onclick="openMapView('uncatalogued')"><div class="stat-num">${uncatCount}</div><div class="stat-lbl">Uncatalogued (?)</div></div>
@@ -1324,9 +1385,30 @@ function initMapIfNeeded() {
   }).addTo(map);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-  markersLayer = L.layerGroup().addTo(map);
+  if (typeof L.markerClusterGroup === 'function') {
+    markersLayer = L.markerClusterGroup({
+      maxClusterRadius: 46,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      disableClusteringAtZoom: 12,
+      iconCreateFunction: (cluster) => {
+        const count = cluster.getChildCount();
+        const sizeClass = count >= 25 ? 'large' : count >= 8 ? 'medium' : 'small';
+        const px = count >= 25 ? 42 : count >= 8 ? 36 : 30;
+        return L.divIcon({
+          html: `<div class="cc-cluster ${sizeClass}" style="width:${px}px;height:${px}px">${count}</div>`,
+          className: '',
+          iconSize: [px, px]
+        });
+      }
+    }).addTo(map);
+  } else {
+    markersLayer = L.layerGroup().addTo(map);
+  }
   partyMarkersLayer = L.layerGroup().addTo(map);
   triangulationLayer = L.layerGroup().addTo(map);
+  nearMeLayer = L.layerGroup().addTo(map);
 
   map.on('click', (e) => {
     if (pickingCoordsCallback) {
@@ -1456,7 +1538,7 @@ function buildSightingPopupHTML(s) {
         <div class="cc-popup-reporter">
           ${s.isArchival
             ? `Registry: <strong style="color:#cbd5e1">Global Field Archives</strong> &bull; ${escapeHtml(s.evidenceType || 'Archival Plate')}`
-            : `Logged by <span class="agent-link" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</span> <span style="color:#f59e0b;font-weight:700">&bull; ${getEquippedTitleName(agent.id)}</span>`
+            : `Logged by <span class="agent-link" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</span> ${renderProInlineBadge(agent)} <span style="color:#f59e0b;font-weight:700">&bull; ${getEquippedTitleName(agent.id)}</span>`
           }
         </div>
         <div class="popup-actions">
@@ -1550,10 +1632,19 @@ function flyToSighting(sightingId) {
     openMapView(s.category === 'uncatalogued' ? 'uncatalogued' : s.category, null, s.subType || null);
   }
   setTimeout(() => {
-    map.flyTo([s.lat, s.lng], 9, { duration: 1.0 });
+    let targetLayer = null;
     markersLayer.eachLayer(layer => {
-      if (layer._sightingId === sightingId) setTimeout(() => layer.openPopup(), 450);
+      if (layer._sightingId === sightingId) targetLayer = layer;
     });
+    if (targetLayer && typeof markersLayer.zoomToShowLayer === 'function') {
+      markersLayer.zoomToShowLayer(targetLayer, () => {
+        map.panTo([s.lat, s.lng]);
+        setTimeout(() => targetLayer.openPopup(), 220);
+      });
+    } else {
+      map.flyTo([s.lat, s.lng], 10, { duration: 0.95 });
+      if (targetLayer) setTimeout(() => targetLayer.openPopup(), 450);
+    }
   }, 140);
 }
 
@@ -2127,7 +2218,7 @@ function renderPartiesDrawer() {
                 <div class="roster-user" onclick="openAgentProfile('${a.id}')">
                   ${renderAvatarHtml(a, 26)}
                   <div class="roster-user-info">
-                    <div class="roster-handle">${escapeHtml(a.handle)} ${isRowLeader ? '<span style="color:#fbbf24" title="Party Creator">★ Creator</span>' : ''} ${isRowMe ? '<span style="color:var(--text-2);font-weight:600">(You)</span>' : ''}</div>
+                    <div class="roster-handle">${escapeHtml(a.handle)} ${renderProInlineBadge(a)} ${isRowLeader ? '<span style="color:#fbbf24" title="Party Creator">★ Creator</span>' : ''} ${isRowMe ? '<span style="color:var(--text-2);font-weight:600">(You)</span>' : ''}</div>
                     <div class="roster-sub">${escapeHtml(a.name)} &bull; ${escapeHtml(role)}</div>
                   </div>
                 </div>
@@ -2207,7 +2298,7 @@ function renderPartiesDrawer() {
             return `
               <div class="chat-msg ${mine ? 'mine' : ''}">
                 <div class="chat-msg-head">
-                  <span class="agent-link" onclick="openAgentProfile('${a.id}')">${escapeHtml(a.handle)}</span>
+                  <span class="agent-link" onclick="openAgentProfile('${a.id}')">${escapeHtml(a.handle)}</span> ${renderProInlineBadge(a)}
                   <span class="badge-pill" style="font-size:9.5px;padding:1px 6px">${escapeHtml(senderRole)}</span>
                   <span style="color:var(--text-2)">• ${m.time}${m.editedAt ? ' (edited)' : ''}</span>
                 </div>
@@ -2661,7 +2752,7 @@ async function submitEditParty(e, partyId) {
     pinned_topic: document.getElementById('editPartyPin').value.trim(),
     description: document.getElementById('editPartyDesc').value.trim(),
     invite_only: inviteOnly,
-    invite_code: inviteCode
+    invite_code: ''
   };
 
   if (IS_LIVE) {
@@ -2671,13 +2762,19 @@ async function submitEditParty(e, partyId) {
       else showToast('⚠️ Update failed: ' + error.message);
       return;
     }
+    if (inviteOnly && inviteCode) {
+      const { error: secErr } = await sb.from('party_secrets').upsert({ party_id: partyId, invite_code: inviteCode, updated_at: new Date().toISOString() }, { onConflict: 'party_id' });
+      if (secErr) await sb.from('hunting_parties').update({ invite_code: inviteCode }).eq('id', partyId);
+    } else {
+      try { await sb.from('party_secrets').delete().eq('party_id', partyId); } catch (delErr) {}
+    }
     await refreshFromSupabase();
   } else {
     const p = state.parties.find(x => x.id === partyId);
     if (p) {
       p.name = updates.name; p.category = updates.category; p.region = updates.region;
       p.lat = updates.lat; p.lng = updates.lng; p.pinnedTopic = updates.pinned_topic;
-      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = updates.invite_code;
+      p.desc = updates.description; p.inviteOnly = updates.invite_only; p.inviteCode = inviteCode;
     }
     saveDemoState();
     renderAllUI();
@@ -2764,7 +2861,8 @@ async function sendPartyMessage(partyId, coords = null) {
 
     const { error } = await sb.from('party_messages').insert(row);
     if (error) {
-      showToast('⚠️ Run the v6 supabase-schema.sql in Supabase to send photos/logs in chat.');
+      if (/rate limit/i.test(String(error.message || ''))) showToast('⏳ ' + error.message);
+      else showToast('⚠️ ' + (error.message || 'Could not send message. Run latest supabase-schema.sql.'));
       return;
     }
     if (input) input.value = '';
@@ -3079,7 +3177,7 @@ function openAgentProfile(agentId) {
       <div style="display:flex;align-items:center;gap:11px">
         ${renderAvatarHtml(agent, 44)}
         <div>
-          <div style="font-weight:800;font-size:16px">${escapeHtml(agent.name)} <span style="color:#7dd3fc;font-size:13px">${escapeHtml(agent.handle)}</span> ${(isMe && isUserProOrAdmin()) ? '<span class="pro-pulse-badge">✦ PRO</span>' : ''} ${agent.isBanned ? '<span class="badge-pill" style="color:#fca5a5">BANNED</span>' : ''}</div>
+          <div style="font-weight:800;font-size:16px">${escapeHtml(agent.name)} <span style="color:#7dd3fc;font-size:13px">${escapeHtml(agent.handle)}</span> ${renderProInlineBadge(agent)} ${agent.isBanned ? '<span class="badge-pill" style="color:#fca5a5">BANNED</span>' : ''}</div>
           <div style="font-size:12px;color:var(--gold);font-weight:700">${stats.rank.badge} ${stats.rank.name} &bull; "${getEquippedTitleName(agentId)}"</div>
         </div>
       </div>
@@ -3333,7 +3431,7 @@ function openAdminModal() {
           <div class="party-card" style="border-color:rgba(239,68,68,0.45)">
             <div class="party-head">
               <div>
-                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : 'Removed Sighting'}</div>
+                <div class="party-title">🚩 ${s ? escapeHtml(s.title) : 'Removed Sighting'} ${(s && s.isHidden) ? '<span class="hidden-pin-badge">AUTO-HIDDEN</span>' : ''}</div>
                 <div class="party-meta">Reported by ${escapeHtml(rep.handle)} on ${f.date}</div>
               </div>
               <span class="badge-pill" style="color:#fca5a5">${escapeHtml(f.reasonCategory || 'Review')}</span>
@@ -3341,6 +3439,7 @@ function openAdminModal() {
             <div style="font-size:12px;color:#fecaca">${escapeHtml(f.reason)}</div>
             <div class="party-actions">
               ${s ? `<button class="btn btn-sm" onclick="closeModal();flyToSighting('${s.id}')">Inspect Pin</button>` : ''}
+              ${(s && !s.isArchival && s.isHidden) ? `<button class="btn btn-sm btn-primary" onclick="restoreHiddenSighting('${s.id}')">✅ Restore Pin</button>` : ''}
               ${(s && !s.isArchival) ? `<button class="btn btn-sm btn-danger" onclick="deleteSighting('${s.id}')">🗑️ Delete Report</button>` : ''}
               <button class="btn btn-sm" onclick="dismissFlag('${f.id}')">✓ Dismiss</button>
             </div>
@@ -3460,8 +3559,33 @@ function openAdminModal() {
     </div>
   `).join('');
 
+  const sp = state.spotlight || { eyebrow: '🌟 Weekly Regional Spotlight', title: '', body: '', category: 'all', lat: 34.7393, lng: -83.3935, zoom: 7, isActive: true };
+  const spotlightAdminHtml = `
+    <form onsubmit="saveSpotlightSettings(event)" style="display:flex;flex-direction:column;gap:10px;background:var(--bg-2);padding:13px;border-radius:12px;border:1px solid rgba(245,158,11,0.42)">
+      <div style="font-weight:850;font-size:13.5px;color:#fde68a">🌟 Edit Weekly Regional Spotlight (Live Cloud)</div>
+      <div style="font-size:11.5px;color:var(--text-2)">Changes publish immediately to everyone's Home screen without redeploying code.</div>
+      <div class="switch-row">
+        <div><div style="font-size:12.5px;font-weight:700">Show Spotlight Banner on Home</div><div style="font-size:11px;color:var(--text-2)">Toggle off anytime to hide the weekly prompt</div></div>
+        <input type="checkbox" id="spActive" ${sp.isActive ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--gold)" />
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Eyebrow Tag</label><input class="input" id="spEyebrow" required value="${escapeAttr(sp.eyebrow || '🌟 Weekly Regional Spotlight')}" /></div>
+        <div class="field"><label>Focus Category</label><select class="select" id="spCategory"><option value="all" ${sp.category === 'all' ? 'selected' : ''}>🌐 All Categories</option>${CATEGORIES.map(c => `<option value="${c.id}" ${sp.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}<option value="uncatalogued" ${sp.category === 'uncatalogued' ? 'selected' : ''}>? Uncatalogued</option></select></div>
+      </div>
+      <div class="field"><label>Spotlight Headline</label><input class="input" id="spTitle" required value="${escapeAttr(sp.title || '')}" placeholder="e.g., Great Lakes Dogman Corridor Week" /></div>
+      <div class="field"><label>Community Prompt / Description</label><textarea class="textarea" id="spBody" required style="min-height:70px">${escapeHtml(sp.body || '')}</textarea></div>
+      <div class="grid-2">
+        <div class="field"><label>Center Latitude</label><input class="input" id="spLat" type="number" step="any" value="${sp.lat ?? 34.7393}" required /></div>
+        <div class="field"><label>Center Longitude</label><input class="input" id="spLng" type="number" step="any" value="${sp.lng ?? -83.3935}" required /></div>
+      </div>
+      <div class="field"><label>Map Zoom Level (4–12)</label><input class="input" id="spZoom" type="number" min="4" max="12" value="${sp.zoom || 7}" required /></div>
+      <button type="submit" class="btn btn-gold">🚀 Publish Spotlight Live</button>
+    </form>
+  `;
+
   const activeContent =
     activeAdminTab === 'flags' ? flagsHtml :
+    activeAdminTab === 'spotlight' ? spotlightAdminHtml :
     activeAdminTab === 'bugs' ? bugsHtml :
     activeAdminTab === 'suggestions' ? suggestionsHtml :
     activeAdminTab === 'lore' ? loreQueueHtml :
@@ -3484,6 +3608,7 @@ function openAdminModal() {
         <button class="tab-btn ${activeAdminTab === 'lore' ? 'active' : ''}" onclick="activeAdminTab='lore';openAdminModal()">📖 Lore (${pendingLore.length})</button>
         <button class="tab-btn ${activeAdminTab === 'reports' ? 'active' : ''}" onclick="activeAdminTab='reports';openAdminModal()">📍 Reports (${state.sightings.length})</button>
         <button class="tab-btn ${activeAdminTab === 'agents' ? 'active' : ''}" onclick="activeAdminTab='agents';openAdminModal()">👤 Users</button>
+        <button class="tab-btn ${activeAdminTab === 'spotlight' ? 'active' : ''}" onclick="activeAdminTab='spotlight';openAdminModal()">🌟 Spotlight</button>
       </div>
       ${activeContent}
     </div>
@@ -4091,7 +4216,7 @@ async function submitNewParty(e) {
     const insertRow = {
       name: payload.name, category: payload.category, region: payload.region,
       lat: payload.lat, lng: payload.lng, leader_id: state.currentUserId,
-      invite_only: inviteOnly, invite_code: inviteCode, description: payload.desc
+      invite_only: inviteOnly, invite_code: '', description: payload.desc
     };
     if (payload.pinnedTopic) insertRow.pinned_topic = payload.pinnedTopic;
 
@@ -4102,6 +4227,13 @@ async function submitNewParty(e) {
       return;
     }
     createdId = data.id;
+    if (inviteOnly && inviteCode) {
+      const { error: secErr } = await sb.from('party_secrets').upsert({ party_id: createdId, invite_code: inviteCode }, { onConflict: 'party_id' });
+      if (secErr) {
+        // Fallback for pre-v6.7 schema
+        await sb.from('hunting_parties').update({ invite_code: inviteCode }).eq('id', createdId);
+      }
+    }
     await sb.from('party_members').insert({ party_id: createdId, agent_id: state.currentUserId, status: 'member', role: 'Leader' });
     await refreshFromSupabase();
   } else {
@@ -5214,7 +5346,11 @@ function openHelpHubModal(tab = null) {
         </div>
       </div>
       <div class="roadmap-item">
-        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.6.2 — 152 Global Sightings, 10 New Bestiary Dossiers, Pro &amp; Credits Hub &amp; Speed Boost</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.7.0 — Security Hardening, Marker Clustering, Near Me Radar &amp; Weekly Spotlight</strong><span class="status-chip shipped">Live Now</span></div>
+        <div style="font-size:12px;color:var(--text-2)">Locked down private party invite codes server-side, added database anti-spam rate limits &amp; 3-flag auto-hide protection, fixed automatic Play subscription renewals + public ✦ PRO badges, added Leaflet Marker Clustering, 50-mile Near Me Radar, and an Admin-editable Weekly Regional Spotlight.</div>
+      </div>
+      <div class="roadmap-item">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>v6.6.2 — 152 Global Sightings, 10 New Bestiary Dossiers, Pro &amp; Credits Hub &amp; Speed Boost</strong><span class="status-chip shipped">Shipped</span></div>
         <div style="font-size:12px;color:var(--text-2)">Added transparent Pro &amp; Credits hub inside App Settings (with Google Play Billing &amp; 3 free daily triangulations), Evidence Tier tags &amp; filters, Hunting Party shared Field Board checklists &amp; thread skins, Uncatalogued-to-Lore Queue shortcuts, cloud image storage, and coalesced real-time sync.</div>
       </div>
       <div class="roadmap-item">
@@ -5895,7 +6031,8 @@ async function submitSightingComment(e, sightingId) {
     };
     const { error } = await sb.from('sighting_comments').insert(row);
     if (error) {
-      showToast('⚠️ Run the v6.5 supabase-schema.sql in Supabase to enable comments.');
+      if (/rate limit/i.test(String(error.message || ''))) showToast('⏳ ' + error.message);
+      else showToast('⚠️ ' + (error.message || 'Run the latest supabase-schema.sql in Supabase to enable comments.'));
       return;
     }
     if (input) input.value = '';
@@ -5956,6 +6093,7 @@ buildSightingPopupHTML = function (s) {
             <span class="cc-popup-cat-pill" style="--cat-color:${color}">${escapeHtml(label)}</span>
             <span class="era-badge ${eraClass}">${escapeHtml(eraLabel)}</span>
             ${isPulsing ? `<span class="pro-pulse-badge">✦ PRO PULSE</span>` : ''}
+            ${s.isHidden ? `<span class="hidden-pin-badge">AUTO-HIDDEN</span>` : ''}
           </div>
           <div style="font-size:10px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px #000">
             ${s.caseCode ? `Case ${escapeHtml(s.caseCode)} &bull; ` : ''}${escapeHtml(s.date)} &bull; Tap map to close
@@ -5972,7 +6110,7 @@ buildSightingPopupHTML = function (s) {
         <div class="cc-popup-reporter">
           ${s.isArchival
             ? `Registry: <strong style="color:#cbd5e1">Global Field Archives</strong> &bull; ${escapeHtml(s.evidenceType || 'Archival Plate')}`
-            : `Logged by <span class="agent-link" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</span> <span style="color:#f59e0b;font-weight:700">&bull; ${getEquippedTitleName(agent.id)}</span>`
+            : `Logged by <span class="agent-link" onclick="openAgentProfile('${agent.id}')">${escapeHtml(agent.handle)}</span> ${renderProInlineBadge(agent)} <span style="color:#f59e0b;font-weight:700">&bull; ${getEquippedTitleName(agent.id)}</span>`
           }
         </div>
         <div class="popup-actions">
@@ -5994,6 +6132,7 @@ renderMapMarkers = function (fitBounds = false) {
   markersLayer.clearLayers();
   partyMarkersLayer.clearLayers();
   const focusLatLngs = [];
+  const markerBatch = [];
   const sightingsList = getAllSightings(showArchival);
 
   sightingsList.forEach(s => {
@@ -6027,13 +6166,20 @@ renderMapMarkers = function (fitBounds = false) {
         iconAnchor: [11, 11]
       });
     }
-    const marker = L.marker([s.lat, s.lng], { icon }).addTo(markersLayer);
+    const marker = L.marker([s.lat, s.lng], { icon });
     marker.bindPopup(() => buildSightingPopupHTML(getSightingById(s.id) || s), {
       maxWidth: 320, minWidth: 270, closeButton: false
     });
     marker._sightingId = s.id;
+    markerBatch.push(marker);
     if (isMatch) focusLatLngs.push([s.lat, s.lng]);
   });
+
+  if (typeof markersLayer.addLayers === 'function') {
+    markersLayer.addLayers(markerBatch);
+  } else {
+    markerBatch.forEach(m => m.addTo(markersLayer));
+  }
 
   if (showPartyPins) {
     state.parties.forEach(p => {
@@ -6427,7 +6573,7 @@ openSightingCaseModal = function (sightingId, scrollToComments = false) {
                 <div class="comment-item-head">
                   <div class="comment-item-author">
                     ${renderAvatarHtml(author, 20)}
-                    <span class="agent-link" onclick="openAgentProfile('${author.id}')">${escapeHtml(author.handle)}</span>
+                    <span class="agent-link" onclick="openAgentProfile('${author.id}')">${escapeHtml(author.handle)}</span> ${renderProInlineBadge(author)}
                     <span style="color:var(--text-2)">• ${escapeHtml(c.date)} ${escapeHtml(c.time)}</span>
                   </div>
                   ${canDel ? `<button class="btn btn-xs btn-danger" onclick="deleteSightingComment('${c.id}','${s.id}')">🗑️</button>` : ''}
@@ -6758,6 +6904,9 @@ async function initPlayBilling() {
       (details || []).forEach(item => {
         if (item && item.itemId) playProductDetailsMap[item.itemId] = item;
       });
+    }
+    if (state.currentUserId && typeof silentRestorePlayPurchases === 'function') {
+      silentRestorePlayPurchases();
     }
   } catch (e) {
     playBillingStatus = 'unavailable';
@@ -7775,7 +7924,325 @@ submitEditParty = async function (e, partyId) {
   }
 };
 
-// --- J. BOOT v6.6 BILLING & DEMO QUOTA ---
+
+// ============================================================================
+// 20. CREATURE CARTOGRAPHY v6.7 HARDENING, NEAR ME RADAR & SPOTLIGHT ENGINE
+// ============================================================================
+
+// --- A. PUBLIC PRO FLAIR HELPER ---
+function isAgentPro(agent) {
+  if (!agent) return false;
+  if (agent.isProBadge) return true;
+  if (agent.id === state.currentUserId && isUserProOrAdmin()) return true;
+  return false;
+}
+
+function renderProInlineBadge(agent) {
+  return isAgentPro(agent) ? '<span class="pro-inline-badge" title="Pro Field Investigator">✦ PRO</span>' : '';
+}
+
+// --- B. SILENT BACKGROUND PLAY SUBSCRIPTION RENEWAL SYNC (ANDROID TWA) ---
+async function silentRestorePlayPurchases() {
+  if (!IS_LIVE || !state.currentUserId) return;
+  if (!playDigitalGoodsService || typeof playDigitalGoodsService.listPurchases !== 'function') return;
+  if (silentPlaySyncedForUser === state.currentUserId) return;
+  silentPlaySyncedForUser = state.currentUserId;
+  try {
+    const purchases = await playDigitalGoodsService.listPurchases();
+    if (!purchases || !purchases.length) return;
+    let anyUpdated = false;
+    for (const p of purchases) {
+      if (p && p.itemId && p.purchaseToken) {
+        const res = await verifyPurchaseWithServer(p.itemId, p.purchaseToken);
+        if (res && res.ok) anyUpdated = true;
+      }
+    }
+    if (anyUpdated) await refreshFromSupabase();
+  } catch (e) {
+    // Silent background check — never disturb user if offline
+  }
+}
+
+// --- C. ADMIN RESTORE AUTO-HIDDEN PIN ---
+async function restoreHiddenSighting(sightingId) {
+  const me = getMe();
+  if (!me || !me.isAdmin) return;
+  if (IS_LIVE) {
+    const { error } = await sb.from('sightings').update({ is_hidden: false, flag_count: 0 }).eq('id', sightingId);
+    if (error) { showToast('❌ ' + error.message); return; }
+    await sb.from('sighting_flags').delete().eq('sighting_id', sightingId);
+    await refreshFromSupabase();
+  } else {
+    const s = state.sightings.find(x => x.id === sightingId);
+    if (s) { s.isHidden = false; s.flagCount = 0; }
+    state.flags = state.flags.filter(f => f.sightingId !== sightingId);
+    saveDemoState();
+    renderAllUI();
+  }
+  showToast('✅ Pin restored to the public map & flags cleared!', true);
+  openAdminModal();
+}
+
+// --- D. CLOUD-DRIVEN WEEKLY REGIONAL SPOTLIGHT ---
+function renderHomeSpotlight() {
+  const slot = document.getElementById('homeSpotlightSlot');
+  if (!slot) return;
+  const sp = state.spotlight;
+  if (!sp || !sp.isActive || !sp.title) {
+    slot.innerHTML = '';
+    return;
+  }
+  const me = getMe();
+  slot.innerHTML = `
+    <div class="spotlight-strip">
+      <div style="flex:1;min-width:230px">
+        <div class="spotlight-eyebrow">${escapeHtml(sp.eyebrow || '🌟 Weekly Regional Spotlight')}</div>
+        <div class="spotlight-title">${escapeHtml(sp.title)}</div>
+        <div class="spotlight-body">${escapeHtml(sp.body || '')}</div>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-primary" onclick="flyToSpotlight()">🗺️ Fly to Sector</button>
+        <button class="btn btn-sm btn-gold" onclick="triangulateSpotlight()">🎯 Triangulate</button>
+        ${(me && me.isAdmin) ? `<button class="btn btn-sm" onclick="activeAdminTab='spotlight';openAdminModal()">✏️ Edit</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function flyToSpotlight() {
+  const sp = state.spotlight;
+  if (!sp) return;
+  openMapView(sp.category || 'all', { lat: sp.lat, lng: sp.lng, zoom: sp.zoom || 7 });
+}
+
+function triangulateSpotlight() {
+  const sp = state.spotlight;
+  if (!sp) return;
+  const target = (sp.category && sp.category !== 'all') ? sp.category : 'bigfoot';
+  openTriangulateModal(null, target);
+}
+
+async function saveSpotlightSettings(e) {
+  e.preventDefault();
+  const me = getMe();
+  if (!me || !me.isAdmin) { showToast('⛔ Admin privileges required.'); return; }
+  const payload = {
+    id: 'current',
+    eyebrow: document.getElementById('spEyebrow').value.trim() || '🌟 Weekly Regional Spotlight',
+    title: document.getElementById('spTitle').value.trim(),
+    body: document.getElementById('spBody').value.trim(),
+    category: document.getElementById('spCategory').value || 'all',
+    lat: parseFloat(document.getElementById('spLat').value) || 34.7393,
+    lng: parseFloat(document.getElementById('spLng').value) || -83.3935,
+    zoom: parseInt(document.getElementById('spZoom').value, 10) || 7,
+    is_active: Boolean(document.getElementById('spActive').checked),
+    updated_at: new Date().toISOString()
+  };
+
+  if (IS_LIVE) {
+    const { error } = await sb.from('app_spotlights').upsert(payload, { onConflict: 'id' });
+    if (error) {
+      showToast('⚠️ Run the v6.7 supabase-schema.sql in Supabase to save live spotlights.');
+      return;
+    }
+    await refreshFromSupabase();
+  } else {
+    state.spotlight = {
+      id: 'current',
+      eyebrow: payload.eyebrow,
+      title: payload.title,
+      body: payload.body,
+      category: payload.category,
+      lat: payload.lat,
+      lng: payload.lng,
+      zoom: payload.zoom,
+      isActive: payload.is_active
+    };
+    saveDemoState();
+    renderAllUI();
+  }
+  closeModal();
+  showToast('🌟 Weekly Regional Spotlight published live!', true);
+}
+
+// --- E. NEAR ME RADAR (50-MILE LOCAL DISCOVERY) ---
+function openNearMeRadar(radiusMiles = 50, customLat = null, customLng = null, customLabel = null) {
+  if (customLat != null && customLng != null) {
+    activeNearMe = { lat: Number(customLat), lng: Number(customLng), radiusMiles, label: customLabel || 'Selected Sector' };
+    renderNearMeModal();
+    return;
+  }
+
+  if (activeNearMe && activeNearMe.lat != null) {
+    activeNearMe.radiusMiles = radiusMiles;
+    renderNearMeModal();
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    activeNearMe = { lat: 34.5653, lng: -83.5450, radiusMiles, label: 'North Georgia Default (Pick Any Point)' };
+    renderNearMeModal();
+    return;
+  }
+
+  showToast('📡 Scanning for sightings & parties near your location...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      activeNearMe = {
+        lat: Number(pos.coords.latitude.toFixed(4)),
+        lng: Number(pos.coords.longitude.toFixed(4)),
+        radiusMiles,
+        label: 'Your GPS Location'
+      };
+      renderNearMeModal();
+    },
+    () => {
+      activeNearMe = { lat: 34.5653, lng: -83.5450, radiusMiles, label: 'Default Sector (GPS Unavailable)' };
+      showToast('📍 GPS unavailable — showing default sector. Tap "Pick on Map" to scan anywhere.');
+      renderNearMeModal();
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+  );
+}
+
+function setNearMeRadius(miles) {
+  if (!activeNearMe) return;
+  activeNearMe.radiusMiles = Number(miles) || 50;
+  renderNearMeModal();
+}
+
+function pickNearMeLocationOnMap() {
+  const rad = (activeNearMe && activeNearMe.radiusMiles) || 50;
+  closeModal();
+  openMapView('all');
+  startMapPick((lat, lng) => {
+    openNearMeRadar(rad, lat, lng, `Custom Sector (${lat}, ${lng})`);
+  });
+}
+
+function plotNearMeRadarOnMap() {
+  if (!activeNearMe) return;
+  const { lat, lng, radiusMiles, label } = activeNearMe;
+  closeModal();
+  openMapView('all');
+  setTimeout(() => {
+    if (!map || !nearMeLayer) return;
+    nearMeLayer.clearLayers();
+    const circle = L.circle([lat, lng], {
+      radius: radiusMiles * 1609.34,
+      color: '#38bdf8',
+      weight: 2,
+      dashArray: '6 6',
+      fillColor: '#0ea5e9',
+      fillOpacity: 0.1
+    }).addTo(nearMeLayer);
+
+    const pinIcon = L.divIcon({
+      className: '',
+      html: `<div class="cc-pin" style="--pin-color:#38bdf8;width:18px;height:18px;box-shadow:0 0 18px #38bdf8"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+    L.marker([lat, lng], { icon: pinIcon, zIndexOffset: 850 })
+      .addTo(nearMeLayer)
+      .bindPopup(`<div class="cc-popup-card"><div class="cc-popup-body"><div style="font-size:10px;font-weight:800;color:#7dd3fc;text-transform:uppercase">📡 Near Me Radar</div><div class="cc-popup-title">${escapeHtml(label)}</div><div class="cc-popup-meta">${lat}, ${lng} &bull; ${radiusMiles} mi radius</div></div></div>`, { closeButton: false })
+      .openPopup();
+
+    const clrBtn = document.getElementById('clearNearMeBtn');
+    if (clrBtn) clrBtn.style.display = 'inline-flex';
+    map.fitBounds(circle.getBounds(), { padding: [45, 45], maxZoom: 10 });
+  }, 180);
+}
+
+function clearNearMeOverlay() {
+  if (nearMeLayer) nearMeLayer.clearLayers();
+  const clrBtn = document.getElementById('clearNearMeBtn');
+  if (clrBtn) clrBtn.style.display = 'none';
+  showToast('Cleared Near Me radar overlay.');
+}
+
+function renderNearMeModal() {
+  if (!activeNearMe) return;
+  const { lat, lng, radiusMiles, label } = activeNearMe;
+
+  const allSightings = getAllSightings(true).map(s => ({
+    ...s,
+    distMi: Math.round(haversineMiles(lat, lng, s.lat, s.lng) * 10) / 10
+  })).sort((a, b) => a.distMi - b.distMi);
+
+  const nearbySightings = allSightings.filter(s => s.distMi <= radiusMiles);
+  const closestFallback = nearbySightings.length ? nearbySightings : allSightings.slice(0, 6);
+
+  const nearbyParties = state.parties.map(p => ({
+    ...p,
+    distMi: Math.round(haversineMiles(lat, lng, p.lat, p.lng) * 10) / 10
+  })).filter(p => p.distMi <= Math.max(radiusMiles, 150)).sort((a, b) => a.distMi - b.distMi);
+
+  openModal(`
+    <div class="modal-head" style="background:linear-gradient(135deg, rgba(14,165,233,0.22), rgba(19,28,40,0.96))">
+      <div>
+        <div style="font-weight:850;font-size:16px">📡 Near Me Radar (${radiusMiles} mi)</div>
+        <div style="font-size:12px;color:var(--text-2)">${escapeHtml(label)} &bull; ${lat}, ${lng}</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          ${[25, 50, 150, 300].map(r => `
+            <button class="btn btn-xs ${radiusMiles === r ? 'btn-primary' : ''}" onclick="setNearMeRadius(${r})">${r} mi</button>
+          `).join('')}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-xs" onclick="pickNearMeLocationOnMap()">🗺️ Pick Point</button>
+          <button class="btn btn-xs btn-gold" onclick="plotNearMeRadarOnMap()">📡 Show Ring on Map</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="mini-stat-lbl" style="margin-bottom:6px">
+          ${nearbySightings.length ? `📍 ${nearbySightings.length} Sighting${nearbySightings.length === 1 ? '' : 's'} Within ${radiusMiles} Miles` : `📍 No Pins Within ${radiusMiles} mi — Showing 6 Closest Documented Cases`}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;max-height:250px;overflow-y:auto">
+          ${closestFallback.slice(0, 20).map(s => `
+            <div class="party-card" style="padding:9px 11px;gap:4px;cursor:pointer" onclick="closeModal();flyToSighting('${s.id}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <strong style="font-size:12.5px">${escapeHtml(s.title)}</strong>
+                <span class="nearme-dist-pill">${s.distMi} mi</span>
+              </div>
+              <div style="font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="color:${getSightingColor(s)};font-weight:700">${escapeHtml(getSightingCategoryLabel(s))}</span>
+                ${renderEvidenceBadgeHtml(s)}
+                <span>📍 ${escapeHtml(s.location)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      ${nearbyParties.length ? `
+        <div>
+          <div class="mini-stat-lbl" style="margin-bottom:6px">🧭 Nearby Hunting Parties (${nearbyParties.length})</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${nearbyParties.slice(0, 5).map(p => `
+              <div class="party-card" style="padding:9px 11px;gap:4px;cursor:pointer" onclick="closeModal();openPartiesDrawer('${p.id}')">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <strong style="font-size:12.5px">🧭 ${escapeHtml(p.name)}</strong>
+                  <span class="nearme-dist-pill">${p.distMi} mi</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-2)">📍 ${escapeHtml(p.region)} &bull; ${p.members.length} Agents &bull; ${p.inviteOnly ? '🔒 Invite Only' : '🌐 Public'}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <button class="btn btn-primary" onclick="closeModal();openReportModal(${lat}, ${lng})">+ Report a New Sighting Here</button>
+    </div>
+  `);
+}
+
+// --- BOOT v6.7 BILLING, AUDIO, BACK-BUTTON NAV & APP ---
 if (!IS_LIVE) loadDemoQuota();
 initPlayBilling();
 

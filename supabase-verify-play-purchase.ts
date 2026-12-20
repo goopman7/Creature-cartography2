@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SUPABASE EDGE FUNCTION: verify-play-purchase
+ * SUPABASE EDGE FUNCTION: verify-play-purchase (v6.7 — Auto-Renewal Safe)
  * ============================================================================
  * Deploy with Supabase CLI when ready to accept live Google Play purchases:
  *   supabase functions new verify-play-purchase
@@ -10,6 +10,9 @@
  *
  * Google Play requires every purchase to be verified & acknowledged server-side
  * within 3 days (otherwise Google automatically refunds the user).
+ * For subscriptions, Google Play keeps the SAME purchaseToken across monthly
+ * renewals — this function forwards Play's exact expiryTimeMillis to Supabase
+ * so month-2+ renewals automatically extend Pro without hitting duplicate errors.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -52,7 +55,6 @@ Deno.serve(async (req) => {
     }
 
     // 2. Verify & acknowledge purchase with Google Play Developer API
-    //    (Requires GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret linked in Play Console)
     const saRaw = Deno.env.get('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
     if (!saRaw) {
       return new Response(
@@ -64,6 +66,7 @@ Deno.serve(async (req) => {
     const sa = JSON.parse(saRaw);
     const accessToken = await getGoogleAccessToken(sa);
     const baseApi = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}`;
+    let exactProExpiresAt: string | null = null;
 
     if (skuConfig.type === 'subs') {
       const verifyUrl = `${baseApi}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`;
@@ -71,6 +74,18 @@ Deno.serve(async (req) => {
       if (!vRes.ok) throw new Error('Google Play subscription verification failed');
       const subData = await vRes.json();
       if (subData.paymentState === 0) throw new Error('Subscription payment still pending');
+
+      const expiryMs = Number(subData.expiryTimeMillis || 0);
+      if (expiryMs > 0 && expiryMs <= Date.now()) {
+        return new Response(JSON.stringify({ ok: false, error: 'Subscription expired' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (expiryMs > Date.now()) {
+        // Add 24h grace window so minor renewal timing jitter never cuts off an active subscriber
+        exactProExpiresAt = new Date(expiryMs + 24 * 60 * 60 * 1000).toISOString();
+      }
 
       if (subData.acknowledgementState === 0) {
         await fetch(`${verifyUrl}:acknowledge`, {
@@ -96,7 +111,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3. Atomically grant credits / Pro in Supabase via service_role RPC
+    // 3. Atomically grant credits / sync Pro expiry in Supabase via service_role RPC
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const { data: grantRes, error: grantErr } = await adminClient.rpc('grant_triangulation_purchase', {
       p_user_id: user.id,
@@ -105,10 +120,11 @@ Deno.serve(async (req) => {
       p_credits: skuConfig.credits,
       p_is_pro: skuConfig.isPro,
       p_pro_days: skuConfig.proDays,
+      p_pro_expires_at: exactProExpiresAt,
     });
     if (grantErr) throw grantErr;
 
-    return new Response(JSON.stringify({ ok: true, result: grantRes }), {
+    return new Response(JSON.stringify({ ok: true, result: grantRes, expiresAt: exactProExpiresAt }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

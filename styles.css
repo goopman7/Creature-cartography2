@@ -1635,3 +1635,89 @@ html, body {
   background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4);
   display: flex; flex-direction: column; gap: 7px;
 }
+/* ============================================================================
+ * v6.7 — MARKER CLUSTERING, NEAR ME RADAR, WEEKLY SPOTLIGHT & PUBLIC PRO FLAIR
+ * ============================================================================ */
+
+/* Custom Dark-Atlas Marker Cluster Badges */
+.cc-cluster {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 900;
+  color: #f8fafc;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+  transition: transform 0.16s ease;
+}
+.cc-cluster:hover { transform: scale(1.08); }
+.cc-cluster.small {
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.94), rgba(37, 99, 235, 0.88));
+  font-size: 12px;
+}
+.cc-cluster.medium {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.95), rgba(217, 119, 6, 0.88));
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.6);
+  font-size: 13px;
+}
+.cc-cluster.large {
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.95), rgba(185, 28, 28, 0.9));
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.68);
+  font-size: 13.5px;
+}
+
+/* Near Me Map Toolbar Pill & Modal List */
+.map-pill.nearme-pill {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.2);
+  color: #bae6fd;
+}
+.map-pill.nearme-pill:hover { background: rgba(14, 165, 233, 0.34); }
+
+.nearme-dist-pill {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 850;
+  background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc;
+  flex-shrink: 0;
+}
+
+/* Public Inline Pro Badge (Visible to All Users in Chat, Roster, Popups, Comments & Profiles) */
+.pro-inline-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 999px;
+  font-size: 9px; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.22));
+  border: 1px solid rgba(250, 204, 21, 0.72);
+  color: #fef08a;
+  vertical-align: middle;
+}
+
+/* Home Weekly Regional Spotlight Strip */
+.spotlight-strip {
+  margin: 0 auto 16px;
+  max-width: 900px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.17), rgba(168, 85, 247, 0.14), rgba(19, 28, 40, 0.94));
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+.spotlight-eyebrow {
+  font-size: 10.5px; font-weight: 850; color: #fcd34d;
+  text-transform: uppercase; letter-spacing: 0.07em;
+}
+.spotlight-title {
+  font-size: 15.5px; font-weight: 850; color: #fff; margin-top: 2px;
+}
+.spotlight-body {
+  font-size: 12.8px; color: var(--text-1); margin-top: 3px; line-height: 1.45;
+}
+
+/* Auto-Hidden Pin Badge (Admin & Author) */
+.hidden-pin-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 850;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  background: rgba(239, 68, 68, 0.24); border: 1px solid rgba(239, 68, 68, 0.65); color: #fecaca;
+}

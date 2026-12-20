@@ -17,9 +17,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
-  <!-- Leaflet Map Engine -->
+  <!-- Leaflet Map Engine + MarkerCluster 1.5.3 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
   <!-- Supabase JS v2 SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -79,6 +81,8 @@
 
             <section class="stats-strip" id="homeStatsStrip"></section>
 
+      <section id="homeSpotlightSlot"></section>
+
       <section class="declassified-strip">
         <div style="flex:1;min-width:220px">
           <div style="font-size:10.5px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.06em">📂 2026 Declassified Archives Integrated</div>
@@ -97,10 +101,16 @@
       <section class="cryptid-grid" id="cryptidGrid"></section>
 
       <div class="full-map-cta-wrap">
-        <button class="full-map-btn" onclick="openMapView('all')">
-          <span>🗺️</span>
-          <span>Open Full Live Map</span>
-        </button>
+        <div class="cta-btn-row">
+          <button class="full-map-btn" onclick="openMapView('all')">
+            <span>🗺️</span>
+            <span>Open Full Live Map</span>
+          </button>
+          <button class="full-map-btn lexicon-cta" onclick="openNearMeRadar()">
+            <span>📡</span>
+            <span>Near Me Radar (50 mi)</span>
+          </button>
+        </div>
         <div class="full-map-hint">Live-synced across 10 catalogued classes, haunted sites, uncatalogued (?) legends, and triangulated party zones.</div>
       </div>
 
@@ -199,6 +209,8 @@
       <div class="map-toolbar-row">
         <select class="map-select" id="mapCategorySelect" onchange="selectMapCategory(this.value)"></select>
         <button class="map-pill active" id="modeToggleBtn" onclick="toggleFilterMode()">Highlight</button>
+        <button class="map-pill nearme-pill" onclick="openNearMeRadar()">📡 Near Me</button>
+        <button class="map-pill clear-tri-pill" id="clearNearMeBtn" style="display:none" onclick="clearNearMeOverlay()">✕ Radar</button>
         <button class="map-pill triangulate-pill" onclick="openTriangulateModal()">🎯 Triangulate</button>
         <button class="map-pill clear-tri-pill" id="clearTriBtn" style="display:none" onclick="clearTriangulationOverlay()">✕ Clear</button>
         <button class="map-pill" id="dossierToggleBtn" onclick="toggleDossier()">📄 Dossier</button>
@@ -248,7 +260,7 @@
         </div>
         <div style="min-width:0">
           <div style="font-weight:800;font-size:14px">Field Menu</div>
-          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.6.2</div>
+          <div style="font-size:10.5px;color:var(--text-2)">Creature Cartography v6.7</div>
         </div>
       </div>
       <button class="btn btn-sm" onclick="closeAllDrawers()">✕</button>
